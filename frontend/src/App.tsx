@@ -9,6 +9,7 @@ import Organization from "./pages/Organization";
 import Topology from "./pages/Topology";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import NotFound from "./pages/NotFound";
+import { UserManagementProvider } from "./features/users/UserManagementProvider";
 
 function App() {
   return (
@@ -16,7 +17,13 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route element={<RequireAuth />}>
-          <Route element={<DashboardLayout />}>
+          <Route
+            element={
+              <UserManagementProvider>
+                <DashboardLayout />
+              </UserManagementProvider>
+            }
+          >
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/topology" element={<Topology />} />
             <Route path="/riskmap" element={<RiskMap />} />
