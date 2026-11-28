@@ -1,0 +1,38 @@
+import { useState } from "react";
+import { Search } from "lucide-react";
+import { MainCard } from "@/components/cards/MainCard";
+import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { useUserManagement } from "../UserManagementContext";
+import { searchUsers } from "../state";
+import { UserListItem } from "./UserListItem";
+
+export function UserSearch() {
+  const { users, friends } = useUserManagement();
+  const [query, setQuery] = useState("");
+  const results = searchUsers(users, query);
+  const ready = query.trim().length >= 2;
+  return (
+    <MainCard title="Find people">
+      <div className="flex flex-col gap-3">
+        <Field>
+          <FieldLabel htmlFor="user-search">Search by display name</FieldLabel>
+          <div className="relative">
+            <Search aria-hidden="true" className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="user-search" type="search" value={query} maxLength={64}
+              placeholder="Search by display name…" className="h-9 pl-8"
+              onChange={(event) => setQuery(event.target.value)} />
+          </div>
+        </Field>
+        <p role="status" className="text-sm text-muted-foreground">
+          {!ready ? "Enter at least 2 characters to search." : results.length === 0 ? "No matching users found." : `${results.length} matching ${results.length === 1 ? "user" : "users"}`}
+        </p>
+        {ready && results.length > 0 && (
+          <ul className="divide-y">
+            {results.map((user) => <UserListItem key={user.id} user={user} isOnline={friends.find((friend) => friend.user.id === user.id)?.isOnline} />)}
+          </ul>
+        )}
+      </div>
+    </MainCard>
+  );
+}

@@ -1,4 +1,7 @@
+import { Link } from "react-router";
+import { ChevronRight, Users } from "lucide-react";
 import { MainCard } from "@/components/cards/MainCard";
+import { Button } from "@/components/ui/button";
 import { AvatarEditor } from "@/features/users/components/AvatarEditor";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
 import { MockNotice } from "@/features/users/components/MockNotice";
@@ -15,6 +18,18 @@ export default function Profile() {
         <MainCard title="Profile avatar" className="min-w-0"><AvatarEditor /></MainCard>
         <MainCard title="Account information" className="min-w-0"><ProfileForm /></MainCard>
       </div>
+      <MainCard title="Connections">
+        <div className="flex flex-wrap items-center gap-3">
+          <Users className="size-6" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">Friends</p>
+            <p className="text-muted-foreground">Manage your connections and friend requests.</p>
+          </div>
+          <Button asChild variant="outline" size="lg">
+            <Link to="/friends">View friends <ChevronRight /></Link>
+          </Button>
+        </div>
+      </MainCard>
     </section>
   );
 }
