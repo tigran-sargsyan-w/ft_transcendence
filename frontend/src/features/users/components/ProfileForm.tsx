@@ -14,7 +14,7 @@ export function ProfileForm() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid) return;
+    if (!editing || !valid) return;
     updateDisplayName(draft);
     setEditing(false);
     setMessage("Display name updated in preview.");
@@ -47,11 +47,12 @@ export function ProfileForm() {
       <div className="flex flex-wrap gap-2">
         {editing ? (
           <>
-            <Button size="lg" type="submit" disabled={!valid}>Save changes</Button>
-            <Button size="lg" type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+            <Button key="save-profile" size="lg" type="submit" disabled={!valid}>Save changes</Button>
+            <Button key="cancel-edit" size="lg" type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
           </>
         ) : (
-          <Button size="lg" type="button" variant="outline" onClick={() => {
+          <Button key="edit-profile" size="lg" type="button" variant="outline" onClick={(event) => {
+            event.preventDefault();
             setDraft(profile.displayName);
             setMessage("");
             setEditing(true);
