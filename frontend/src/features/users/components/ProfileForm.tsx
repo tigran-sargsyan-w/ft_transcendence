@@ -6,18 +6,24 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { useUserManagement } from "../UserManagementContext";
 
 export function ProfileForm() {
-  const { profile, updateDisplayName } = useUserManagement();
+  const { profile, updateDisplayName, profileBusy } = useUserManagement();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(profile.displayName);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const valid = draft.trim().length >= 1 && draft.trim().length <= 64;
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editing || !valid) return;
-    updateDisplayName(draft);
-    setEditing(false);
-    setMessage("Display name updated in preview.");
+    if (!editing || !valid || profileBusy) return;
+    setError("");
+    try {
+      await updateDisplayName(draft);
+      setEditing(false);
+      setMessage("Display name updated.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Cannot update profile.");
+    }
   }
 
   return (
@@ -25,7 +31,7 @@ export function ProfileForm() {
       <Field>
         <FieldLabel htmlFor="display-name">Display name</FieldLabel>
         <Input id="display-name" value={editing ? draft : profile.displayName}
-          readOnly={!editing} maxLength={64} required
+          readOnly={!editing || profileBusy} maxLength={64} required
           aria-invalid={editing && !valid}
           aria-describedby={editing ? "display-name-help" : undefined}
           onChange={(event) => setDraft(event.target.value)} />
@@ -47,18 +53,20 @@ export function ProfileForm() {
       <div className="flex flex-wrap gap-2">
         {editing ? (
           <>
-            <Button key="save-profile" size="lg" type="submit" disabled={!valid}>Save changes</Button>
-            <Button key="cancel-edit" size="lg" type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+            <Button key="save-profile" size="lg" type="submit" disabled={!valid || profileBusy}>Save changes</Button>
+            <Button key="cancel-edit" size="lg" type="button" variant="outline" disabled={profileBusy} onClick={() => { setEditing(false); setError(""); }}>Cancel</Button>
           </>
         ) : (
-          <Button key="edit-profile" size="lg" type="button" variant="outline" onClick={(event) => {
+          <Button key="edit-profile" size="lg" type="button" variant="outline" disabled={profileBusy} onClick={(event) => {
             event.preventDefault();
             setDraft(profile.displayName);
             setMessage("");
+            setError("");
             setEditing(true);
           }}><Pencil /> Edit profile</Button>
         )}
       </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     </form>
   );

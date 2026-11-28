@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { logoutUser } from "@/features/auth/auth";
 import { useNavigate } from "react-router";
 import { getInitial } from "@/lib/user";
+import { avatarSource } from "@/features/users/avatar";
 import { useAuth } from "@/features/auth/AuthContext";
 
 export function UserMenu() {
@@ -20,7 +21,7 @@ export function UserMenu() {
 
   if (auth.status !== "authenticated") return null;
 
-  const avatar = auth.user.avatarUrl ?? undefined;
+  const avatar = avatarSource(auth.user);
   const initial = getInitial(auth.user);
 
   async function handleLogout() {

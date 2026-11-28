@@ -5,7 +5,7 @@ import { useUserManagement } from "../UserManagementContext";
 import { UserListItem } from "./UserListItem";
 
 export function FriendList() {
-  const { friends } = useUserManagement();
+  const { friends, presenceReady } = useUserManagement();
   return (
     <MainCard title="Your friends">
       {friends.length === 0 ? (
@@ -15,7 +15,7 @@ export function FriendList() {
         </div>
       ) : (
         <ul className="divide-y">
-          {friends.map(({ user, isOnline }) => <UserListItem key={user.id} user={user} isOnline={isOnline} />)}
+          {friends.map(({ user, isOnline }) => <UserListItem key={user.id} user={user} isOnline={presenceReady ? isOnline : undefined} />)}
         </ul>
       )}
     </MainCard>

@@ -6,10 +6,11 @@ import {
 } from "@/components/ui/avatar";
 import { getInitial } from "@/lib/user";
 import { cn } from "@/lib/utils";
+import { avatarSource } from "../avatar";
 import type { UserRef } from "@/types/user";
 
 interface UserAvatarProps {
-  user: UserRef;
+  user: UserRef & { updatedAt?: string };
   isOnline?: boolean;
   large?: boolean;
 }
@@ -17,7 +18,7 @@ interface UserAvatarProps {
 export function UserAvatar({ user, isOnline, large }: UserAvatarProps) {
   return (
     <Avatar size="lg" className={cn(large && "size-20")}>
-      <AvatarImage src={user.avatarUrl ?? undefined} alt={user.displayName} />
+      <AvatarImage src={avatarSource(user)} alt={user.displayName} />
       <AvatarFallback className={cn(large && "text-2xl")}>
         {getInitial(user)}
       </AvatarFallback>

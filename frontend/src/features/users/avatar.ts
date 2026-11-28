@@ -38,3 +38,11 @@ export async function readAvatarPreview(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+// The API keeps the same URL when replacing an image. Version only server URLs.
+export function avatarSource(user: { avatarUrl: string | null; updatedAt?: string }) {
+  const url = user.avatarUrl;
+  if (!url) return undefined;
+  if (!user.updatedAt || !url.startsWith("/api/v1/users/")) return url;
+  return `${url}?v=${encodeURIComponent(user.updatedAt)}`;
+}
