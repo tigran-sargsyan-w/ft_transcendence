@@ -1,35 +1,46 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useUserManagement } from "./UserManagementContext";
 
-type QueryResult<T> = { key: string; data?: T; error?: Error };
+type Query<T> = {
+  key: string;
+  request: (key: string, signal: AbortSignal) => Promise<T>;
+  delay: number;
+  attempt: number;
+  handleError: (error: unknown) => void;
+};
 
-// The query key prevents a previous result from flashing during navigation or
-// rapid typing; abort also prevents old responses from replacing new ones.
+type QueryResult<T> = { query: Query<T>; data?: T; error?: Error };
+
+// Each query instance has its own identity, even when returning to an earlier
+// search term. Abort prevents old responses from replacing new ones.
 export function useUserQuery<T>(key: string, request: (key: string, signal: AbortSignal) => Promise<T>, delay = 0) {
   const { handleError } = useUserManagement();
   const [result, setResult] = useState<QueryResult<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const query = useMemo<Query<T>>(
+    () => ({ key, request, delay, attempt, handleError }),
+    [key, request, delay, attempt, handleError],
+  );
   useEffect(() => {
-    setResult(null);
-    if (!key) return;
+    if (!query.key) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const data = await request(key, controller.signal);
-        if (!controller.signal.aborted) setResult({ key, data });
+        const data = await query.request(query.key, controller.signal);
+        if (!controller.signal.aborted) setResult({ query, data });
       } catch (error) {
         if (controller.signal.aborted) return;
-        handleError(error);
-        setResult({ key, error: error instanceof Error ? error : new Error("Request failed.") });
+        query.handleError(error);
+        setResult({ query, error: error instanceof Error ? error : new Error("Request failed.") });
       }
-    }, delay);
+    }, query.delay);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [key, request, delay, attempt, handleError]);
-  const current = key && result?.key === key ? result : null;
+  }, [query]);
+  const current = key && result?.query === query ? result : null;
   return {
     data: current?.data,
     error: current?.error,
     loading: Boolean(key && !current),
-    retry: () => { setResult(null); setAttempt((value) => value + 1); },
+    retry: () => setAttempt((value) => value + 1),
   };
 }

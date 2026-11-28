@@ -6,6 +6,7 @@ interface UserManagementContextValue extends UserManagementState {
   profile: User;
   profileBusy: boolean;
   relationshipBusy: boolean;
+  presenceReady: boolean;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;

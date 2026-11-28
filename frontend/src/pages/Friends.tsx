@@ -14,7 +14,7 @@ const tabs = [
 ] as const;
 
 export default function Friends() {
-  const { friends, requests, loading, error, refresh } = useUserManagement();
+  const { friends, requests, loading, error, refresh, presenceReady } = useUserManagement();
   const [params, setParams] = useSearchParams();
   const tab = tabs.find(({ value }) => value === params.get("tab"))?.value ?? "friends";
   const online = friends.filter((friend) => friend.isOnline).length;
@@ -29,9 +29,10 @@ export default function Friends() {
       {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">{error}<Button variant="outline" onClick={() => void refresh()}>Retry</Button></div>}
       <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-3">
         <MainCard title="Friends"><p className="text-2xl font-semibold tabular-nums">{loading ? "—" : friends.length}</p></MainCard>
-        <MainCard title="Online"><p className="text-2xl font-semibold tabular-nums text-health-healthy">{loading ? "—" : online}</p></MainCard>
+        <MainCard title="Online"><p className="text-2xl font-semibold tabular-nums text-health-healthy">{presenceReady ? online : "—"}</p></MainCard>
         <MainCard title="Requests"><p className="text-2xl font-semibold tabular-nums">{loading ? "—" : requests.incoming.length}</p><p className="text-muted-foreground">Incoming</p></MainCard>
       </div>
+      {!presenceReady && !loading && <p role="status" className="text-sm text-muted-foreground">Live presence unavailable. Reconnecting or waiting for a fresh snapshot.</p>}
       <nav aria-label="Friend management" className="flex flex-wrap gap-2">
         {tabs.map(({ value, label }) => (
           <Button key={value} size="lg" variant={tab === value ? "default" : "outline"}

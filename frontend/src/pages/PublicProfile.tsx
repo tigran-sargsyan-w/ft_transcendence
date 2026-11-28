@@ -12,7 +12,7 @@ import { useUserManagement } from "@/features/users/UserManagementContext";
 
 export default function PublicProfile() {
   const { userId } = useParams();
-  const { profile, friends, error: connectionsError, refresh } = useUserManagement();
+  const { profile, friends, error: connectionsError, refresh, presenceReady } = useUserManagement();
   const { data: user, loading, error, retry } = useUserQuery(userId && userId !== profile.id ? userId : "", getUserProfile);
   if (userId === profile.id) return <Navigate to="/profile" replace />;
   const missing = error instanceof ApiError && (error.status === 404 || error.status === 400);
@@ -30,10 +30,10 @@ export default function PublicProfile() {
         <MainCard title="Public profile">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-4">
-              <UserAvatar user={user} isOnline={friend?.isOnline} large />
+              <UserAvatar user={user} isOnline={presenceReady ? friend?.isOnline : undefined} large />
               <div className="min-w-0 flex-1">
                 <h2 className="break-words font-heading text-xl font-medium">{user.displayName}</h2>
-                {friend && <PresenceIndicator isOnline={friend.isOnline} />}
+                {friend && (presenceReady ? <PresenceIndicator isOnline={friend.isOnline} /> : <p className="text-sm text-muted-foreground">Presence unavailable</p>)}
               </div>
             </div>
             <div className="border-t pt-4"><RelationshipActions key={user.id} userId={user.id} /></div>

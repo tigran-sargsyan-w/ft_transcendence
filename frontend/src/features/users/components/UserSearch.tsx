@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { UserListItem } from "./UserListItem";
 
 export function UserSearch() {
-  const { friends } = useUserManagement();
+  const { friends, presenceReady } = useUserManagement();
   const [query, setQuery] = useState("");
   const ready = query.trim().length >= 2 && query.trim().length <= 64;
   const { data, loading, error, retry } = useUserQuery(ready ? query.trim() : "", searchUsers, 300);
@@ -33,7 +33,7 @@ export function UserSearch() {
         {error && <div role="alert" className="flex items-center gap-2 text-destructive">{error.message}<Button variant="outline" onClick={retry}>Retry</Button></div>}
         {ready && results.length > 0 && (
           <ul className="divide-y">
-            {results.map((user) => <UserListItem key={user.id} user={user} isOnline={friends.find((friend) => friend.user.id === user.id)?.isOnline} />)}
+            {results.map((user) => <UserListItem key={user.id} user={user} isOnline={presenceReady ? friends.find((friend) => friend.user.id === user.id)?.isOnline : undefined} />)}
           </ul>
         )}
       </div>
