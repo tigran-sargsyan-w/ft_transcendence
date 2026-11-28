@@ -1,6 +1,6 @@
 # User management — integration acceptance
 
-Status: implementation prepared; record actual results after running the checks below.
+Status: local integration acceptance completed on 2026-11-28; final review and PR CI validation pending.
 
 ## Runtime preparation
 
@@ -17,6 +17,43 @@ python3 scripts/dev/verify_user_management_gateway.py --ca "$(mkcert -CAROOT)/ro
 ```
 
 The gateway probe requires a disposable existing test account with no avatar. It performs real writes, removes the test avatar and logs out. It must be run against the updated local HTTPS gateway. No credentials are placed on the command line. Verify effective ModSecurity body limits and request-body inspection in the running gateway; no CRS exclusions are introduced by this change.
+
+## Recorded acceptance results — 2026-11-28
+
+Tested revision: `b024371` (Issue #187, including the Issue #163 avatar gateway fix). Backend and frontend images were rebuilt and deployed to the local Vault-backed Docker environment. Nginx used the updated template with HTTPS and WAF enabled.
+
+| Check | Result |
+| --- | --- |
+| Frontend user management unit tests | 15/15 passed |
+| Backend unit tests | 213/213 passed |
+| Backend E2E tests (isolated PostgreSQL 18; all six migrations applied) | 222/222 passed |
+| Frontend lint and build | Passed; four pre-existing lint warnings |
+| Backend lint and build | Passed |
+| Infrastructure health after deployment | 8/8 passed |
+| HTTPS/WAF avatar gateway assertions | 16/16 passed |
+| PR CI | Pending verification |
+
+All 450 automated tests passed locally. The gateway probe accepted 1.5 MiB and exactly 2 MiB uploads (201), returned normalized WebP, rejected anonymous (401), cross-origin (403), malformed/extra-field (400), and oversized (413) uploads, preserved the stored avatar after rejected writes, and completed removal, cleanup and logout.
+
+### Browser acceptance results
+
+Two independent authenticated sessions in Chrome and Opera were used through the local HTTPS gateway. The following counts are the tester-reported results of the executed browser matrix:
+
+| Suite | Passed |
+| --- | --- |
+| Profile management | 6/6 |
+| Avatar management | 7/7 |
+| Search and public profiles | 7/7 |
+| Friends management | 8/8 |
+| Real-time presence | 10/10 |
+| Regression and responsive UI | 8/8 |
+| Total | 46/46 |
+
+No failures were reported in that matrix. Session handling was manually verified by logging out in another tab of the same session (revocation), not by waiting for natural expiry. Natural expiry and server-side socket disconnection/offline notification passed backend E2E tests; natural expiry in a browser was not manually verified.
+
+During deliberate DevTools Offline simulation, the browser reported `net::ERR_INTERNET_DISCONNECTED` for REST and Socket.IO requests. Network recovery and presence refresh passed; no new JavaScript errors were reported during normal operation. These network failures are not treated as JavaScript execution errors.
+
+The checklist below remains a reusable acceptance procedure, not a claim that every additional edge case was separately exercised in a browser. Explicit manual checks of all HTTP error codes, special-character and superseded search queries, and natural session expiry were not individually recorded. Final review and CI validation remain outstanding.
 
 ## Two-account browser acceptance
 
