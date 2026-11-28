@@ -23,7 +23,6 @@ export interface FriendRequests {
 export type RelationshipStatus = "none" | "friends" | "incoming" | "outgoing";
 
 export interface UserManagementState {
-  users: UserRef[];
   friends: Friendship[];
   requests: FriendRequests;
 }

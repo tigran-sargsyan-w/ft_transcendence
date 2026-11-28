@@ -4,13 +4,19 @@ import type { UserManagementState } from "./types";
 
 interface UserManagementContextValue extends UserManagementState {
   profile: User;
-  updateDisplayName: (displayName: string) => void;
-  updateAvatar: (avatarUrl: string | null) => void;
-  sendFriendRequest: (userId: string) => void;
-  acceptFriendRequest: (requestId: string) => void;
-  declineFriendRequest: (requestId: string) => void;
-  cancelFriendRequest: (requestId: string) => void;
-  removeFriend: (userId: string) => void;
+  profileBusy: boolean;
+  relationshipBusy: boolean;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  handleError: (error: unknown) => void;
+  updateDisplayName: (displayName: string) => Promise<void>;
+  updateAvatar: (file: File | null) => Promise<void>;
+  sendFriendRequest: (userId: string) => Promise<void>;
+  acceptFriendRequest: (requestId: string) => Promise<void>;
+  declineFriendRequest: (requestId: string) => Promise<void>;
+  cancelFriendRequest: (requestId: string) => Promise<void>;
+  removeFriend: (userId: string) => Promise<void>;
 }
 
 export const UserManagementContext =

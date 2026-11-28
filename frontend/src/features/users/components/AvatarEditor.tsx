@@ -6,10 +6,10 @@ import { useUserManagement } from "../UserManagementContext";
 import { UserAvatar } from "./UserAvatar";
 
 export function AvatarEditor() {
-  const { profile, updateAvatar } = useUserManagement();
+  const { profile, updateAvatar, profileBusy } = useUserManagement();
   const input = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -29,7 +29,7 @@ export function AvatarEditor() {
     setBusy(true);
     try {
       const url = await readAvatarPreview(file);
-      if (generation.current === request) setPreview(url);
+      if (generation.current === request) setPreview({ file, url });
     } catch (error) {
       if (generation.current === request)
         setError(error instanceof Error ? error.message : "Cannot preview this image.");
@@ -41,7 +41,7 @@ export function AvatarEditor() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
-        <UserAvatar user={{ ...profile, avatarUrl: preview ?? profile.avatarUrl }} large />
+        <UserAvatar user={{ ...profile, avatarUrl: preview?.url ?? profile.avatarUrl }} large />
         <div className="min-w-0 flex-1">
           <p className="break-words font-heading text-lg font-medium">{profile.displayName}</p>
           <p className="text-sm text-muted-foreground">{preview ? "Avatar preview" : "Account member"}</p>
@@ -51,28 +51,38 @@ export function AvatarEditor() {
       <div className="flex flex-wrap gap-2">
         {preview ? (
           <>
-            <Button size="lg" onClick={() => {
-              updateAvatar(preview);
-              setPreview(null);
-              setMessage("Avatar updated in preview.");
-            }}>Save avatar</Button>
-            <Button size="lg" variant="outline" onClick={() => setPreview(null)}>Cancel</Button>
+            <Button size="lg" disabled={profileBusy} onClick={async () => {
+              setError(null);
+              try {
+                await updateAvatar(preview.file);
+                setPreview(null);
+                setMessage("Avatar updated.");
+              } catch (error) {
+                setError(error instanceof Error ? error.message : "Cannot upload avatar.");
+              }
+            }}>{profileBusy ? "Saving…" : "Save avatar"}</Button>
+            <Button size="lg" variant="outline" disabled={profileBusy} onClick={() => { setPreview(null); setError(null); }}>Cancel</Button>
           </>
         ) : confirmRemove ? (
           <>
-            <Button size="lg" variant="destructive" onClick={() => {
-              updateAvatar(null);
-              setConfirmRemove(false);
-              setMessage("Avatar removed in preview.");
+            <Button size="lg" variant="destructive" disabled={profileBusy} onClick={async () => {
+              setError(null);
+              try {
+                await updateAvatar(null);
+                setConfirmRemove(false);
+                setMessage("Avatar removed.");
+              } catch (error) {
+                setError(error instanceof Error ? error.message : "Cannot remove avatar.");
+              }
             }}>Confirm removal</Button>
-            <Button size="lg" variant="outline" onClick={() => setConfirmRemove(false)}>Cancel</Button>
+            <Button size="lg" variant="outline" disabled={profileBusy} onClick={() => { setConfirmRemove(false); setError(null); }}>Cancel</Button>
           </>
         ) : (
           <>
-            <Button size="lg" variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+            <Button size="lg" variant="outline" disabled={busy || profileBusy} onClick={() => input.current?.click()}>
               <Upload /> {busy ? "Reading image…" : "Change avatar"}
             </Button>
-            <Button size="lg" variant="outline" disabled={busy || !profile.avatarUrl} onClick={() => {
+            <Button size="lg" variant="outline" disabled={busy || profileBusy || !profile.avatarUrl} onClick={() => {
               setError(null);
               setMessage("");
               setConfirmRemove(true);

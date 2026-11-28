@@ -2,7 +2,6 @@ import { Link, useSearchParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MainCard } from "@/components/cards/MainCard";
-import { MockNotice } from "@/features/users/components/MockNotice";
 import { FriendList } from "@/features/users/components/FriendList";
 import { FriendRequests } from "@/features/users/components/FriendRequests";
 import { UserSearch } from "@/features/users/components/UserSearch";
@@ -15,7 +14,7 @@ const tabs = [
 ] as const;
 
 export default function Friends() {
-  const { friends, requests } = useUserManagement();
+  const { friends, requests, loading, error, refresh } = useUserManagement();
   const [params, setParams] = useSearchParams();
   const tab = tabs.find(({ value }) => value === params.get("tab"))?.value ?? "friends";
   const online = friends.filter((friend) => friend.isOnline).length;
@@ -26,11 +25,12 @@ export default function Friends() {
         <h1 className="font-heading text-3xl font-semibold">Friends</h1>
         <p className="text-sm text-muted-foreground">Manage your connections and discover other users.</p>
       </header>
-      <MockNotice />
+      {loading && <p role="status">Loading connections…</p>}
+      {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">{error}<Button variant="outline" onClick={() => void refresh()}>Retry</Button></div>}
       <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-3">
-        <MainCard title="Friends"><p className="text-2xl font-semibold tabular-nums">{friends.length}</p></MainCard>
-        <MainCard title="Online"><p className="text-2xl font-semibold tabular-nums text-health-healthy">{online}</p></MainCard>
-        <MainCard title="Requests"><p className="text-2xl font-semibold tabular-nums">{requests.incoming.length}</p><p className="text-muted-foreground">Incoming</p></MainCard>
+        <MainCard title="Friends"><p className="text-2xl font-semibold tabular-nums">{loading ? "—" : friends.length}</p></MainCard>
+        <MainCard title="Online"><p className="text-2xl font-semibold tabular-nums text-health-healthy">{loading ? "—" : online}</p></MainCard>
+        <MainCard title="Requests"><p className="text-2xl font-semibold tabular-nums">{loading ? "—" : requests.incoming.length}</p><p className="text-muted-foreground">Incoming</p></MainCard>
       </div>
       <nav aria-label="Friend management" className="flex flex-wrap gap-2">
         {tabs.map(({ value, label }) => (
@@ -38,8 +38,8 @@ export default function Friends() {
             aria-pressed={tab === value} onClick={() => setParams(value === "friends" ? {} : { tab: value })}>{label}</Button>
         ))}
       </nav>
-      {tab === "friends" && <FriendList />}
-      {tab === "requests" && <FriendRequests />}
+      {!loading && !error && tab === "friends" && <FriendList />}
+      {!loading && !error && tab === "requests" && <FriendRequests />}
       {tab === "search" && <UserSearch />}
     </section>
   );
