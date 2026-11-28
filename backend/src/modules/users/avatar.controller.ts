@@ -28,7 +28,9 @@ export class AvatarController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(FileInterceptor('file', {
     limits: {
-      fileSize: MAX_AVATAR_BYTES,
+      // Busboy signals its limit when reached. Permit one extra byte at
+      // the parser boundary; AvatarService still rejects every file > 2 MiB.
+      fileSize: MAX_AVATAR_BYTES + 1,
       files: 1,
       fields: 0,
       parts: 1,
