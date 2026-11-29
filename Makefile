@@ -169,3 +169,11 @@ demo-test:
 	bash -n $(DEMO_SCRIPT)
 	node --check $(DEMO_WATCH)
 	node --check backend/scripts/demo-watch-format.mjs
+
+# Explicit local user-interaction demo data; independent of Demo Lab.
+.PHONY: demo-seed demo-seed-status
+demo-seed:
+	$(PYTHON) -m scripts.dev.demo_seed seed
+
+demo-seed-status:
+	$(PYTHON) -m scripts.dev.demo_seed status

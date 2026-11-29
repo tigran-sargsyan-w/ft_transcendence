@@ -24,6 +24,8 @@
 | `make prisma-ui-enable` | Enable local Prisma Studio over HTTPS | Creates or starts only the optional UI containers if needed |
 | `make prisma-ui-disable` | Disable local Prisma Studio | Stops only the UI containers; retains them |
 | `make prisma-ui-status` | Read-only Prisma Studio state and enabled HTTPS check | No |
+| `make demo-seed` | Create the synthetic user-interaction dataset once over local HTTPS | Yes: demo accounts, avatars, friendships, messages and private local journal |
+| `make demo-seed-status` | Inspect actual demo account data; optionally reveal verified demo credentials in the local terminal | Temporary authenticated sessions only; no dataset changes |
 | `./scripts/bootstrap.sh --help` | Show guarded per-stage checks and maintenance | No |
 
 **Important:** Unlike the old documentation, **`make up` is now the recommended daily command**. It does **not** run unrestricted `docker compose up -d --build`. The former `./scripts/dev-start.sh` and raw Compose procedures are not the Issue #115 daily entry point.
