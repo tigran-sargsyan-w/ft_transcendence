@@ -129,6 +129,8 @@ class PrometheusErrorTypeTests(unittest.TestCase):
         )
 
         with (
+            patch.object(prometheus, "run_attempt",
+                         return_value=prometheus.policy.REASON_CODES["INVALID_METRIC_VALUE"]),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):

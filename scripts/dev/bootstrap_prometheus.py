@@ -3,13 +3,17 @@
 
 if __package__:
     from . import bootstrap_plan_events as plan_events
+    from . import bootstrap_prometheus_policy as policy
 else:
     import bootstrap_plan_events as plan_events
+    import bootstrap_prometheus_policy as policy
 
 import argparse
 import fcntl
 import sys
 import subprocess
+import os
+import signal
 import time
 
 import bootstrap_backend_agent as agent
@@ -30,20 +34,6 @@ COMMAND = [
     "--storage.tsdb.retention.time=7d",
     "--web.listen-address=0.0.0.0:9090",
 ]
-
-# Fixed protocol: only these reason codes may cross the Docker exec boundary.
-TRANSIENT_REASONS = frozenset({
-    "READY_HTTP_UNAVAILABLE", "TARGETS_HTTP_UNAVAILABLE",
-    "METRICS_HTTP_UNAVAILABLE", "COLLECTOR_SCRAPE_PENDING",
-    "COLLECTOR_SCRAPE_DOWN", "METRIC_NOT_AVAILABLE",
-})
-HARD_REASONS = frozenset({
-    "READY_HTTP_INVALID", "TARGETS_HTTP_INVALID", "METRICS_HTTP_INVALID",
-    "INVALID_TARGETS_RESPONSE", "COLLECTOR_TARGET_MISSING",
-    "COLLECTOR_TARGET_DUPLICATED", "INVALID_TARGET_HEALTH",
-    "INVALID_METRICS_RESPONSE", "INVALID_METRIC_VALUE",
-    "PROBE_UNCLASSIFIED",
-})
 
 HTTP_PROBE = r"""
 (async () => {
@@ -126,7 +116,11 @@ class PrometheusBootstrapError(Exception):
 
 
 class PrometheusReadinessError(PrometheusBootstrapError):
-    """An HTTP/metrics probe failed after prerequisite validation."""
+    """An explicitly transient HTTP/metrics result after trust validation."""
+
+
+class PrometheusNotStartedError(PrometheusBootstrapError):
+    """Missing or verified stopped container; lifecycle owner may prepare it."""
 
 
 def container():
@@ -244,36 +238,16 @@ def probe_http():
     # Exact byte comparison avoids exposing raw child output, even on error.
     if result.stdout == b"PROMETHEUS_PROBE:READY\n":
         return
-    for reason in TRANSIENT_REASONS | HARD_REASONS:
+    for reason in policy.TRANSIENT_REASONS | policy.HARD_REASONS:
         if result.stdout == ("PROMETHEUS_PROBE:" + reason + "\n").encode("ascii"):
-            error = PrometheusReadinessError if reason in TRANSIENT_REASONS else PrometheusBootstrapError
+            error = PrometheusReadinessError if reason in policy.TRANSIENT_REASONS else PrometheusBootstrapError
             raise error(reason)
     raise PrometheusBootstrapError("PROBE_PROTOCOL_INVALID")
 
 
-def wait_ready(attempts=30, delay=2):
-    for attempt in range(attempts):
-        item = container()
-        if item is None:
-            raise PrometheusBootstrapError("Prometheus container disappeared")
-
-        verify_identity(item)
-        state = item.get("State") or {}
-
-        if running(item):
-            try:
-                probe_http()
-                return
-            except PrometheusReadinessError:
-                pass
-
-        if state.get("Status") in ("dead", "exited"):
-            raise PrometheusBootstrapError("Prometheus stopped unexpectedly")
-
-        if attempt + 1 < attempts:
-            time.sleep(delay)
-
-    raise PrometheusBootstrapError("Prometheus readiness timeout")
+def wait_ready():
+    # Initialization uses the same complete read-only check and deadline.
+    check_ready()
 
 
 def start_or_keep(env):
@@ -341,36 +315,114 @@ def check():
     item = container()
 
     if item is None:
-        raise PrometheusBootstrapError("Prometheus container missing")
+        raise PrometheusNotStartedError("NOT_STARTED")
 
     verify_identity(item)
     require_prerequisites()
 
     if not running(item):
-        raise PrometheusBootstrapError("Prometheus is not running")
+        state = item.get("State") or {}
+        if state.get("Running") is False and state.get("Status") in ("created", "exited"):
+            raise PrometheusNotStartedError("NOT_STARTED")
+        raise PrometheusBootstrapError("CONTAINER_STATE_INVALID")
 
     probe_http()
 
 
+def worker_exit():
+    """Internal one-attempt protocol. Never forward exception or child output."""
+    try:
+        check()
+    except PrometheusNotStartedError:
+        return policy.NOT_STARTED_EXIT
+    except PrometheusReadinessError as exc:
+        reason = str(exc)
+        if reason in policy.TRANSIENT_REASONS:
+            return policy.REASON_CODES[reason]
+        return policy.REASON_CODES["TRUST_OR_DEPENDENCY_FAILED"]
+    except Exception as exc:
+        reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
+        if reason not in policy.HARD_REASONS | {
+            "PROBE_EXEC_TIMEOUT", "PROBE_EXEC_UNAVAILABLE", "PROBE_EXEC_FAILED",
+            "PROBE_PROTOCOL_INVALID", "CONTAINER_STATE_INVALID",
+        }:
+            reason = "TRUST_OR_DEPENDENCY_FAILED"
+        return policy.REASON_CODES[reason]
+    return 0
+
+
+def run_attempt(deadline):
+    """Bound the entire check, including transitive Docker subprocesses."""
+    def interrupted(_signum, _frame):
+        raise SystemExit(143)
+
+    previous = signal.signal(signal.SIGTERM, interrupted)
+    child = None
+    try:
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        child = subprocess.Popen(
+            [sys.executable, __file__, "check-once"],
+            cwd=pg.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True,
+        )
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired("Prometheus check", 0)
+        return child.wait(timeout=remaining)
+    except BaseException as exc:
+        if child is not None:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+        if isinstance(exc, subprocess.TimeoutExpired):
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED") from None
+        if isinstance(exc, OSError):
+            raise PrometheusBootstrapError("WORKER_EXEC_FAILED") from None
+        raise
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 def check_ready():
-    """Bounded retries of the complete read-only check, only for HTTP readiness."""
-    for attempt in range(3):
-        try:
-            check()
-            if attempt:
+    """One monotonic deadline; only known transient outcomes are retried."""
+    deadline = time.monotonic() + policy.READINESS_BUDGET
+    last_reason = None
+    while True:
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        code = run_attempt(deadline)
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        if code == 0:
+            if last_reason is not None:
                 print("PASS: Prometheus HTTP readiness retry", flush=True)
             return
-        except PrometheusReadinessError:
-            if attempt == 2:
-                raise
-            print("RETRY: Prometheus HTTP readiness", flush=True)
-            time.sleep(2)
+        if code == policy.NOT_STARTED_EXIT:
+            # A container disappearing/stopping during a readiness wait is
+            # a hard failure, not permission for an automatic restart.
+            if last_reason is not None:
+                raise PrometheusBootstrapError("CONTAINER_STATE_INVALID")
+            raise PrometheusNotStartedError("NOT_STARTED")
+        reason = policy.WORKER_REASONS.get(code, "WORKER_EXEC_FAILED")
+        if reason not in policy.TRANSIENT_REASONS:
+            raise PrometheusBootstrapError(reason)
+        last_reason = reason
+        print("WAIT: Prometheus readiness: " + reason, flush=True)
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(policy.POLL_INTERVAL, remaining))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "check", "check-ready", "apply"))
+    parser.add_argument("mode", choices=("plan", "check", "check-ready", "check-once", "apply"))
     args = parser.parse_args(argv)
+
+    if args.mode == "check-once":
+        return worker_exit()
 
     try:
         if args.mode == "plan":
@@ -385,13 +437,16 @@ def main(argv=None):
             return 0
 
         if args.mode in ("check", "check-ready"):
-            (check_ready if args.mode == "check-ready" else check)()
+            check_ready()
             print("RESULT: PROMETHEUS READY (read-only)", flush=True)
             return 0
 
         apply()
         return 0
 
+    except PrometheusNotStartedError:
+        print("ERROR: Prometheus readiness: NOT_STARTED", file=sys.stderr)
+        return policy.NOT_STARTED_EXIT if args.mode == "check-ready" else 1
     except (
         PrometheusBootstrapError,
         resources.ResourceError,
@@ -399,7 +454,10 @@ def main(argv=None):
         pg.PostgresBootstrapError,
         OSError,
     ) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
+        if reason not in policy.PUBLIC_ERRORS:
+            reason = "TRUST_OR_DEPENDENCY_FAILED"
+        print("ERROR: Prometheus readiness: " + reason, file=sys.stderr)
         print(
             "RESULT: PROMETHEUS REFUSED (no resources removed)",
             file=sys.stderr,
