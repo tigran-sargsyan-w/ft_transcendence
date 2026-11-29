@@ -138,6 +138,7 @@ using authorized credentials on the configured trusted host.
 For initial provisioning, recovery limitations, dashboards
 and controlled failure demonstrations, see the
 [monitoring guide](docs/dev-monitoring.md).
+See [Prometheus readiness policy](docs/dev-prometheus-readiness.md) for retry limits and safe reason codes.
 
 ## F. Development & tests
 
