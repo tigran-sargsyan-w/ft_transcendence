@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Check, UserMinus, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ export function RelationshipActions({ userId }: { userId: string }) {
     ) : (
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">Friends</Badge>
+        <Button asChild size="lg" variant="outline"><Link to={"/messages?user=" + encodeURIComponent(userId)}>Message</Link></Button>
         <Button size="lg" variant="outline" disabled={disabled} onClick={() => setConfirmRemove(true)}><UserMinus /> Remove friend</Button>
       </div>
     );
