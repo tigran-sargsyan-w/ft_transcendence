@@ -342,12 +342,9 @@ def worker_exit():
         return policy.REASON_CODES["TRUST_OR_DEPENDENCY_FAILED"]
     except Exception as exc:
         reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
-        if reason not in policy.HARD_REASONS | {
-            "PROBE_EXEC_TIMEOUT", "PROBE_EXEC_UNAVAILABLE", "PROBE_EXEC_FAILED",
-            "PROBE_PROTOCOL_INVALID", "CONTAINER_STATE_INVALID",
-        }:
-            reason = "TRUST_OR_DEPENDENCY_FAILED"
-        return policy.REASON_CODES[reason]
+        return policy.REASON_CODES.get(
+            policy.hard_reason(reason), policy.REASON_CODES["TRUST_OR_DEPENDENCY_FAILED"]
+        )
     return 0
 
 
@@ -446,6 +443,7 @@ def main(argv=None):
 
     except PrometheusNotStartedError:
         print("ERROR: Prometheus readiness: NOT_STARTED", file=sys.stderr)
+        print("RESULT: PROMETHEUS REFUSED (no resources removed)", file=sys.stderr)
         return policy.NOT_STARTED_EXIT if args.mode == "check-ready" else 1
     except (
         PrometheusBootstrapError,
@@ -455,9 +453,7 @@ def main(argv=None):
         OSError,
     ) as exc:
         reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
-        if reason not in policy.PUBLIC_ERRORS:
-            reason = "TRUST_OR_DEPENDENCY_FAILED"
-        print("ERROR: Prometheus readiness: " + reason, file=sys.stderr)
+        print("ERROR: Prometheus readiness: " + policy.hard_reason(reason), file=sys.stderr)
         print(
             "RESULT: PROMETHEUS REFUSED (no resources removed)",
             file=sys.stderr,

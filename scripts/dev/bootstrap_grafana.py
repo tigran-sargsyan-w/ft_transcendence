@@ -481,9 +481,7 @@ def main(argv=None):
         return 0
 
     except prometheus.PrometheusBootstrapError as exc:
-        reason = str(exc)
-        if reason not in prometheus.policy.PUBLIC_ERRORS:
-            reason = "TRUST_OR_DEPENDENCY_FAILED"
+        reason = prometheus.policy.hard_reason(str(exc))
         print("ERROR: Prometheus readiness: " + reason, file=sys.stderr)
         print("RESULT: GRAFANA STOPPED (no resources removed)", file=sys.stderr)
         return prometheus.policy.DEPENDENCY_FAILED_EXIT if args.mode == "check-ready" else 1

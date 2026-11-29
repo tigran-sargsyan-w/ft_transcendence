@@ -14,6 +14,19 @@ HARD_REASONS = frozenset({
     "PROBE_UNCLASSIFIED",
 })
 
+# Map reviewed internal guard messages to static public diagnostics.
+GUARD_REASONS = {
+    "Invalid Prometheus inspect result": "TRUST_IDENTITY_INVALID",
+    "Unexpected Prometheus identity": "TRUST_IDENTITY_INVALID",
+    "Unexpected Prometheus privileges or network": "TRUST_PRIVILEGES_OR_NETWORK_INVALID",
+    "Unexpected Prometheus mounts": "TRUST_MOUNTS_INVALID",
+    "Unexpected Prometheus mount destinations": "TRUST_MOUNTS_INVALID",
+    "Unexpected Prometheus mount permissions": "TRUST_MOUNTS_INVALID",
+    "Unexpected Prometheus credentials": "TRUST_CREDENTIALS_INVALID",
+    "Required Docker resources missing; use explicit resource preparation": "PREREQUISITE_RESOURCES_MISSING",
+    "Trusted support services are not ready": "PREREQUISITE_SUPPORT_FAILED",
+}
+
 READINESS_BUDGET = 60
 POLL_INTERVAL = 3
 NOT_STARTED_EXIT = 3
@@ -22,7 +35,7 @@ DEPENDENCY_FAILED_EXIT = 4
 # Internal worker exit codes cannot overlap with the public lifecycle codes.
 WORKER_REASONS = {
     40 + index: reason
-    for index, reason in enumerate(sorted(TRANSIENT_REASONS | HARD_REASONS | {
+    for index, reason in enumerate(sorted(TRANSIENT_REASONS | HARD_REASONS | set(GUARD_REASONS.values()) | {
         "PROBE_EXEC_TIMEOUT", "PROBE_EXEC_UNAVAILABLE", "PROBE_EXEC_FAILED",
         "PROBE_PROTOCOL_INVALID", "TRUST_OR_DEPENDENCY_FAILED",
         "CONTAINER_STATE_INVALID",
@@ -40,3 +53,12 @@ DIAGNOSTICS = {
        "ERROR: Prometheus readiness: " + reason for reason in PUBLIC_ERRORS},
     b"PASS: Prometheus HTTP readiness retry": "PASS: Prometheus HTTP readiness retry",
 }
+
+
+def hard_reason(reason):
+    """Return a reviewed hard reason, never a caller-supplied raw message."""
+    if reason in GUARD_REASONS:
+        return GUARD_REASONS[reason]
+    if reason in PUBLIC_ERRORS and reason not in TRANSIENT_REASONS:
+        return reason
+    return "TRUST_OR_DEPENDENCY_FAILED"
