@@ -143,7 +143,7 @@ INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMess
   ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
    '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000004', 'hello');
 
-DO $
+DO $acl_test$
 BEGIN
     IF (SELECT count(*) FROM public.direct_messages) <> 1 THEN
         RAISE EXCEPTION 'Message not readable';
@@ -161,7 +161,7 @@ BEGIN
     BEGIN
         DELETE FROM public.users WHERE id = '00000000-0000-4000-8000-000000000001';
         RAISE EXCEPTION 'Unexpected account cascade';
-    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    EXCEPTION WHEN restrict_violation OR foreign_key_violation THEN NULL;
     END;
     BEGIN
         INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
@@ -185,7 +185,7 @@ BEGIN
     EXCEPTION WHEN unique_violation THEN NULL;
     END;
 END
-$;
+$acl_test$;
 RESET ROLE;
 SQL
 
