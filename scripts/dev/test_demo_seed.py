@@ -281,6 +281,50 @@ class StateAndSeedTests(unittest.TestCase):
             self.run_status()
         self.assertEqual(self.api.sessions, {})
 
+    def test_credentials_use_full_email_addresses(self):
+        self.run_seed()
+        with self.state.locked():
+            stored = self.state.read("credentials.json")
+        expected = {
+            user.email: self.state.passwords[user.key]
+            for user in data.USERS
+        }
+        self.assertTrue(stored["passwords"] == expected)
+        self.assertEqual(stored["run_id"], self.state.manifest["run_id"])
+        self.assertEqual(
+            (self.directory / "credentials.json").stat().st_mode & 0o777,
+            0o600,
+        )
+
+    def test_legacy_credentials_migrate_without_account_changes(self):
+        self.run_seed()
+        passwords = self.state.passwords.copy()
+        old_writes = list(self.api.writes)
+        with self.state.locked():
+            self.state.write("credentials.json", {
+                "run_id": self.state.manifest["run_id"],
+                "passwords": passwords,
+            })
+        self.run_seed()
+        self.assertTrue(self.state.passwords == passwords)
+        self.assertEqual(self.api.writes, old_writes)
+        self.assertEqual(self.api.logins, 8)
+        with self.state.locked():
+            stored = self.state.read("credentials.json")
+        self.assertTrue(stored["passwords"] == {
+            user.email: passwords[user.key] for user in data.USERS
+        })
+
+    def test_mixed_credential_keys_are_refused(self):
+        self.run_seed()
+        with self.state.locked():
+            stored = self.state.read("credentials.json")
+            user = data.USERS[0]
+            stored["passwords"][user.key] = stored["passwords"].pop(user.email)
+            self.state.write("credentials.json", stored)
+        with self.assertRaisesRegex(SeedError, "Demo state is invalid"):
+            self.run_seed()
+
     def test_missing_credentials_fail_closed(self):
         self.run_seed()
         (self.directory / "credentials.json").unlink()

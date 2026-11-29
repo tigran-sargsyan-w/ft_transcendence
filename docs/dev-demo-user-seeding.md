@@ -93,6 +93,10 @@ contain six alternating messages each.
 - State: `${XDG_STATE_HOME:-$HOME/.local/state}/transcendence/dev/demo-seed/`.
   The directory is 0700; credentials.json, manifest.json and seed.lock are
   0600. Files are ownership/type/mode checked and atomically persisted.
+  The credentials.json password mapping uses full email addresses for
+  convenient copy-and-paste during evaluation. Valid legacy files using
+  short account keys are migrated atomically without changing passwords
+  or account identities.
   The journal is tied to the checkout and origin; registered UUIDs must
   match authenticated accounts before any subsequent dataset mutation.
 - Initial creation is one-shot, with an exclusive local lock and durable

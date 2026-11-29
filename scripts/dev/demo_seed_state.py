@@ -20,6 +20,7 @@ class SeedError(Exception):
 
 ROOT = configuration.ROOT
 KEYS = {user.key for user in USERS}
+EMAILS = {user.email for user in USERS}
 PASSWORD = re.compile(r"[0-9a-f]{48}")
 
 
@@ -139,6 +140,12 @@ class State:
             raise SeedError("Incomplete demo local state or missing credentials; no reset")
         ids = manifest.get("users")
         passwords = credentials.get("passwords")
+        legacy = isinstance(passwords, dict) and set(passwords) == KEYS
+        if isinstance(passwords, dict) and set(passwords) == EMAILS:
+            passwords = {
+                user.key: passwords[user.email]
+                for user in USERS
+            }
         if (manifest.get("version") != 1 or manifest.get("origin") != self.origin
                 or manifest.get("checkout") != str(ROOT.resolve())
                 or not valid_uuid(manifest.get("run_id"))
@@ -160,6 +167,9 @@ class State:
             raise SeedError("Demo state is invalid or belongs to another checkout/origin")
         self.manifest = manifest
         self.passwords = passwords
+        if legacy:
+            self.save_credentials()
+            print("PASS: Demo credentials migrated to full email addresses")
         return True
 
     def initialize(self):
@@ -172,8 +182,17 @@ class State:
             "checkout": str(ROOT.resolve()), "status": "incomplete",
             "users": {}, "pending": None, "finished": [],
         }
-        self.write("credentials.json", {"run_id": run_id, "passwords": self.passwords})
+        self.save_credentials()
         self.save()
+
+    def save_credentials(self):
+        self.write("credentials.json", {
+            "run_id": self.manifest["run_id"],
+            "passwords": {
+                user.email: self.passwords[user.key]
+                for user in USERS
+            },
+        })
 
     def save(self):
         self.write("manifest.json", self.manifest)
