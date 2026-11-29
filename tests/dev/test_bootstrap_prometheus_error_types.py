@@ -107,8 +107,8 @@ class PrometheusErrorTypeTests(unittest.TestCase):
 
     def test_http_probe_failure_has_readiness_type(self):
         self.probe.side_effect = (
-            prometheus.support.SupportServicesError(
-                "HTTP probe failed"
+            prometheus.PrometheusReadinessError(
+                "COLLECTOR_SCRAPE_DOWN"
             )
         )
 
@@ -123,8 +123,8 @@ class PrometheusErrorTypeTests(unittest.TestCase):
 
     def test_public_check_retains_nonzero_exit_on_probe_failure(self):
         self.probe.side_effect = (
-            prometheus.support.SupportServicesError(
-                "HTTP probe failed"
+            prometheus.PrometheusReadinessError(
+                "COLLECTOR_SCRAPE_DOWN"
             )
         )
 

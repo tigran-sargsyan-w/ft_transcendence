@@ -9,6 +9,7 @@ else:
 import argparse
 import fcntl
 import sys
+import subprocess
 import time
 
 import bootstrap_backend_agent as agent
@@ -30,65 +31,93 @@ COMMAND = [
     "--web.listen-address=0.0.0.0:9090",
 ]
 
+# Fixed protocol: only these reason codes may cross the Docker exec boundary.
+TRANSIENT_REASONS = frozenset({
+    "READY_HTTP_UNAVAILABLE", "TARGETS_HTTP_UNAVAILABLE",
+    "METRICS_HTTP_UNAVAILABLE", "COLLECTOR_SCRAPE_PENDING",
+    "COLLECTOR_SCRAPE_DOWN", "METRIC_NOT_AVAILABLE",
+})
+HARD_REASONS = frozenset({
+    "READY_HTTP_INVALID", "TARGETS_HTTP_INVALID", "METRICS_HTTP_INVALID",
+    "INVALID_TARGETS_RESPONSE", "COLLECTOR_TARGET_MISSING",
+    "COLLECTOR_TARGET_DUPLICATED", "INVALID_TARGET_HEALTH",
+    "INVALID_METRICS_RESPONSE", "INVALID_METRIC_VALUE",
+    "PROBE_UNCLASSIFIED",
+})
+
 HTTP_PROBE = r"""
 (async () => {
   const base = 'http://prometheus:9090';
-  const options = { signal: AbortSignal.timeout(5000) };
+  const fail = code => { throw { reason: code }; };
+  const transient = error =>
+    error?.name === 'TimeoutError' ||
+    ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN',
+     'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'].includes(error?.cause?.code);
 
-  const ready = await fetch(base + '/-/ready', options);
-  if (!ready.ok) throw new Error('Prometheus is not ready');
-
-  const response = await fetch(base + '/api/v1/targets', options);
-  if (!response.ok) throw new Error('Targets API unavailable');
-
-  const result = await response.json();
-  const targets = result?.data?.activeTargets;
-
-  if (!Array.isArray(targets)) {
-    throw new Error('Invalid Prometheus targets');
+  async function request(path, stage, json = false) {
+    // Each request has its own timeout, including consumption of its body.
+    try {
+      const response = await fetch(base + path, {
+        signal: AbortSignal.timeout(5000), redirect: 'error',
+      });
+      if ([502, 503, 504].includes(response.status)) {
+        fail(stage + '_HTTP_UNAVAILABLE');
+      }
+      if (!response.ok) fail(stage + '_HTTP_INVALID');
+      if (json) return await response.json();
+      await response.body?.cancel();
+    } catch (error) {
+      if (error?.reason) throw error;
+      if (transient(error)) fail(stage + '_HTTP_UNAVAILABLE');
+      if (error instanceof SyntaxError && json) {
+        fail(stage === 'TARGETS' ? 'INVALID_TARGETS_RESPONSE' : 'INVALID_METRICS_RESPONSE');
+      }
+      fail(stage + '_HTTP_INVALID');
+    }
   }
 
+  await request('/-/ready', 'READY');
+  const result = await request('/api/v1/targets', 'TARGETS', true);
+  const targets = result?.data?.activeTargets;
+  if (result?.status !== 'success' || !Array.isArray(targets) ||
+      targets.some(target => !target || typeof target !== 'object' ||
+        !target.labels || typeof target.labels !== 'object' ||
+        typeof target.scrapeUrl !== 'string')) {
+    fail('INVALID_TARGETS_RESPONSE');
+  }
   const matching = targets.filter(
-    target =>
-      target.labels?.job === 'collector' &&
+    target => target.labels.job === 'collector' &&
       target.scrapeUrl === 'http://collector:3001/metrics'
   );
-
-  if (matching.length !== 1) {
-    throw new Error('Collector scrape target missing or duplicated');
-  }
-
+  if (matching.length === 0) fail('COLLECTOR_TARGET_MISSING');
+  if (matching.length !== 1) fail('COLLECTOR_TARGET_DUPLICATED');
   if (matching[0].health !== 'up') {
-    throw new Error('Collector scrape is not healthy');
+    if (matching[0].health === 'unknown') fail('COLLECTOR_SCRAPE_PENDING');
+    if (matching[0].health === 'down') fail('COLLECTOR_SCRAPE_DOWN');
+    fail('INVALID_TARGET_HEALTH');
   }
 
-  const metricsResponse = await fetch(
-    base + '/api/v1/query?query=ft_demo_lab_present',
-    options
+  const metrics = await request(
+    '/api/v1/query?query=ft_demo_lab_present', 'METRICS', true
   );
-
-  if (!metricsResponse.ok) {
-    throw new Error('Prometheus metrics query failed');
-  }
-
-  const metrics = await metricsResponse.json();
   const samples = metrics?.data?.result;
-
-  if (
-    metrics?.status !== 'success' ||
-    metrics?.data?.resultType !== 'vector' ||
-    !Array.isArray(samples) ||
-    samples.length !== 1
-  ) {
-    throw new Error('Demo Lab metrics are missing');
+  if (metrics?.status !== 'success' ||
+      metrics?.data?.resultType !== 'vector' || !Array.isArray(samples)) {
+    fail('INVALID_METRICS_RESPONSE');
   }
-
-  const value = Number(samples[0]?.value?.[1]);
-
-  if (value !== 0 && value !== 1) {
-    throw new Error('Invalid Demo Lab presence metric');
+  if (samples.length === 0) fail('METRIC_NOT_AVAILABLE');
+  if (samples.length !== 1) fail('INVALID_METRICS_RESPONSE');
+  const sample = samples[0]?.value;
+  // Do not coerce null, booleans, empty strings or other invalid values to zero.
+  if (!Array.isArray(sample) || sample.length !== 2 ||
+      typeof sample[0] !== 'number' || !Number.isFinite(sample[0]) ||
+      !['0', '1'].includes(sample[1])) {
+    fail('INVALID_METRIC_VALUE');
   }
-})().catch(() => { process.exitCode = 1; });
+})().then(
+  () => console.log('PROMETHEUS_PROBE:READY'),
+  error => console.log('PROMETHEUS_PROBE:' + (error?.reason || 'PROBE_UNCLASSIFIED'))
+);
 """
 
 
@@ -198,11 +227,28 @@ def require_prerequisites():
 
 
 def probe_http():
-    support.run(
-        ["docker", "exec", f"{pg.PROJECT}-backend-1",
-         "node", "-e", HTTP_PROBE],
-        timeout=25,
-    )
+    try:
+        result = subprocess.run(
+            ["docker", "exec", f"{pg.PROJECT}-backend-1",
+             "node", "-e", HTTP_PROBE],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            check=False, timeout=20,
+        )
+    except subprocess.TimeoutExpired:
+        raise PrometheusBootstrapError("PROBE_EXEC_TIMEOUT") from None
+    except OSError:
+        raise PrometheusBootstrapError("PROBE_EXEC_UNAVAILABLE") from None
+
+    if result.returncode != 0:
+        raise PrometheusBootstrapError("PROBE_EXEC_FAILED")
+    # Exact byte comparison avoids exposing raw child output, even on error.
+    if result.stdout == b"PROMETHEUS_PROBE:READY\n":
+        return
+    for reason in TRANSIENT_REASONS | HARD_REASONS:
+        if result.stdout == ("PROMETHEUS_PROBE:" + reason + "\n").encode("ascii"):
+            error = PrometheusReadinessError if reason in TRANSIENT_REASONS else PrometheusBootstrapError
+            raise error(reason)
+    raise PrometheusBootstrapError("PROBE_PROTOCOL_INVALID")
 
 
 def wait_ready(attempts=30, delay=2):
@@ -218,7 +264,7 @@ def wait_ready(attempts=30, delay=2):
             try:
                 probe_http()
                 return
-            except support.SupportServicesError:
+            except PrometheusReadinessError:
                 pass
 
         if state.get("Status") in ("dead", "exited"):
@@ -303,12 +349,7 @@ def check():
     if not running(item):
         raise PrometheusBootstrapError("Prometheus is not running")
 
-    try:
-        probe_http()
-    except support.SupportServicesError:
-        raise PrometheusReadinessError(
-            "Prometheus HTTP/metrics probe not ready or unavailable"
-        ) from None
+    probe_http()
 
 
 def check_ready():
