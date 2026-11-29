@@ -12,6 +12,7 @@ metrics and visibility into alert states.
 - [Monitoring architecture, operations and evaluation](docs/dev-monitoring.md)
 
 Monitoring is included in the guarded startup and recovery workflow.
+See the [Prometheus readiness policy](docs/dev-prometheus-readiness.md) for bounded checks and failure diagnostics.
 
 ## Development startup (Ubuntu VM)
 

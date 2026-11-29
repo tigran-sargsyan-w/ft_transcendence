@@ -11,9 +11,11 @@ import time
 if __package__:
     from .bootstrap_progress import Status
     from .bootstrap_images import IMAGES
+    from .bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 else:
     from bootstrap_progress import Status
     from bootstrap_images import IMAGES
+    from bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 
 
 class InitializationCancelled(Exception):
@@ -186,6 +188,12 @@ EVENTS.update({
     "PASS: Docker daemon started": ("Start Docker daemon", Status.DONE),
 })
 EVENTS = {line.encode("ascii"): event for line, event in EVENTS.items()}
+for line, notice in PROMETHEUS_DIAGNOSTICS.items():
+    if notice.startswith("WAIT:"):
+        EVENTS[line] = ("Retry Prometheus metrics readiness", Status.RUNNING)
+        NOTICES[line] = notice
+    elif notice.startswith("ERROR:"):
+        NOTICES[line] = notice
 for package in ("git", "make", "python3", "openssl", "curl", "ca-certificates",
                 "util-linux", "acl", "mkcert", "libnss3-tools", "Docker CLI",
                 "Docker Compose plugin", "Docker Buildx plugin"):
