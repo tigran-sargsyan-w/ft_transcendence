@@ -57,7 +57,7 @@ One room per environment: `env:<environmentId>`. A client never names a room: it
 
 There is one environment for now. Its id comes from the collector (`ENVIRONMENT_ID`, `env_local_compose` in Compose) and no endpoint gives it to the front, so `environmentId` is optional in `topology:subscribe`.
 
-Every authenticated user may subscribe: there is no permission per environment yet. The `incident:<incidentId>` room is described in [Incidents API](./incidents-api.md#live-updates). The `user:<userId>` room is reserved for private server-side friend presence notifications (see below).
+Every authenticated user may subscribe: there is no permission per environment yet. The `incident:<incidentId>` room is described in [Incidents API](./incidents-api.md#live-updates). The `user:<userId>` room is reserved for private server-side friend presence notifications and [direct message delivery](./direct-messaging-v1.md#realtime-and-recovery).
 
 ## Friend presence notifications
 

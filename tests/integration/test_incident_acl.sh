@@ -97,6 +97,7 @@ SQL
   cat backend/prisma/migrations/20261112140000_add_incidents/migration.sql
   cat backend/prisma/migrations/20261120161500_add_friendships/migration.sql
   cat backend/prisma/migrations/20261120173500_add_user_avatars/migration.sql
+  cat backend/prisma/migrations/20261129110000_add_direct_messages/migration.sql
   echo 'RESET ROLE;'
 } | psql_test >/dev/null
 
@@ -117,7 +118,13 @@ for change in \
   'GRANT TRUNCATE ON public.friendships TO transcendence_app' \
   'REVOKE SELECT ON public.user_avatars FROM transcendence_app' \
   'REVOKE UPDATE ON public.user_avatars FROM transcendence_app' \
-  'GRANT TRUNCATE ON public.user_avatars TO transcendence_app'
+  'GRANT TRUNCATE ON public.user_avatars TO transcendence_app' \
+  'REVOKE SELECT ON public.direct_messages FROM transcendence_app' \
+  'REVOKE INSERT ON public.direct_messages FROM transcendence_app' \
+  'GRANT UPDATE ON public.direct_messages TO transcendence_app' \
+  'GRANT DELETE ON public.direct_messages TO transcendence_app' \
+  'GRANT TRUNCATE ON public.direct_messages TO transcendence_app' \
+  'GRANT MAINTAIN ON public.direct_messages TO transcendence_app'
 do
   sql "$change"
   check_audit pending
@@ -125,7 +132,69 @@ do
   check_audit ready
 done
 
+echo "=== Verify direct message constraints and runtime permissions ==="
+
+psql_test <<'SQL' >/dev/null
+SET ROLE transcendence_app;
+INSERT INTO public.users (id) VALUES
+  ('00000000-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-000000000002');
+INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+  ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
+   '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000004', 'hello');
+
+DO $acl_test$
+BEGIN
+    IF (SELECT count(*) FROM public.direct_messages) <> 1 THEN
+        RAISE EXCEPTION 'Message not readable';
+    END IF;
+    BEGIN
+        UPDATE public.direct_messages SET content = 'changed';
+        RAISE EXCEPTION 'Unexpected UPDATE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        DELETE FROM public.direct_messages;
+        RAISE EXCEPTION 'Unexpected DELETE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        DELETE FROM public.users WHERE id = '00000000-0000-4000-8000-000000000001';
+        RAISE EXCEPTION 'Unexpected account cascade';
+    EXCEPTION WHEN restrict_violation OR foreign_key_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000006', 'hello');
+        RAISE EXCEPTION 'Unexpected self-message';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000006', U&'\00A0');
+        RAISE EXCEPTION 'Unexpected blank message';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000004', 'retry');
+        RAISE EXCEPTION 'Unexpected duplicate idempotency key';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+END
+$acl_test$;
+RESET ROLE;
+SQL
+
 echo "=== Verify ownership ==="
+
+sql 'ALTER TABLE public.direct_messages OWNER TO postgres'
+check_audit pending
+sql 'ALTER TABLE public.direct_messages OWNER TO transcendence_migrator'
+check_audit ready
 
 sql 'ALTER TABLE public.incident_events OWNER TO postgres'
 check_audit pending
