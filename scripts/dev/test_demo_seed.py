@@ -1,8 +1,6 @@
 """Offline demo seeding regression tests; no live accounts or Docker access."""
 import contextlib
 import io
-import json
-import os
 from pathlib import Path
 import struct
 import subprocess
@@ -402,6 +400,12 @@ class ApiTests(unittest.TestCase):
             conn.connect()
         connect.assert_called_once_with(("127.0.0.1", 8443), 12)
         context.wrap_socket.assert_called_once_with(raw, server_hostname="transcendence.test")
+
+    def test_missing_pagination_cursor_rejected(self):
+        api = self.api()
+        with patch.object(api, "request", return_value={"items": []}):
+            with self.assertRaisesRegex(SeedError, "Invalid paginated"):
+                list(api.pages("token", "/api/v1/messages/conversations", "items"))
 
     def test_make_targets_are_explicit(self):
         root = Path(__file__).resolve().parents[2]

@@ -156,7 +156,8 @@ class Api:
         for _ in range(100):
             suffix = "?limit=50" + (f"&before={cursor}" if cursor else "")
             page = self.request("GET", path + suffix, sid=sid)
-            if not isinstance(page, dict) or not isinstance(page.get(field), list):
+            if (not isinstance(page, dict) or not isinstance(page.get(field), list)
+                    or "nextCursor" not in page):
                 raise SeedError("Invalid paginated application response")
             yield from page[field]
             cursor = page.get("nextCursor")

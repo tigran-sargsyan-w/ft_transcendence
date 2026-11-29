@@ -24,10 +24,14 @@ def local_api(config):
     if any(os.environ.get(key) for key in ("DOCKER_HOST", "DOCKER_CONTEXT")):
         raise SeedError("Docker context overrides are not allowed")
     context = subprocess.run(
-        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+        ["docker", "context", "inspect", "--format", "{{json .Endpoints.docker}}"],
         capture_output=True, text=True, check=False, timeout=10,
     )
-    if context.returncode or context.stdout.strip() != "unix:///var/run/docker.sock":
+    try:
+        endpoint = json.loads(context.stdout) if not context.returncode else {}
+    except ValueError:
+        endpoint = {}
+    if not isinstance(endpoint, dict) or endpoint.get("Host") != "unix:///var/run/docker.sock":
         raise SeedError("Expected the local development Docker Unix socket")
     print("CHECK: trusted local HTTPS/WAF application and dependencies", flush=True)
     result = subprocess.run(
@@ -43,6 +47,13 @@ def local_api(config):
     health = api.request("GET", "/api/v1/health")
     if not isinstance(health, dict) or health.get("status") != "ok" or health.get("database") != "ok":
         raise SeedError("Application health is not ready")
+    # A healthy old backend image is not sufficient: verify the expected
+    # protected routes are present before the first registration.
+    for path in ("/api/v1/messages/conversations", "/api/v1/users/me/friends",
+                 "/api/v1/users/00000000-0000-4000-8000-000000000000/avatar"):
+        status, _, _ = api.once("GET", path, None, None, None)
+        if status != 401:
+            raise SeedError("Required protected user-interaction API unavailable; verify current runtime")
     return api
 
 

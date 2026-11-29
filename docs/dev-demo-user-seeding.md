@@ -18,6 +18,9 @@ The first command verifies trusted application HTTPS readiness, registers
 synthetic accounts, uploads generated PNG avatars through the regular upload
 API, creates friend requests/acceptances and sends actual direct messages.
 It verifies the resulting dataset before marking local state complete.
+Do not interact with newly created demo accounts until initial seeding
+finishes. A protected-route probe also detects an older runtime without
+the required messaging/user-interaction API before registering accounts.
 The second command logs in to confirmed demo accounts and reports current
 profiles, avatars, relationships and conversation/message counts among
 those accounts. It does not repair or overwrite the data. Both commands
