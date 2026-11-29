@@ -63,6 +63,19 @@ class GrafanaPrerequisiteTests(unittest.TestCase):
             self.assertEqual(grafana.prometheus.main(["check-ready"]), 0)
             check.assert_called_once_with()
 
+    def test_grafana_own_retries_do_not_repeat_prometheus(self):
+        item = {"State": {"Running": True, "Status": "running"}}
+        with patch.object(grafana, "container", return_value=item), \
+             patch.object(grafana, "verify_identity", return_value=item), \
+             patch.object(grafana.prometheus, "check_ready") as ready, \
+             patch.object(grafana, "probe_http", side_effect=[
+                 grafana.GrafanaBootstrapError("Grafana HTTP unavailable"), None,
+             ]) as probe:
+            grafana.check_ready()
+        ready.assert_called_once_with()
+        self.assertEqual(probe.call_count, 2)
+        self.sleep.assert_called_once_with(grafana.GRAFANA_CHECK_DELAY)
+
     def test_resources_failure_blocks_prometheus(self):
         self.scan.return_value = {"resources": False}
 
