@@ -129,6 +129,124 @@ run them in a Node-enabled test environment rather than count skips as passes.
    Use the isolated controlled readiness fixture tests for the within/
    beyond-budget scenarios.
 
-Status: implementation and test coverage added; runtime and CI acceptance
-are not yet recorded. Update this section with actual PASS, FAIL, SKIPPED
-or BLOCKED outcomes after testing.
+## Recorded acceptance — 2026-11-29
+
+Branch: `fix/192-prometheus-readiness`.
+Tested commit: `ad83be4`.
+Environment: existing development VM and an independent fresh Ubuntu
+26.04 amd64 VM with four vCPUs and approximately 3.3 GiB RAM.
+
+### Automated verification
+
+| Verification | Result |
+|---|---|
+| Focused Prometheus regression | 38/38 passed |
+| Full infrastructure regression | 972/972 passed |
+| Bootstrap integration regression | 50/50 passed |
+| Total automated regression | 1022/1022 passed |
+| JavaScript HTTP probe fixtures | Passed, no skips |
+| Controlled delayed readiness | Passed within test deadline |
+| Controlled persistent failure | Rejected after test deadline |
+| Hard failure and safe diagnostics | Passed |
+
+The focused suite is included in the full infrastructure regression.
+Controlled deadline scenarios use isolated worker fixtures with reduced
+test budgets rather than live monitoring configuration changes.
+
+### Existing development VM
+
+| Verification | Result | Duration |
+|---|---|---:|
+| Standalone Prometheus | PASS | 8.270s |
+| Health report | 8/8 PASS | 31.0s |
+| Unified readiness | 8/8 PASS | 30.9s |
+| Routine startup | 8/8 PASS | 40.034s |
+| Startup idempotency | 3/3 PASS | 224.6s |
+
+Routine startup encountered `COLLECTOR_SCRAPE_DOWN` and recovered
+through the bounded readiness policy. The startup fast path completed
+without resuming existing services.
+
+Startup idempotency verified no container recreation, restart or
+migration-history drift across three guarded startup attempts.
+
+### Independent clean-VM acceptance
+
+Initial dependency installation correctly paused for Docker group
+membership activation. After reboot, initialization completed 21/21
+stages in 699.2s. Health and unified readiness both passed 8/8
+in 31.7s and 30.2s respectively.
+
+### Extended reboot reliability acceptance
+
+| Trial | Recovery | Health | Check-all |
+|---|---:|---:|---:|
+| 1 — standard | 240.3s PASS | 30.3s PASS | 28.8s PASS |
+| 2 — standard | 223.0s PASS | 31.5s PASS | 29.5s PASS |
+| 3 — Vault UI enabled | 161.7s PASS | 24.7s PASS* | 24.4s PASS* |
+| 4 — standard | 173.0s PASS | 25.6s PASS | 25.2s PASS |
+| 5 — standard | 158.4s PASS | 25.2s PASS | 24.7s PASS |
+| 6 — controlled CPU load | 222.3s PASS | 29.2s PASS | 30.0s PASS |
+
+All six core recovery invocations completed 13/13 stages.
+Durations include the operator-entered Shamir unseal stage.
+
+*Trial 3 initially failed the health report at the optional Vault UI
+lifecycle check after 12.6s; check-all was not executed at that point.
+The explicitly enabled administrative gateway remained stopped after
+reboot, as required by its existing restart policy. Standalone
+Prometheus passed in 6.106s before manual gateway activation.
+Explicit `make vault-ui-enable` completed 6/6 stages in 1.2s,
+after which both complete-stack checks passed. The gateway was
+explicitly disabled before the subsequent reboot trials.
+
+Trial 2 encountered two `COLLECTOR_SCRAPE_DOWN` WAIT messages
+followed by `PASS: Prometheus HTTP readiness retry`.
+Recovery and the immediate full health/readiness checks succeeded.
+
+The existing backend-agent recovery wait also activated successfully
+during trials 1, 4 and 6.
+
+### Controlled resource pressure
+
+Trial 6 used two bounded CPU workers on the four-vCPU guest.
+The 28-second interval sample recorded 78–90% CPU non-idle time,
+active swap traffic and up to 6% I/O wait. Recovery and both
+subsequent full-stack checks passed.
+
+This is a single controlled-load trial, not continuous monitoring
+of resource pressure throughout recovery or an exhaustion test.
+The initial Python load-generator attempt failed because of the
+Python 3.14 forkserver/stdin interaction; the successful trial
+used bounded shell workers instead.
+
+### Browser and monitoring verification
+
+- Application HTTPS and Grafana access: PASS.
+- Both provisioned dashboards present: PASS.
+- Monitoring Pipeline dashboard: 6/6 panels verified.
+- Collector and Prometheus scrape status: UP.
+- Real and historical monitoring metrics visible: PASS.
+- Demo Lab dashboard rendering and incident replay: NOT TESTED
+  again for this change.
+
+### Conclusions and limitations
+
+Two naturally observed transient collector scrape failures were
+handled successfully: one during routine startup and one during
+reboot recovery. No unresolved core recovery failure was observed.
+The precise cause of the historical pre-fix failure remains unknown.
+
+An additional static reliability review identified attempt-based
+timeouts, inconsistent retry classification and potential delayed
+readiness in other services. No additional implementation change
+was justified by the observed runtime results.
+
+Extreme memory exhaustion, disk exhaustion, Docker daemon failure
+and production disaster recovery were not tested. All six reboot
+trials used the same fresh VM. These results establish acceptance
+in the tested scenarios, not a guarantee against every future failure.
+
+Local automated and runtime acceptance: PASS, with the documented
+Vault UI lifecycle exception and untested scenarios above.
+Pull request CI acceptance: PENDING.
