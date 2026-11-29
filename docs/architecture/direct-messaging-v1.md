@@ -1,7 +1,8 @@
 # Direct Messaging v1
 
-**Status:** implementation submitted to the feature branch for #190; full integration
-acceptance and team review are pending. Not a claim of Subject validation.
+**Status:** implementation and runtime acceptance completed for #190.
+Final review, pull request and CI validation are pending.
+Not a claim of official Subject validation.
 
 **Subject:** IV.1 Web — Allow users to interact with other users (Major, 2 points).
 Together with the existing profiles and accepted-friends workflows, private text
@@ -114,8 +115,8 @@ commit and broadcast may delay visibility until REST reconciliation.
 The current WAF stays enabled; attack-looking content may be rejected by
 CRS. Render accepted text as text, never HTML. Do not weaken rules to
 make a demonstration pass. No raw message content in messaging service
-logs; existing minimal WAF audit logging remains in force. The live
-gateway logging behavior still needs verification.
+logs; existing minimal WAF audit logging remains in force. See recorded
+checks for the limited live log confidentiality verification.
 
 ## Verification and evaluation
 
@@ -166,11 +167,89 @@ Do not mark any runtime acceptance or CI check as passed without running it.
 
 ### Recorded checks
 
-- Three pure frontend messaging state tests passed on Node.js 22.16.0
-  using native TypeScript stripping; source and test Git blob hashes
-  matched the feature branch. This is not a full frontend build or the
-  project's CI loader validation.
-- Backend unit/E2E, Prisma schema and SQL execution, ACL integration,
-  full frontend build, browser/WAF tests, migration of an existing
-  installation, clean VM acceptance and CI: NOT TESTED in the authoring
-  environment (no project dependencies, Docker or PostgreSQL available).
+Acceptance performed on 2026-11-29 at implementation revision `5abab60`.
+
+#### Automated verification
+
+| Check | Result |
+|---|---|
+| Prisma schema validation and client generation | PASS |
+| Backend lint and build | PASS |
+| Backend unit tests | 213/213 PASS |
+| Backend E2E tests (disposable PostgreSQL 18) | 232/232 PASS |
+| Frontend tests using the project CI loader | 18/18 PASS |
+| Frontend lint and build | PASS (four existing lint warnings) |
+| Development infrastructure unit tests | 920/920 PASS |
+| Vault infrastructure unit tests | 155/155 PASS |
+| PostgreSQL ACL integration regression | PASS |
+| Total automated unit/E2E tests | 1538/1538 PASS |
+
+The ACL integration test verifies migration ownership, database
+constraints, grant reconciliation and runtime SELECT/INSERT access
+without UPDATE, DELETE or unauthorized schema changes.
+
+#### Existing-environment acceptance
+
+- PostgreSQL backup created and verified through an isolated restore.
+- Pending migration applied without resetting existing data or Vault.
+- HTTPS API smoke checks: 6/6 PASS.
+- Basic messaging: 11/11 PASS.
+- Authorization and security: 14/14 PASS.
+- Validation and realtime synchronization: 17/17 PASS.
+- Pagination UI: 6/6 PASS.
+- Live API security and rate limiting: 10/10 PASS.
+- Lost HTTP response and UI retry: 9/9 PASS.
+- Cross-origin rejection: PASS.
+- Synthetic message marker absent from inspected backend and WAF logs.
+- Health and readiness checks: 8/8 PASS each.
+- Startup idempotency: 3/3 PASS.
+
+The lost-response test simulated a client-side network failure after
+the server committed the message. Retrying preserved the original
+message ID and produced no duplicate database row.
+
+#### Clean-room acceptance
+
+Platform: separate Ubuntu 26.04 LTS VM, fresh repository clone,
+without importing existing project data or credentials.
+
+- Fresh initialization: 21/21 stages completed, optional Vault UI skipped.
+- All database migrations applied successfully.
+- Health and readiness checks: 8/8 PASS each.
+- Routine startup: 8/8 stages completed.
+- Startup idempotency: 3/3 PASS.
+- Functional acceptance: 17/17 PASS, including browser HTTPS,
+  registration, friendship, messaging, reconnect synchronization,
+  mobile viewport and basic keyboard accessibility.
+- Full VM reboot and Vault-backed recovery: 13/13 stages completed.
+- Post-recovery health and readiness: PASS after a transient
+  Prometheus readiness failure.
+- Post-recovery functional acceptance: 8/8 PASS.
+- Existing accounts, friendships and message history preserved.
+- Bidirectional realtime messaging operational after recovery.
+
+#### Acceptance summary
+
+- Automated unit/E2E tests: 1538/1538 PASS.
+- Counted live functional checks across both environments: 98/98 PASS.
+- Startup idempotency across both environments: 6/6 PASS.
+- Existing and fresh database migration scenarios: PASS.
+- Reboot recovery and message persistence: PASS.
+
+#### Observations and remaining verification
+
+- An initial clean-room attempt was blocked by a Docker Engine
+  BuildKit/bbolt startup panic. The fresh installation succeeded
+  on a subsequent attempt without project code changes. The underlying
+  cause of the Docker failure was not established.
+- The first post-recovery health check failed at Prometheus.
+  Standalone verification and repeated health/readiness checks
+  succeeded without intervention. Follow-up: #192.
+- Log confidentiality verification covers the inspected synthetic
+  marker and observation window, not every possible logging path.
+- Mobile viewport and keyboard checks are not a full accessibility audit.
+- Session revocation is covered by automated E2E tests.
+- A separate exhaustive incident/topology browser regression was
+  not recorded as part of this acceptance.
+- Final team review, pull request CI and official Subject evaluation
+  remain pending.
