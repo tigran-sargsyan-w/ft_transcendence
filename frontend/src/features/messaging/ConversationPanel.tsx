@@ -19,6 +19,8 @@ export function ConversationPanel({ peerId }: { peerId: string }) {
   const [sendError, setSendError] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const previousNewest = useRef<string | undefined>(undefined);
+  const nearBottom = useRef(true);
+  const submitLock = useRef(false);
   const friend = friends.find(({ user }) => user.id === peerId);
   const allowed = chat.ready && chat.canSend && Boolean(friend) && !loading && !friendshipError;
 
@@ -32,15 +34,17 @@ export function ConversationPanel({ peerId }: { peerId: string }) {
   useEffect(() => {
     if (newest && previousNewest.current !== newest && scroll.current) {
       const el = scroll.current;
-      if (!previousNewest.current || el.scrollHeight - el.scrollTop - el.clientHeight < 160)
+      if (!previousNewest.current || nearBottom.current)
         el.scrollTop = el.scrollHeight;
     }
     previousNewest.current = newest;
   }, [newest]);
 
   async function submit() {
-    if (!allowed || chat.sending || !validMessage(content)) return;
+    if (!allowed || chat.sending || submitLock.current || !validMessage(content)) return;
+    submitLock.current = true;
     const draft = pending ?? { clientMessageId: crypto.randomUUID(), content };
+    nearBottom.current = true;
     setPending(draft);
     setSendError("");
     try {
@@ -50,6 +54,8 @@ export function ConversationPanel({ peerId }: { peerId: string }) {
       }
     } catch (error) {
       setSendError(error instanceof Error ? error.message : "Cannot send message.");
+    } finally {
+      submitLock.current = false;
     }
   }
 
@@ -67,7 +73,10 @@ export function ConversationPanel({ peerId }: { peerId: string }) {
         </header>
         {chat.status !== "connected" && <p role="status" className="text-sm text-muted-foreground">Live connection unavailable. History will synchronize on reconnect.</p>}
         {chat.error && <p role="alert" className="text-sm text-destructive">{chat.error}</p>}
-        <div ref={scroll} className="flex h-[min(50vh,32rem)] flex-col gap-3 overflow-y-auto rounded-md border p-3" aria-label="Message history">
+        <div ref={scroll} onScroll={(event) => {
+          const el = event.currentTarget;
+          nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+        }} className="flex h-[min(50vh,32rem)] flex-col gap-3 overflow-y-auto rounded-md border p-3" aria-label="Message history">
           {chat.nextCursor && <Button variant="outline" disabled={chat.busy} onClick={() => void chat.refresh(chat.nextCursor ?? undefined)}>Load older messages</Button>}
           {chat.busy && <p role="status" className="text-sm text-muted-foreground">Loading messages…</p>}
           {chat.ready && chat.messages.length === 0 && !chat.busy && <p className="text-sm text-muted-foreground">No messages yet.</p>}

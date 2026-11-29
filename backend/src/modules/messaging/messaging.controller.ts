@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/auth.decorators.js';
 import type { PublicUser } from '../auth/auth.service.js';
 import { MessagePageDto, SendMessageDto } from './dto/message.dto.js';
 import { MessagingService } from './messaging.service.js';
+import { MessagingOriginGuard } from './messaging-origin.guard.js';
 
 @Controller('messages')
 @UseGuards(ThrottlerGuard)
@@ -32,6 +33,7 @@ export class MessagingController {
   }
 
   @Post(':userId')
+  @UseGuards(MessagingOriginGuard)
   @Header('Cache-Control', 'private, no-store')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async send(

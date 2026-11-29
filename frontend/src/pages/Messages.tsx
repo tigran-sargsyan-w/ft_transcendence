@@ -14,7 +14,7 @@ export default function Messages() {
   const rows = new Map(conversations.items.map((item) => [item.user.id, {
     user: item.user,
     preview: item.lastMessage.content,
-    readOnly: !friends.some(({ user }) => user.id === item.user.id),
+    readOnly: loading || Boolean(error) ? !item.canSend : !friends.some(({ user }) => user.id === item.user.id),
   }]));
   for (const friend of friends) {
     if (!rows.has(friend.user.id)) rows.set(friend.user.id, { user: friend.user, preview: "Start a conversation", readOnly: false });

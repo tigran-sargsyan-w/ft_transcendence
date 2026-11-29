@@ -72,6 +72,11 @@ export class MessagingService {
   async send(userId: string, rawPeerId: string, dto: SendMessageDto) {
     const peerId = rawPeerId.toLowerCase();
     assertPeer(userId, peerId);
+    // Count Unicode code points explicitly, matching VARCHAR(2000). Some
+    // validation libraries count variation sequences as a single character.
+    if (Array.from(dto.content).length > 2000 || !dto.content.trim()) {
+      throw validationError({ content: ['Expected 1–2000 non-blank Unicode code points'] });
+    }
     const clientMessageId = dto.clientMessageId.toLowerCase();
     const key = { senderId_clientMessageId: { senderId: userId, clientMessageId } };
     const result = await this.safe(() => this.prisma.$transaction(async (tx) => {

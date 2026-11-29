@@ -39,7 +39,11 @@ export function useConversationList() {
       setItems((previous) => {
         const byPeer = new Map((before ? previous : []).map((row) => [row.user.id, row]));
         for (const row of rows) byPeer.set(row.user.id, row);
-        const next = [...byPeer.values()];
+        const next = [...byPeer.values()].sort((a, b) => {
+          const x = a.lastMessage, y = b.lastMessage;
+          return x.createdAt === y.createdAt ? (x.id < y.id ? 1 : x.id > y.id ? -1 : 0)
+            : x.createdAt < y.createdAt ? 1 : -1;
+        });
         loadedCount.current = next.length;
         return next;
       });

@@ -49,3 +49,5 @@ Documents here should stay short and stable. Concrete stack and product decision
 - product-specific modules and events (beyond the graph contract v0)
 
 These documents should evolve through pull requests and ADRs when a decision becomes concrete.
+
+- [Direct Messaging v1 — API and realtime contract](./direct-messaging-v1.md)
