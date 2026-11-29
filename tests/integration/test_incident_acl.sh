@@ -131,7 +131,69 @@ do
   check_audit ready
 done
 
+echo "=== Verify direct message constraints and runtime permissions ==="
+
+psql_test <<'SQL' >/dev/null
+SET ROLE transcendence_app;
+INSERT INTO public.users (id) VALUES
+  ('00000000-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-000000000002');
+INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+  ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
+   '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000004', 'hello');
+
+DO $
+BEGIN
+    IF (SELECT count(*) FROM public.direct_messages) <> 1 THEN
+        RAISE EXCEPTION 'Message not readable';
+    END IF;
+    BEGIN
+        UPDATE public.direct_messages SET content = 'changed';
+        RAISE EXCEPTION 'Unexpected UPDATE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        DELETE FROM public.direct_messages;
+        RAISE EXCEPTION 'Unexpected DELETE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        DELETE FROM public.users WHERE id = '00000000-0000-4000-8000-000000000001';
+        RAISE EXCEPTION 'Unexpected account cascade';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000006', 'hello');
+        RAISE EXCEPTION 'Unexpected self-message';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000006', U&'\00A0');
+        RAISE EXCEPTION 'Unexpected blank message';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.direct_messages ("id", "senderId", "recipientId", "clientMessageId", "content") VALUES
+          ('00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000001',
+           '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000004', 'retry');
+        RAISE EXCEPTION 'Unexpected duplicate idempotency key';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+END
+$;
+RESET ROLE;
+SQL
+
 echo "=== Verify ownership ==="
+
+sql 'ALTER TABLE public.direct_messages OWNER TO postgres'
+check_audit pending
+sql 'ALTER TABLE public.direct_messages OWNER TO transcendence_migrator'
+check_audit ready
 
 sql 'ALTER TABLE public.incident_events OWNER TO postgres'
 check_audit pending
