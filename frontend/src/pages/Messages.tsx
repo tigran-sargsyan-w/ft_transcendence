@@ -55,7 +55,7 @@ export default function Messages() {
             {conversations.nextCursor && <Button variant="outline" disabled={conversations.busy} onClick={() => void conversations.refresh(conversations.nextCursor ?? undefined)}>Load older conversations</Button>}
           </div>
         </MainCard>
-        {validPeer ? <ConversationPanel key={peerId} peerId={peerId} /> : <MainCard title="Select a conversation"><p className="text-sm text-muted-foreground">{peerId ? "Invalid conversation." : "Choose a friend or an existing conversation to get started."}</p></MainCard>}
+        {validPeer ? <ConversationPanel key={peerId} peerId={peerId} onSent={() => void conversations.refresh()} /> : <MainCard title="Select a conversation"><p className="text-sm text-muted-foreground">{peerId ? "Invalid conversation." : "Choose a friend or an existing conversation to get started."}</p></MainCard>}
       </div>
     </section>
   );

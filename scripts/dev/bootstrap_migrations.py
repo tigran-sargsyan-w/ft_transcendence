@@ -124,6 +124,7 @@ SELECT CASE WHEN
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'TRUNCATE'), false)
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'REFERENCES'), false)
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'TRIGGER'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'MAINTAIN'), false)
 
     AND COALESCE(has_sequence_privilege(oid, to_regclass('public.incident_events_seq_seq'), 'USAGE'), false)
     AND NOT COALESCE(has_sequence_privilege(oid, to_regclass('public.incident_events_seq_seq'), 'SELECT'), false)

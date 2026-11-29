@@ -123,7 +123,8 @@ for change in \
   'REVOKE INSERT ON public.direct_messages FROM transcendence_app' \
   'GRANT UPDATE ON public.direct_messages TO transcendence_app' \
   'GRANT DELETE ON public.direct_messages TO transcendence_app' \
-  'GRANT TRUNCATE ON public.direct_messages TO transcendence_app'
+  'GRANT TRUNCATE ON public.direct_messages TO transcendence_app' \
+  'GRANT MAINTAIN ON public.direct_messages TO transcendence_app'
 do
   sql "$change"
   check_audit pending

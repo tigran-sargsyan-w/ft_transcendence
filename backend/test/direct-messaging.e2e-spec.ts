@@ -157,6 +157,8 @@ describe('Direct messaging (e2e)', () => {
       body('\ud800'), { ...body(), senderId: carol.id },
       { ...body(), clientMessageId: 'invalid' }, { ...body(), content: 42 },
     ]) await send(ada, bob.id, invalid).expect(400);
+    await http().post(path + '/' + bob.id).set('Cookie', ada.cookie)
+      .set('X-Forwarded-For', clientIp()).set('Content-Type', 'text/plain').send('not JSON').expect(400);
     await send(ada, ada.id, body()).expect(400);
     await send(ada, randomUUID(), body()).expect(404);
     await send(ada, bob.id, body()).set('Origin', 'https://untrusted.example').expect(403);
@@ -207,7 +209,7 @@ describe('Direct messaging (e2e)', () => {
 
   it('paginates both directions with a stable tie-breaker and rejects foreign cursors', async () => {
     await befriend(ada, carol);
-    const createdAt = new Date('2026-11-29T10:00:00.000Z');
+    const createdAt = new Date('2020-01-01T00:00:00.000Z');
     const messages = Array.from({ length: 105 }, (_, index) => ({
       id: randomUUID(), senderId: index % 2 ? ada.id : bob.id,
       recipientId: index % 2 ? bob.id : ada.id,
@@ -260,6 +262,23 @@ describe('Direct messaging (e2e)', () => {
     await connect(bob);
     expect((await history(bob, ada.id).expect(200)).body.data.messages)
       .toEqual(expect.arrayContaining([expect.objectContaining({ id: offline.id })]));
+  });
+
+  it('keeps literal text and closes revoked sessions without exposing private events', async () => {
+    const login = await http().post('/api/v1/auth/login')
+      .set('X-Forwarded-For', clientIp())
+      .send({ email: emails[1], password: 'password123' }).expect(200);
+    const extraSession = { id: bob.id, cookie: (login.get('Set-Cookie')?.[0] ?? '').split(';')[0] };
+    const socket = await connect(extraSession);
+    const disconnected = new Promise<void>((resolve) => socket.once('disconnect', () => resolve()));
+    await http().post('/api/v1/auth/logout').set('Cookie', extraSession.cookie).expect(204);
+    await disconnected;
+    await history(extraSession, ada.id).expect(401);
+    await send(extraSession, ada.id, body()).expect(401);
+    const content = '<script>alert("literal text")</script>';
+    const sent = (await send(ada, bob.id, body(content)).expect(201)).body.data;
+    expect(sent.content).toBe(content);
+    expect((await history(bob, ada.id).expect(200)).body.data.messages[0].content).toBe(content);
   });
 
   it('enforces the send rate limit independently of read routes', async () => {

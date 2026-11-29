@@ -10,7 +10,7 @@ import { MAX_MESSAGE_LENGTH, messageLength, validMessage } from "./state";
 import { useDirectMessages } from "./useDirectMessages";
 import type { MessageDraft } from "./types";
 
-export function ConversationPanel({ peerId }: { peerId: string }) {
+export function ConversationPanel({ peerId, onSent }: { peerId: string; onSent: () => void }) {
   const { profile, friends, presenceReady, loading, error: friendshipError } = useUserManagement();
   const { data: peer } = useUserQuery(peerId, getUserProfile);
   const chat = useDirectMessages(peerId);
@@ -51,6 +51,7 @@ export function ConversationPanel({ peerId }: { peerId: string }) {
       if (await chat.send(draft)) {
         setPending(null);
         setContent("");
+        onSent();
       }
     } catch (error) {
       setSendError(error instanceof Error ? error.message : "Cannot send message.");

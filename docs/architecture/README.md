@@ -11,6 +11,7 @@ Documents here should stay short and stable. Concrete stack and product decision
 - [API conventions](./api-conventions.md)
 - [User Management API](./user-management-v1.md)
 - [User Management frontend integration guide](./user-management-frontend-api.md)
+- [Direct Messaging v1 — API and realtime contract](./direct-messaging-v1.md)
 - [Graph contract](./graph-contract.md) (topology snapshot and analyze API v0)
 - [Graph Engine analyses cheat-sheet](./graph-engine-analyses.md) (which analysis when; frontend→Nest vs Nest→engine)
 - [Collector contract](./collector-contract.md) (Docker collector snapshot and events, draft v0)
@@ -49,5 +50,3 @@ Documents here should stay short and stable. Concrete stack and product decision
 - product-specific modules and events (beyond the graph contract v0)
 
 These documents should evolve through pull requests and ADRs when a decision becomes concrete.
-
-- [Direct Messaging v1 — API and realtime contract](./direct-messaging-v1.md)

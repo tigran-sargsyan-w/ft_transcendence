@@ -3,6 +3,7 @@ import {
   Logger, NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { isUUID } from 'class-validator';
 import { validationError } from '../../app.setup.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -74,7 +75,12 @@ export class MessagingService {
     assertPeer(userId, peerId);
     // Count Unicode code points explicitly, matching VARCHAR(2000). Some
     // validation libraries count variation sequences as a single character.
-    if (Array.from(dto.content).length > 2000 || !dto.content.trim()) {
+    if (!dto || typeof dto !== 'object' || Array.isArray(dto) ||
+        typeof dto.clientMessageId !== 'string' || !isUUID(dto.clientMessageId)) {
+      throw validationError({ clientMessageId: ['Expected a UUID'] });
+    }
+    if (typeof dto.content !== 'string' || Array.from(dto.content).length > 2000 ||
+        !dto.content.trim() || /[\0\uD800-\uDFFF]/u.test(dto.content)) {
       throw validationError({ content: ['Expected 1–2000 non-blank Unicode code points'] });
     }
     const clientMessageId = dto.clientMessageId.toLowerCase();
