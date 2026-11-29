@@ -82,8 +82,11 @@ export function useDirectMessages(peerId: string) {
       dirty.current = false;
       void refresh();
     }, 1000);
-    void refresh();
+    const initial = window.setTimeout(() => {
+      if (!request.current) void refresh();
+    }, 0);
     return () => {
+      window.clearTimeout(initial);
       socket.off("message:created", receive);
       socket.off("connect", invalidate);
       window.removeEventListener("focus", invalidate);
