@@ -206,7 +206,7 @@ def command(flag, *, quiet=False, runner=None, lock_fd=None):
         ) from None
     if monitoring and quiet:
         # Only static readiness messages can cross the child-output boundary.
-        for line in (result.stdout or b"").splitlines():
+        for line in (getattr(result, "stdout", None) or b"").splitlines():
             if line in prometheus_policy.DIAGNOSTICS:
                 cli.notice(prometheus_policy.DIAGNOSTICS[line])
     return command_result(flag, result.returncode)

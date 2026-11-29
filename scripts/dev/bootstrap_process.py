@@ -191,6 +191,7 @@ EVENTS = {line.encode("ascii"): event for line, event in EVENTS.items()}
 for line, notice in PROMETHEUS_DIAGNOSTICS.items():
     if notice.startswith("WAIT:"):
         EVENTS[line] = ("Retry Prometheus metrics readiness", Status.RUNNING)
+        NOTICES[line] = notice
     elif notice.startswith("ERROR:"):
         NOTICES[line] = notice
 for package in ("git", "make", "python3", "openssl", "curl", "ca-certificates",
