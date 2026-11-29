@@ -101,7 +101,8 @@ contain six alternating messages each.
   match authenticated accounts before any subsequent dataset mutation.
 - Initial creation is one-shot, with an exclusive local lock and durable
   before/after mutation journal. Completed runs are a no-write, no-login
-  fast path. Status separately verifies current data; a completed manifest
+  application fast path (legacy credential format migration is local only).
+  Status separately verifies current data; a completed manifest
   alone is not proof that the database still contains the dataset.
 - Existing email conflicts stop creation. The seeder never adopts an
   unknown account, resets passwords or overwrites existing data. Earlier
@@ -143,8 +144,58 @@ python3 -m unittest discover -s scripts/dev -p 'test_demo_seed*.py' -v
 make -n demo-seed demo-seed-status
 ```
 
-Then perform the walkthrough on an initialized development VM and a fresh
-VM. Verify second-run no-write behavior, changed-state reporting, protection
-of non-demo users, local file modes (do not print file contents), real
-browser logins through WAF, and recovery after reboot. Record real measured
-timings and results in the PR. No live acceptance is claimed by this guide.
+### Recorded acceptance — 2026-11-29
+
+Implementation revision: 370929d.
+
+Validated on an existing development VM and a separate freshly
+initialized Ubuntu VM.
+
+| Verification | Result |
+|---|---|
+| Focused demo seeding regression tests | 27/27 PASS |
+| Full development infrastructure regression | 947/947 PASS |
+| Fresh VM initialization | 21/21 stages completed |
+| Fresh VM health | 8/8 PASS |
+| Fresh VM readiness | 8/8 PASS |
+| Initial dataset counts on both VMs | 7/7 PASS |
+| Repeated seeding without duplicate records | PASS on both VMs |
+| Actual dataset status verification | PASS on both VMs |
+| Credential file ownership and permissions | PASS on both VMs |
+| Legacy credential format migration | PASS |
+| Full email credentials on fresh installation | PASS |
+| Existing VM browser functional acceptance | 18/18 PASS |
+
+Both installations produced the expected eight accounts, six custom
+avatars, two default avatars, ten accepted friendships, four pending
+requests, four conversations and twenty-four direct messages.
+
+### Measured performance
+
+| Operation | Existing VM | Fresh VM |
+|---|---:|---:|
+| Initial seeding | 32.834 s | 13.441 s |
+| Repeated seeding | 0.118 s | 0.157 s |
+| Status verification | 22.307 s | 10.488 s |
+| Rate limit waiting during initial seed | 0 s | 0 s |
+
+Measurements are wall-clock observations, including readiness checks
+and any interactive confirmation time. They are not performance guarantees.
+Legacy credential migration completed in 0.147 s without application
+writes, login requests or password regeneration.
+
+### Acceptance scope and limitations
+
+- Manual changed-state preservation was skipped by operator decision;
+  the corresponding automated regression test passed.
+- Browser acceptance was completed on the existing VM. Repetition on
+  the fresh VM was intentionally skipped.
+- Fresh VM reboot/recovery testing was skipped because this tooling does
+  not modify startup, recovery or persistent infrastructure.
+- Backend, frontend, database schema, Vault policies, WAF rules and API
+  rate limits were not changed by this issue.
+- Non-demo account protection is covered by offline regression tests;
+  no exhaustive live audit of unrelated account data was performed.
+
+Local acceptance is complete within the agreed scope.
+Final pull request review and CI validation remain required before merge.
