@@ -1,5 +1,6 @@
 """Explicit, non-destructive demo user data seeding over local HTTPS/WAF."""
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -48,6 +49,8 @@ def local_api(config):
 def check_identity(data, user, expected_id=None):
     if (not isinstance(data, dict) or data.get("email") != user.email
             or not valid_uuid(data.get("id"))
+            or not isinstance(data.get("displayName"), str)
+            or not (data.get("avatarUrl") is None or isinstance(data["avatarUrl"], str))
             or (expected_id is not None and data["id"] != expected_id)):
         raise SeedError("Demo account identity conflict; refusing to use this account")
 
@@ -145,7 +148,6 @@ def show_snapshot(profiles, result):
     for key, profile in profiles.items():
         # Display names are user-editable. ASCII JSON escaping prevents
         # control sequences, bidi escapes, or multi-line terminal injection.
-        import json
         name = json.dumps(profile["displayName"], ensure_ascii=True)
         avatar = "custom" if profile["avatarUrl"] else "default"
         presence = "online" if key in online else "not observed online"
@@ -165,10 +167,11 @@ def show_credentials(state, profiles):
     if not profiles or not sys.stdin.isatty() or not sys.stdout.isatty():
         return
     try:
-        with open("/dev/tty", "r+", encoding="utf-8") as terminal:
+        with open("/dev/tty", "r", encoding="utf-8") as answer, \
+             open("/dev/tty", "w", encoding="utf-8") as terminal:
             terminal.write("Display verified demo-only login credentials? [y/N] ")
             terminal.flush()
-            if terminal.readline().strip().lower() not in ("y", "yes"):
+            if answer.readline().strip().lower() not in ("y", "yes"):
                 return
             for key in profiles:
                 terminal.write(f"{BY_KEY[key].email}  {state.passwords[key]}\n")
@@ -271,6 +274,9 @@ def status(api, state):
     print("Local seed state: " + state.manifest["status"])
     if incomplete:
         print("Confirmed registrations: " + str(len(state.manifest["users"])))
+        print("Confirmed mutation steps: " + str(len(state.manifest["finished"])))
+        print("Unresolved mutation: " + (json.dumps(state.manifest["pending"], ensure_ascii=True)
+                                          if state.manifest["pending"] else "none recorded"))
         # Journal labels contain only predefined synthetic identifiers.
         print("An interrupted dataset is not replayed or repaired automatically.")
     with sessions(api, state) as (active, profiles):

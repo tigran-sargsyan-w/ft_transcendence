@@ -1,8 +1,9 @@
 """Loopback-only HTTPS client for the existing application API."""
 import http.client
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 import json
 import secrets
+import re
 import socket
 import ssl
 import time
@@ -106,10 +107,9 @@ class Api:
             cookie = cookies["sid"]
             token = cookie.value
             if (not token or not cookie["secure"] or not cookie["httponly"]
-                    or any(char not in "0123456789abcdef" for char in token)
-                    or len(token) != 64):
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token)):
                 raise ValueError()
-        except (KeyError, ValueError, TypeError, http.cookies.CookieError):
+        except (KeyError, ValueError, TypeError, CookieError):
             raise SeedError("Unexpected authenticated session cookie") from None
         return data, token
 

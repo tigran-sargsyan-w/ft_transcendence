@@ -54,3 +54,5 @@ Useful commands: `make health` (read-only health/diagnostics), `make check-all` 
 **New to the project?** [Team quick start — Vault](docs/dev-team-quickstart.md) (short version) · [Developer commands](COMMANDS.md) (command reference).
 
 **Operator documentation:** [Development onboarding and operational commands](docs/dev-getting-started.md). For details see [reboot recovery](docs/dev-reboot-recovery.md), [health report](docs/dev-health-report.md), [idempotency acceptance](docs/dev-startup-idempotency.md), and [final acceptance checklist](docs/dev-final-acceptance.md).
+
+For user-interaction demonstrations, use [demo user data seeding](docs/dev-demo-user-seeding.md): `make demo-seed` and `make demo-seed-status`. The dataset is created explicitly over the local HTTPS application API, independently of Demo Lab.

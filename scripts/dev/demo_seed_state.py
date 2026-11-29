@@ -101,7 +101,10 @@ class State:
         if len(raw) > 65536:
             raise SeedError("Demo state exceeds the expected size")
         try:
-            return json.loads(raw)
+            value = json.loads(raw)
+            if not isinstance(value, dict):
+                raise ValueError()
+            return value
         except (ValueError, UnicodeError):
             raise SeedError("Invalid demo state; no automatic repair") from None
 
