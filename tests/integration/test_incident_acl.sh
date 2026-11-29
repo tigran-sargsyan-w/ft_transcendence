@@ -97,6 +97,7 @@ SQL
   cat backend/prisma/migrations/20261112140000_add_incidents/migration.sql
   cat backend/prisma/migrations/20261120161500_add_friendships/migration.sql
   cat backend/prisma/migrations/20261120173500_add_user_avatars/migration.sql
+  cat backend/prisma/migrations/20261129110000_add_direct_messages/migration.sql
   echo 'RESET ROLE;'
 } | psql_test >/dev/null
 
@@ -117,7 +118,12 @@ for change in \
   'GRANT TRUNCATE ON public.friendships TO transcendence_app' \
   'REVOKE SELECT ON public.user_avatars FROM transcendence_app' \
   'REVOKE UPDATE ON public.user_avatars FROM transcendence_app' \
-  'GRANT TRUNCATE ON public.user_avatars TO transcendence_app'
+  'GRANT TRUNCATE ON public.user_avatars TO transcendence_app' \
+  'REVOKE SELECT ON public.direct_messages FROM transcendence_app' \
+  'REVOKE INSERT ON public.direct_messages FROM transcendence_app' \
+  'GRANT UPDATE ON public.direct_messages TO transcendence_app' \
+  'GRANT DELETE ON public.direct_messages TO transcendence_app' \
+  'GRANT TRUNCATE ON public.direct_messages TO transcendence_app'
 do
   sql "$change"
   check_audit pending
