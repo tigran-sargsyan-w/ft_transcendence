@@ -64,6 +64,17 @@ describe('Advanced user search (e2e)', () => {
       accounts.push(await register(emails[i], prefix + names[i], new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 2)))));
     }
     const ordered = [...accounts].sort((a, b) => a.id < b.id ? -1 : 1);
+    // Keep the duplicate and special names out of the viewer account so
+    // literal matching and name ties are always exercised, regardless of UUIDs.
+    for (let i = 0; i < ordered.length; i++) {
+      const account = ordered[i];
+      account.displayName = prefix + names[i];
+      account.createdAt = new Date(Date.UTC(2026, 0, 1 + Math.floor(i / 2)));
+      await prisma.user.update({
+        where: { id: account.id },
+        data: { displayName: account.displayName, createdAt: account.createdAt },
+      });
+    }
     // Each relationship category exercises both sides of the canonical pair.
     viewer = ordered[4];
     accepted = [ordered[0], ordered[8]];
