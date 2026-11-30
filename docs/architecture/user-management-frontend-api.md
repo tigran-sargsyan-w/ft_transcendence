@@ -26,6 +26,9 @@ The search is case-insensitive, excludes the signed-in user, and returns only `{
 { "data": [{ "id": "<user-uuid>", "displayName": "Bob", "avatarUrl": null }] }
 ```
 
+The Advanced Search UI uses the separate [advanced search contract](./advanced-search.md)
+(`GET /users/search`). The legacy array response above remains unchanged.
+
 ## 3. Avatar
 
 | Method | Endpoint | Purpose |
