@@ -135,9 +135,10 @@ matches the existing CI glob.
 
 ### Runtime acceptance checklist
 
-Use the trusted local HTTPS origin. On a fresh test VM, initialize using
-the documented one-command workflow and run health/check-all. Use the
-existing [demo seed](../dev-demo-user-seeding.md) procedure on a disposable
+Use the trusted local HTTPS origin. For changes affecting provisioning,
+startup, recovery or persistence, include fresh-VM initialization and reboot
+acceptance. Otherwise agree on a risk-based scope and record skipped checks.
+Use the existing [demo seed](../dev-demo-user-seeding.md) procedure on a disposable
 evaluation dataset; no reset of existing accounts or secrets is required.
 
 - [ ] Open Friends → Find people. An empty query shows other users; use a
@@ -166,16 +167,174 @@ evaluation dataset; no reset of existing accounts or secrets is required.
 - [ ] Verify 401/400 errors and public-only response fields using the real
   protected API; check legitimate search requests traverse Nginx/WAF.
   Do not disable WAF or expose credentials to logs to make a test pass.
-- [ ] Regression: sign in/out, profile, avatar, friends, requests, presence
-  and bidirectional direct messaging. Existing API consumers continue to work.
-- [ ] Existing VM deployment and clean-room initialization: health,
-  check-all and functional acceptance. Existing data must remain intact.
+- [ ] Regression: choose checks based on changed shared components; cover
+  existing public profiles, conversation history and bidirectional messaging
+  at minimum, in addition to the automated regression suites.
+- [ ] Existing VM deployment: health, check-all, data availability and
+  startup idempotency. Record whether fresh-VM and reboot checks are required.
 - [ ] PR CI and team review pass.
 
-## Acceptance record
+## Recorded acceptance — 2026-11-30
 
-Implementation and test cases are committed. Execution of automated
-suites, runtime acceptance, clean-room checks and PR CI remains pending.
-Record observed results, tested commit, failures, skips and limitations
-before requesting final review. Do not equate the presence of tests with
-passing tests.
+Tested implementation: `add06b2f3c055b9b8d6bc6ab654f100845721dda`
+on `feat/196-advanced-search`, based on `6cb4571`.
+Results below are from operator-provided terminal output and browser
+acceptance reports. The subsequent acceptance-record commit is docs-only.
+
+### Automated verification
+
+| Check | Result |
+|---|---|
+| Branch synchronization and git diff --check | PASS; clean, 5 commits, 15 files |
+| Backend dependency installation and Prisma generation | PASS |
+| Backend lint | PASS; 0 warnings, 0 errors |
+| Backend unit tests | 223/223 (10 new; 13/13 UsersService tests) |
+| Backend production build | PASS |
+| Frontend dependency installation | PASS |
+| Frontend lint | PASS; 4 existing warnings, 0 errors |
+| Frontend tests | 26/26 (8 new) |
+| Frontend TypeScript and Vite production build | PASS |
+| Disposable PostgreSQL 18 migrations | 7/7 |
+| Backend HTTP/Socket.IO E2E | 248/248 (16 new; 19 suites; 104.56 s) |
+| Infrastructure tests, scripts/dev | 972/972 (34.877 s) |
+| Infrastructure tests, tests/dev | 50/50 (0.092 s) |
+| **Total automated tests** | **1519/1519; 34 new; no failures or skips reported** |
+
+The real E2E rate-limit test passed (HTTP 429 after 60 successful
+requests). E2E uses a disposable database, not the existing development
+database or its Vault credentials. Production-schema and dependency files
+are unchanged; no new migration or database privilege was introduced.
+
+### Existing VM update and readiness
+
+| Check | Result |
+|---|---|
+| Pre-update make health | 8/8; 37.7 s |
+| Pre-update make check-all | 8/8; 45.9 s |
+| Targeted backend/frontend image build | PASS; 14.1 s |
+| Targeted application container update | PASS; 2/2 started |
+| Post-update make health | 8/8; 30.5 s |
+| Post-update make check-all | 8/8; 27.9 s |
+| Core containers after update | 12/12 running; backend healthy |
+
+The first manual update command failed at Python import time, before
+the lock or Docker operations; a corrected local module search path
+allowed the update to proceed. No repository fix was needed. The update
+used the existing safe environment, Compose project and provisioning lock,
+verified existing backend/frontend identities, built both images, then
+recreated only those services with no dependency recreation. Container
+ages confirmed the other ten core containers were retained.
+
+Before the update, Prometheus reported one COLLECTOR_SCRAPE_DOWN wait
+during health (15.3 s stage) and two during check-all (24.3 s stage).
+Both recovered within the existing readiness budget without manual
+intervention. Root cause was not established. After the update, both
+checks passed without reported retries.
+
+### Browser functional acceptance
+
+Operator-reported results through the existing application HTTPS origin:
+
+| Area | Result |
+|---|---|
+| Search: empty, self-exclusion, partial/case-insensitive, unmatched, short input | 6/6 |
+| All five relationship filters and combined search | 6/6 |
+| All four sorts | 4/4 |
+| Page sizes, navigation, counts/ranges, boundaries and criteria resets | 11/11 |
+| Reset, stale-response protection, accept/cancel/remove, cross-browser refresh, out-of-range recovery | 7/7 |
+| Network error/retry, keyboard, responsive layout, normal-operation JS errors | 5/5 |
+| **Total** | **39/39 PASS** |
+
+### Live API and WAF acceptance
+
+Executed through https://localhost:8443 from an authenticated browser
+using same-origin fetch, with credentials omitted for the anonymous probe.
+
+| Probe | Expected / observed |
+|---|---|
+| Authenticated search | 200 / 200 |
+| Public-profile fields only | PASS |
+| Anonymous search | 401 / 401 |
+| Invalid relationship | 400 / 400 |
+| Invalid sort | 400 / 400 |
+| Invalid page | 400 / 400 |
+| Page above maximum | 400 / 400 |
+| Limit above maximum | 400 / 400 |
+| Unknown parameter | 400 / 400 |
+| Repeated parameter | 400 / 400 |
+| One-character search | 400 / 400 |
+| WAF XSS probe | 403 / 403 |
+| **Total** | **12/12 PASS** |
+
+Expected HTTP errors appeared in the browser console during negative
+tests; these are distinct from normal-operation JavaScript errors.
+No WAF exception or security configuration change was made. This is a
+targeted security check, not an exhaustive penetration test. Live gateway
+rate-limit exhaustion was not separately repeated; the real backend
+rate limiter passed in E2E.
+
+### Data availability and targeted regression
+
+`make demo-seed-status` returned DEMO DATA STATUS VERIFIED after the
+update and browser relationship tests.
+
+| Data | Initial seed | Observed |
+|---|---:|---:|
+| Users | 8 | 8 |
+| Custom avatars | 6 | 6 |
+| Default avatars | 2 | 2 |
+| Accepted friendships | 10 | 10 |
+| Pending requests | 4 | 4 |
+| Conversations | 4 | 4 |
+| Messages | 24 | 25 |
+
+The existing accounts, relationship records and conversation data remained
+accessible. This compares counts and availability, not a byte-for-byte
+pre/post database snapshot. Browser actions can legitimately change data.
+No reseed, reset or credential disclosure is necessary for acceptance.
+Keep demo credentials local and do not include them in logs or PRs.
+
+Targeted browser regression (operator-reported): 3/3 PASS — existing
+public profile, existing conversation, and sending/receiving messages
+between two demo accounts. The full unrelated manual regression checklist
+was waived in favor of these checks and the complete automated suites.
+
+### Startup idempotency
+
+`make acceptance`: 4/4 PASS in 193.9 s.
+
+| Stage | Result |
+|---|---|
+| Healthy baseline and inventory | PASS (28.5 s) |
+| Startup 1 | PASS (55.4 s) |
+| Startup 2 | PASS (54.5 s) |
+| Startup 3 | PASS (55.4 s) |
+
+All three starts reported no container recreation, restart or migration
+history drift. The baseline recorded container, volume, network and
+migration inventory.
+
+### Scope decisions and remaining checks
+
+- Existing-VM acceptance: PASS. Automated tests: 1519/1519. Browser,
+  live security and targeted regression checks: 54/54 (39 + 12 + 3).
+  Startup idempotency: 4/4, reported separately.
+- Fresh VM initialization, fresh-VM browser acceptance and reboot/recovery/
+  persistence acceptance: SKIPPED by agreed risk-based scope. No schema,
+  migrations, Dockerfiles, dependencies, Compose, Vault, WAF or bootstrap
+  scripts changed. The previous #192 clean-room results are not new
+  evidence for #196. No claim of fresh-VM or reboot acceptance is made.
+- Dependency audit: NOT COMPLETED. Backend npm installation reported 24
+  vulnerabilities (2 low, 7 moderate, 14 high, 1 critical); frontend
+  reported 8 (6 moderate, 2 high). Runtime exposure and remediation were
+  not analyzed. Dependency and lock files are unchanged; do not run
+  npm audit fix or force-upgrade dependencies as part of this feature.
+- Non-blocking toolchain notices: local Node 22.22.1 below the Angular
+  DevKit 22.22.3 minimum in the installed Node 22 range; deprecated
+  tsconfck, Vite tsconfig-paths notice, Prisma major RC update notice,
+  frontend Vite __dirname config-loader warning and four existing
+  Fast Refresh lint warnings. Builds and tests passed despite these notices.
+- PR CI and team review: PENDING at documentation time. Module credit
+  remains subject to evaluation.
+
+No functional blocker was observed in the executed acceptance scope.
