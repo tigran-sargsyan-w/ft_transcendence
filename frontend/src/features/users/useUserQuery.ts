@@ -6,6 +6,7 @@ type Query<T> = {
   request: (key: string, signal: AbortSignal) => Promise<T>;
   delay: number;
   attempt: number;
+  revision: string;
   handleError: (error: unknown) => void;
 };
 
@@ -13,13 +14,13 @@ type QueryResult<T> = { query: Query<T>; data?: T; error?: Error };
 
 // Each query instance has its own identity, even when returning to an earlier
 // search term. Abort prevents old responses from replacing new ones.
-export function useUserQuery<T>(key: string, request: (key: string, signal: AbortSignal) => Promise<T>, delay = 0) {
+export function useUserQuery<T>(key: string, request: (key: string, signal: AbortSignal) => Promise<T>, delay = 0, revision = "") {
   const { handleError } = useUserManagement();
   const [result, setResult] = useState<QueryResult<T> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const query = useMemo<Query<T>>(
-    () => ({ key, request, delay, attempt, handleError }),
-    [key, request, delay, attempt, handleError],
+    () => ({ key, request, delay, attempt, revision, handleError }),
+    [key, request, delay, attempt, revision, handleError],
   );
   useEffect(() => {
     if (!query.key) return;

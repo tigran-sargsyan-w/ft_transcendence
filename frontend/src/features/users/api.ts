@@ -1,6 +1,6 @@
 import { api } from "../../services/api.ts";
 import type { User, UserRef } from "@/types/user";
-import type { FriendRequest, FriendRequests, Friendship } from "./types";
+import type { AdvancedSearchResult, FriendRequest, FriendRequests, Friendship } from "./types";
 
 export interface AcceptedFriendRequest {
   id: string;
@@ -21,6 +21,11 @@ export const updateProfile = (displayName: string) =>
 export function searchUsers(query: string, signal?: AbortSignal) {
   const params = new URLSearchParams({ search: query.trim(), limit: "20" });
   return api<UserRef[]>(`/users?${params}`, { signal });
+}
+
+// The key is the encoded, validated query produced by advancedSearchKey.
+export function searchAdvancedUsers(key: string, signal?: AbortSignal) {
+  return api<AdvancedSearchResult>(`/users/search?${key}`, { signal });
 }
 
 export function uploadAvatar(file: File) {
