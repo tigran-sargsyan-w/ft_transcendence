@@ -320,15 +320,15 @@ services:
           test -s /vault/runtime/agent/token &&
           expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=database_url -mount=kv ft-transcendence/dev/backend 2>/dev/null)" &&
           actual="$$(cat /vault/rendered/database_url)" &&
-          test "$actual" = "$expected" &&
-          { test -z "$GITHUB_CLIENT_ID" ||
+          test "$$actual" = "$$expected" &&
+          { test -z "$$GITHUB_CLIENT_ID" ||
           { test -s /vault/rendered/github_client_secret &&
           test -r /vault/rendered/github_client_secret &&
-          oauth_id="$(VAULT_TOKEN="$(cat /vault/runtime/agent/token)" vault kv get -field=client_id -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
-          test "$oauth_id" = "$GITHUB_CLIENT_ID" &&
-          oauth_expected="$(VAULT_TOKEN="$(cat /vault/runtime/agent/token)" vault kv get -field=client_secret -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
-          oauth_actual="$(cat /vault/rendered/github_client_secret)" &&
-          test "$oauth_actual" = "$oauth_expected"; }; }
+          oauth_id="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=client_id -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          test "$$oauth_id" = "$$GITHUB_CLIENT_ID" &&
+          oauth_expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=client_secret -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          oauth_actual="$$(cat /vault/rendered/github_client_secret)" &&
+          test "$$oauth_actual" = "$$oauth_expected"; }; }
       interval: 10s
       timeout: 5s
       retries: 3
