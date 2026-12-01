@@ -42,8 +42,8 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --check-vault-ui-optional  Verify intended enabled/disabled gateway state.
   --prepare-vault-config  Configure Vault KV v2, ACL policies and AppRoles (no DB secrets).
   --check-vault-config    Authenticated read-only validation of Vault configuration.
-  --prepare-vault-secrets  Create missing PostgreSQL DSNs in Vault KV v2 (no overwrite).
-  --check-vault-secrets    Verify both Vault database secrets (read-only).
+  --prepare-vault-secrets  Create missing PostgreSQL DSNs and import configured OAuth secret (no overwrite).
+  --check-vault-secrets    Verify both Vault database secrets and configured OAuth secret (read-only).
   --prepare-postgres  Initialize and start PostgreSQL 18, without retaining an admin password.
   --check-postgres    Read-only PostgreSQL container, auth and health verification.
   --prepare-postgres-roles  Initially provision backend/migrator roles from Vault DSNs.

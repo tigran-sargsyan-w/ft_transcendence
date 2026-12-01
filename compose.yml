@@ -138,6 +138,8 @@ services:
       # HTTPS-only deployment: never accept an insecure cookie override here.
       COOKIE_SECURE: "true"
       DATABASE_URL_FILE: /run/secrets/backend/database_url
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET_FILE: /run/secrets/backend/github_client_secret
 
     volumes:
       - ./backend/prisma:/app/prisma:ro
@@ -282,13 +284,14 @@ services:
         chmod 0700 /vault/runtime/agent
 
         rm -f /vault/runtime/agent/token
-        rm -f /vault/rendered/database_url
+        rm -f /vault/rendered/database_url /vault/rendered/github_client_secret
 
         exec vault agent -config=/vault/config/backend.hcl
 
     environment:
       VAULT_ADDR: https://vault:8200
       VAULT_CACERT: /vault/tls/ca.crt
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
 
     volumes:
       - ./infra/vault/agent/backend.hcl:/vault/config/backend.hcl:ro
@@ -317,7 +320,15 @@ services:
           test -s /vault/runtime/agent/token &&
           expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=database_url -mount=kv ft-transcendence/dev/backend 2>/dev/null)" &&
           actual="$$(cat /vault/rendered/database_url)" &&
-          test "$$actual" = "$$expected"
+          test "$actual" = "$expected" &&
+          { test -z "$GITHUB_CLIENT_ID" ||
+          { test -s /vault/rendered/github_client_secret &&
+          test -r /vault/rendered/github_client_secret &&
+          oauth_id="$(VAULT_TOKEN="$(cat /vault/runtime/agent/token)" vault kv get -field=client_id -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          test "$oauth_id" = "$GITHUB_CLIENT_ID" &&
+          oauth_expected="$(VAULT_TOKEN="$(cat /vault/runtime/agent/token)" vault kv get -field=client_secret -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          oauth_actual="$(cat /vault/rendered/github_client_secret)" &&
+          test "$oauth_actual" = "$oauth_expected"; }; }
       interval: 10s
       timeout: 5s
       retries: 3
