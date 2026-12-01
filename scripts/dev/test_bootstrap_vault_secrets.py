@@ -80,8 +80,10 @@ class DriverTests(unittest.TestCase):
     def test_apply_then_readonly_check(self):
         with patch.object(driver.config, "main", return_value=0), \
              patch.object(driver.config, "recovery_token", return_value="secret"), \
+             patch.object(driver.oauth_secret, "reconcile") as oauth, \
              patch.object(driver, "run_helper") as run:
             self.assertEqual(driver.main(["apply"]), 0)
+            oauth.assert_called_once_with("apply", "secret")
             self.assertEqual([c.args[0] for c in run.call_args_list], ["apply", "check"])
 
     def test_config_failure_blocks_changes(self):

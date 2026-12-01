@@ -130,6 +130,15 @@ class DevelopmentConfigurationTests(unittest.TestCase):
                 cfg.compose_command(["config"])
             execute.assert_not_called()
 
+    def test_github_client_id_is_public_and_validated(self):
+        config = self.load(self.sample + "GITHUB_CLIENT_ID=Ov23SyntheticClient123\n")
+        self.assertEqual(config.github_client_id, "Ov23SyntheticClient123")
+        self.assertEqual(config.public_environment()["GITHUB_CLIENT_ID"], config.github_client_id)
+        self.assertEqual(self.load().github_client_id, "")
+        for value in ("short", "a b", "https://example.test", "abc;defgh", "a" * 129):
+            with self.subTest(value=value), self.assertRaises(cfg.ConfigurationError):
+                self.load(self.sample + "GITHUB_CLIENT_ID=" + value + "\n")
+
     def test_invalid_domains(self):
         for value in ("", "https://localhost", "localhost:8443", "*.test", "a..test",
                       "-a.test", "a-.test", "a.test/path", "a.test;", "a.test\nfoo=bar",

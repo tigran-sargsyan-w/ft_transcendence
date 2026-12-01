@@ -47,6 +47,14 @@ def valid(*, running=True, health="healthy"):
 
 
 class BackendTests(unittest.TestCase):
+    def setUp(self):
+        # Offline fixtures must never depend on the operator's registered ID.
+        from dataclasses import replace
+        config = replace(backend.pg.configuration.load(), github_client_id="")
+        mock = patch.object(backend.pg.configuration, "load", return_value=config)
+        mock.start()
+        self.addCleanup(mock.stop)
+
     def test_valid_identity(self):
         self.assertIsNotNone(backend.verify_identity(valid()))
 
