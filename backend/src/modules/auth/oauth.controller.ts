@@ -16,7 +16,6 @@ import { OAuthService } from './oauth.service.js';
 import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from './session-cookie.js';
 
 @Controller('auth')
-@UseGuards(ThrottlerGuard)
 export class OAuthController {
   constructor(
     private readonly github: GithubProvider,
@@ -43,6 +42,7 @@ export class OAuthController {
 
   @Public()
   @Get('oauth/github/start')
+  @UseGuards(ThrottlerGuard)
   async start(@Req() request: AuthenticatedRequest, @Res() response: Response) {
     if (await this.auth.findSession(request.cookies?.[SESSION_COOKIE])) {
       throw new ConflictException('Sign out before starting another sign-in');
@@ -56,6 +56,7 @@ export class OAuthController {
   }
 
   @Post('oauth/github/link')
+  @UseGuards(ThrottlerGuard)
   @HttpCode(200)
   async link(
     @CurrentUser() user: PublicUser,
@@ -73,6 +74,7 @@ export class OAuthController {
   }
 
   @Delete('oauth/github/link')
+  @UseGuards(ThrottlerGuard)
   @HttpCode(204)
   async unlink(@CurrentUser() user: PublicUser, @Body() dto: OAuthPasswordDto) {
     await this.oauth.unlink(user.id, dto.password);
@@ -80,6 +82,7 @@ export class OAuthController {
 
   @Public()
   @Get('oauth/github/callback')
+  @UseGuards(ThrottlerGuard)
   async callback(
     @Query() query: Record<string, unknown>,
     @Req() request: AuthenticatedRequest,
