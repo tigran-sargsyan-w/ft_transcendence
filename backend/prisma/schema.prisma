@@ -10,12 +10,13 @@ datasource db {
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
-  passwordHash String
+  passwordHash String?
   displayName  String
   // null = no avatar yet.
   avatarUrl    String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  oauthIdentities OAuthIdentity[]
   sessions     Session[]
   avatar        UserAvatar?
 
@@ -31,6 +32,20 @@ model User {
   receivedDirectMessages DirectMessage[] @relation("DirectMessageRecipient")
 
   @@map("users")
+}
+
+// External identities use stable provider IDs, never email-based links.
+model OAuthIdentity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  provider       String
+  providerUserId String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+  @@map("oauth_identities")
 }
 
 model Session {

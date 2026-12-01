@@ -85,12 +85,18 @@ export class AuthService {
       dto.password,
     );
 
-    if (!user || !passwordMatches) {
+    if (!user?.passwordHash || !passwordMatches) {
       throw new UnauthorizedException('Invalid credentials', {
         errorCode: 'AUTH_INVALID_CREDENTIALS',
       });
     }
 
+    return this.completeAuthentication(user);
+  }
+
+  // Shared completion boundary: #198 will enforce a second-factor challenge
+  // before either password or OAuth authentication can create a session.
+  async completeAuthentication(user: PublicUser) {
     const token = randomBytes(32).toString('base64url');
 
     await this.prisma.session.create({

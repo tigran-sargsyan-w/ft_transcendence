@@ -28,6 +28,7 @@ BEGIN
        OR to_regclass('public.friendships') IS NULL
        OR to_regclass('public.user_avatars') IS NULL
        OR to_regclass('public.direct_messages') IS NULL
+       OR to_regclass('public.oauth_identities') IS NULL
        OR to_regclass('public.incident_events_seq_seq') IS NULL
     THEN
         RAISE EXCEPTION 'Required Prisma tables are missing';
@@ -56,7 +57,8 @@ ON TABLE
     public.incident_events,
     public.friendships,
     public.user_avatars,
-    public.direct_messages
+    public.direct_messages,
+    public.oauth_identities
 FROM transcendence_app;
 
 -- Remove previous sequence privileges before applying the allowlist.
@@ -99,6 +101,11 @@ TO transcendence_app;
 -- role can delete or edit existing messages.
 GRANT SELECT, INSERT
 ON TABLE public.direct_messages
+TO transcendence_app;
+
+-- External identity links are immutable; create, read or unlink.
+GRANT SELECT, INSERT, DELETE
+ON TABLE public.oauth_identities
 TO transcendence_app;
 
 -- Required for the SERIAL event sequence.
