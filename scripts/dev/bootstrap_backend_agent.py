@@ -132,7 +132,7 @@ def mount_ok(item, destination, volume, readonly):
             and mounts[0].get("RW") is (not readonly))
 
 
-def verify_identity(item):
+def verify_identity(item, *, allow_legacy_oauth=False):
     cfg = item.get("Config") or {}
     labels = cfg.get("Labels") or {}
     if (item.get("Name") != "/" + NAME
@@ -166,7 +166,8 @@ def verify_identity(item):
         raise BackendAgentError(str(exc)) from None
     ids = [e.partition("=")[2] for e in cfg.get("Env") or []
            if e.startswith("GITHUB_CLIENT_ID=")]
-    if (client_id or ids) and ids != [client_id]:
+    legacy = allow_legacy_oauth and bool(client_id) and ids in ([], [""])
+    if not legacy and (client_id or ids) and ids != [client_id]:
         raise BackendAgentError("Backend Agent OAuth configuration differs; reviewed container update required")
     return item
 

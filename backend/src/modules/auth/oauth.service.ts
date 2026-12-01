@@ -59,7 +59,16 @@ export class OAuthService {
       if (flow.kind === 'link') {
         // Recheck after network I/O; a logout or session switch invalidates linking.
         await this.assertBrowserSession(flow, sessionToken);
-        await this.prisma.oAuthIdentity.create({ data: { ...key, userId: flow.userId } });
+        await this.prisma.$transaction(async (tx) => {
+          const session = await tx.session.findUnique({
+            where: { tokenHash: flow.sessionHash },
+            select: { userId: true, expiresAt: true },
+          });
+          if (!session || session.userId !== flow.userId || session.expiresAt <= new Date()) {
+            throw reauthenticationRequired();
+          }
+          await tx.oAuthIdentity.create({ data: { ...key, userId: flow.userId } });
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
         return { kind: 'link' as const };
       }
       const existing = await this.prisma.oAuthIdentity.findUnique({
