@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { SubmitEvent } from "react";
-import { Github } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,7 +77,6 @@ export function GithubConnections() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <Github className="size-6" aria-hidden="true" />
         <div>
           <p className="font-medium">GitHub</p>
           <p className="text-sm text-muted-foreground">{connections.github ? "Connected" : "Not connected"}</p>

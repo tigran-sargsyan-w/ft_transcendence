@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Github } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Card,
@@ -152,7 +151,6 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
             className="w-full"
             onClick={startGithub}
           >
-            <Github aria-hidden="true" />
             {redirecting ? "Redirecting…" : "Continue with GitHub"}
           </Button>
           {github === false && <p className="text-xs text-muted-foreground">GitHub sign-in is currently unavailable. You can still sign in with email and password.</p>}
