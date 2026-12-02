@@ -20,6 +20,7 @@ from pathlib import Path
 
 import bootstrap_vault as vault
 import bootstrap_vault_config as config
+import bootstrap_github_oauth_secret as oauth_secret
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/dev/vault_secrets_helper.py"
@@ -28,7 +29,7 @@ CA_FILE = vault.STATE / "tls/ca.crt"
 NETWORK = "transcendence-vault-dev_vault_private"
 IMAGE = "python:3.12-alpine"
 MARKER = "FT_VAULT_DATABASE_SECRETS_RESULT="
-PURPOSES = ("backend", "migrator")
+PURPOSES = ("backend", "migrator", "two_factor")
 
 
 class SecretsBootstrapError(Exception):
@@ -97,9 +98,10 @@ def run_helper(mode, root_token):
     if mode == "check" and any(state == "created" for state in states.values()):
         raise SecretsBootstrapError("Read-only helper returned a write status")
     for purpose, state in states.items():
-        print(f"{state.upper()}: Vault {purpose} database credential", flush=True)
+        label = "2FA encryption key" if purpose == "two_factor" else f"{purpose} database credential"
+        print(f"{state.upper()}: Vault {label}", flush=True)
     if result.returncode:
-        raise SecretsBootstrapError("One or more Vault database credentials are missing")
+        raise SecretsBootstrapError("One or more required Vault credentials are missing")
     print(f"PASS: Vault database credentials {mode} verified", flush=True)
 
 
@@ -117,11 +119,16 @@ def main(argv=None):
             raise SecretsBootstrapError("Trusted Vault configuration not ready")
         token = config.recovery_token()
         run_helper(args.mode, token)
+        oauth_secret.reconcile(args.mode, token)
         if args.mode == "apply":
             run_helper("check", token)
         print(f"RESULT: VAULT DATABASE SECRETS READY ({args.mode})")
         return 0
-    except (SecretsBootstrapError, config.ConfigError, vault.VaultBootstrapError) as exc:
+    except KeyboardInterrupt:
+        # No rollback or rotation: earlier successfully provisioned secrets
+        # remain available for the next guarded initialization.
+        return 130
+    except (SecretsBootstrapError, oauth_secret.OAuthSecretError, config.ConfigError, vault.VaultBootstrapError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         print("RESULT: VAULT DATABASE SECRETS STOPPED (existing secrets never replaced)", file=sys.stderr)
         return 1

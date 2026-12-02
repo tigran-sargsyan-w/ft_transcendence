@@ -42,7 +42,7 @@ describe('RealtimeGateway connection lifecycle', () => {
   const presence = { connect: vi.fn(), disconnect: vi.fn() };
   const gateway = () =>
     new RealtimeGateway(
-      {} as never, {} as never, presence as never, {} as never,
+      {} as never, {} as never, presence as never, {} as never, {} as never,
     );
 
   it('closes a socket when its session expires', () => {

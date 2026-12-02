@@ -20,7 +20,7 @@ class Display:
         self.steps.append((label, status))
     def notice(self, value):
         self.notices.append(value)
-    def pause(self): pass
+    def pause(self, message="Authentication may be required (sudo)"): pass
     def resume(self): pass
     def refresh(self): self.refreshes += 1
 
@@ -43,6 +43,22 @@ class ChildRunnerTests(unittest.TestCase):
         self.assertEqual(d.events, [("Verify Grafana HTTP health", Status.DONE)])
         self.assertEqual(d.notices, ["ERROR: Prometheus incomplete"])
         self.assertEqual(d.counts["error"], 2)
+
+    def test_native_ca_diagnostics_are_exact_and_safe(self):
+        d = Diagnostics()
+        d.feed(0, b"ERROR: Unknown unrecorded local CA; review and run ca_trust setup\n"
+                  b"ERROR: Vault CA authorization missing; review and run setup --apply\n"
+                  b"ERROR: Vault CA differs from its authorization record; manual review required\n"
+                  b"ERROR: Vault CA authorization missing; review and run setup --apply secret=value\n"
+                  b"PASS: Vault CA authorization and user-level NSS trust\n")
+        self.assertEqual(d.notices, [
+            "ERROR: Unknown application CA; review and run python3 -m scripts.dev.ca_trust setup.",
+            "ERROR: Unknown Vault CA; review and run python3 -m scripts.dev.vault_ca_trust setup --apply.",
+            "ERROR: Vault CA identity differs from the recorded fingerprint; manual review required.",
+        ])
+        self.assertEqual(d.counts["error"], 4)
+        self.assertEqual(d.counts["reviewed_error"], 3)
+        self.assertEqual(d.events, [("Verify Vault CA trust", Status.DONE)])
 
     def test_expected_missing_and_guard_failure_are_distinct(self):
         for code, message, guard_codes, expected in (
@@ -115,6 +131,33 @@ class ChildRunnerTests(unittest.TestCase):
         self.assertNotIn('secret-value', str(display.notices))
         self.assertNotIn('private-value', str(display.notices))
         self.assertGreater(display.refreshes, 0)
+
+    def test_oauth_pause_defers_events_and_keeps_raw_output_private(self):
+        display = Display()
+        runner = ChildRunner(display, Cancellation())
+        message = "GitHub Client Secret may be required (input hidden)"
+        code = "print('CREATED: GitHub OAuth Vault credential'); print('private-value')"
+        with patch.object(display, "pause", wraps=display.pause) as pause, \
+             patch.object(display, "resume", wraps=display.resume) as resume:
+            original = display.substep
+            def check_step(label, status):
+                if label == "Create GitHub OAuth credential":
+                    self.assertTrue(resume.called)
+                original(label, status)
+            with patch.object(display, "substep", side_effect=check_step):
+                self.assertEqual(runner.run([sys.executable, '-c', code], cwd=Path.cwd(),
+                                            foreground=True, pause_message=message), 0)
+        pause.assert_called_once_with(message)
+        resume.assert_called_once()
+        self.assertIn(("Create GitHub OAuth credential", Status.DONE), display.steps)
+        self.assertNotIn('private-value', str(display.notices))
+
+    def test_oauth_pause_does_not_allow_approval_prompts(self):
+        runner = ChildRunner(Display(), Cancellation())
+        with self.assertRaises(UnexpectedApproval):
+            runner.run([sys.executable, '-c', "print('Unexpected? [y/N]', flush=True)"],
+                       cwd=Path.cwd(), foreground=True,
+                       pause_message="GitHub Client Secret may be required (input hidden)")
 
     def test_cancel_waits_for_active_child_and_prevents_next(self):
         cancellation = Cancellation()

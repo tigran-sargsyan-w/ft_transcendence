@@ -10,13 +10,15 @@ datasource db {
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique
-  passwordHash String
+  passwordHash String?
   displayName  String
   // null = no avatar yet.
   avatarUrl    String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  oauthIdentities OAuthIdentity[]
   sessions     Session[]
+  twoFactor    TwoFactorCredential?
   avatar        UserAvatar?
 
   createdIncidents   Incident[]      @relation("IncidentCreator")
@@ -27,7 +29,50 @@ model User {
   friendshipsAsHigh      Friendship[] @relation("FriendshipHigh")
   friendshipRequestsSent Friendship[] @relation("FriendshipRequester")
 
+  sentDirectMessages     DirectMessage[] @relation("DirectMessageSender")
+  receivedDirectMessages DirectMessage[] @relation("DirectMessageRecipient")
+
   @@map("users")
+}
+
+// External identities use stable provider IDs, never email-based links.
+model OAuthIdentity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  provider       String
+  providerUserId String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+  @@map("oauth_identities")
+}
+
+// Row exists only after confirmed enrollment. A new UUID identifies each
+// enrollment, so old login challenges cannot authorize a replacement secret.
+model TwoFactorCredential {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encryptedSecret String
+  lastUsedStep    Int
+  enabledAt       DateTime @default(now())
+  recoveryCodes   TwoFactorRecoveryCode[]
+
+  @@map("two_factor_credentials")
+}
+
+// Only the random selector and Argon2id verifier are persisted. Deleting a
+// credential invalidates all its recovery codes, including on reenrollment.
+model TwoFactorRecoveryCode {
+  selector     String              @id
+  credentialId String              @db.Uuid
+  credential   TwoFactorCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  codeHash     String
+
+  @@index([credentialId])
+  @@map("two_factor_recovery_codes")
 }
 
 model Session {
@@ -123,4 +168,22 @@ model UserAvatar {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_avatars")
+}
+
+// Persistent one-to-one messages, independent of friendship lifecycle.
+model DirectMessage {
+  id              String   @id @default(uuid()) @db.Uuid
+  senderId        String   @db.Uuid
+  recipientId     String   @db.Uuid
+  clientMessageId String   @db.Uuid
+  content         String   @db.VarChar(2000)
+  createdAt       DateTime @default(now())
+
+  sender    User @relation("DirectMessageSender", fields: [senderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recipient User @relation("DirectMessageRecipient", fields: [recipientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([senderId, clientMessageId])
+  @@index([senderId, recipientId, createdAt, id])
+  @@index([recipientId, senderId, createdAt, id])
+  @@map("direct_messages")
 }

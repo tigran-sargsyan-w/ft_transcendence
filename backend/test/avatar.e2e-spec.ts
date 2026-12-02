@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { crc32 } from 'node:zlib';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
@@ -190,6 +191,29 @@ describe('Avatars (e2e)', () => {
       .expect(400);
 
     expect(await prisma.userAvatar.count({ where: { userId: ada.id } })).toBe(0);
+  });
+
+  it('accepts a valid PNG exactly at the 2 MiB file boundary', async () => {
+    const width = 1024;
+    const height = 680;
+    const image = await sharp(randomBytes(width * height * 3), {
+      raw: { width, height, channels: 3 },
+    }).png({ compressionLevel: 0 }).toBuffer();
+    // Add a valid ancillary PNG text chunk before IEND to reach the exact size.
+    const textSize = MAX_AVATAR_BYTES - image.length - 12;
+    expect(textSize).toBeGreaterThan(8);
+    const text = Buffer.alloc(textSize, 'x');
+    text.write('padding\0');
+    const kind = Buffer.from('tEXt');
+    const chunk = Buffer.alloc(textSize + 12);
+    chunk.writeUInt32BE(textSize);
+    kind.copy(chunk, 4);
+    text.copy(chunk, 8);
+    chunk.writeUInt32BE(crc32(Buffer.concat([kind, text])), textSize + 8);
+    const exact = Buffer.concat([image.subarray(0, -12), chunk, image.subarray(-12)]);
+    expect(exact.length).toBe(MAX_AVATAR_BYTES);
+    await upload(ada, exact).expect(201);
+    expect(await prisma.userAvatar.count({ where: { userId: ada.id } })).toBe(1);
   });
 
   it('rejects files exceeding 2 MiB without writing them', async () => {

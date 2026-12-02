@@ -18,6 +18,8 @@ class PrometheusCheckTests(unittest.TestCase):
 
     def test_missing_container_fails_without_dependencies(self):
         with (
+            patch.object(prometheus, "run_attempt",
+                         side_effect=lambda _: prometheus.worker_exit()),
             patch.object(prometheus, "container", return_value=None),
             patch.object(prometheus, "require_prerequisites") as deps,
             patch.object(prometheus, "probe_http") as probe,
@@ -29,6 +31,8 @@ class PrometheusCheckTests(unittest.TestCase):
 
     def test_untrusted_identity_fails_before_dependencies(self):
         with (
+            patch.object(prometheus, "run_attempt",
+                         side_effect=lambda _: prometheus.worker_exit()),
             patch.object(prometheus, "container", return_value={}),
             patch.object(prometheus, "require_prerequisites") as deps,
             redirect_stderr(io.StringIO()),
@@ -41,6 +45,8 @@ class PrometheusCheckTests(unittest.TestCase):
         tracker = Mock()
 
         with (
+            patch.object(prometheus, "run_attempt",
+                         side_effect=lambda _: prometheus.worker_exit()),
             patch.object(prometheus, "container", return_value=item) as container,
             patch.object(prometheus, "verify_identity") as identity,
             patch.object(prometheus, "require_prerequisites") as deps,
@@ -69,6 +75,8 @@ class PrometheusCheckTests(unittest.TestCase):
 
     def test_dependency_failure_blocks_readiness(self):
         with (
+            patch.object(prometheus, "run_attempt",
+                         side_effect=lambda _: prometheus.worker_exit()),
             patch.object(prometheus, "container", return_value={}),
             patch.object(prometheus, "verify_identity"),
             patch.object(

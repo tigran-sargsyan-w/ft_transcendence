@@ -15,19 +15,32 @@ export async function api<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body instanceof FormData) {
+    // Let the browser generate the multipart boundary.
+    headers.delete("Content-Type");
+  } else if (typeof options.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       ...options,
-      headers: { "Content-Type": "application/json", ...options.headers },
+      credentials: "include",
+      headers,
     });
-  } catch {
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
     throw new ApiError("NETWORK_ERROR", "Cannot reach the backend", 0);
   }
 
   if (response.status === 204) return undefined as T; // logout : pas de corps
 
-  const body = await response.json().catch(() => null);
+  const body = await response.json().catch((error: unknown) => {
+    if (options.signal?.aborted) throw error;
+    return null;
+  });
 
   if (!response.ok) {
     throw new ApiError(
@@ -35,6 +48,9 @@ export async function api<T>(
       body?.error?.message ?? `Request failed (${response.status})`,
       response.status,
     );
+  }
+  if (!body || typeof body !== "object" || !("data" in body)) {
+    throw new ApiError("INVALID_RESPONSE", "Invalid backend response", response.status);
   }
   return body.data as T;
 }

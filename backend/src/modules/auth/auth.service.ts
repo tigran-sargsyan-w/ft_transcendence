@@ -11,6 +11,10 @@ import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { SESSION_TTL_MS } from './session-cookie.js';
+import { TwoFactorChallengeStore } from './two-factor-challenges.js';
+import { readTwoFactorKey } from './two-factor-crypto.js';
+import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from './two-factor-persistence.js';
+import { invalidTwoFactor, safeTwoFactor } from './two-factor-errors.js';
 
 // The user fields safe to send to a client (never the password hash).
 export const PUBLIC_USER = {
@@ -23,6 +27,8 @@ export const PUBLIC_USER = {
 } as const;
 
 export type PublicUser = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER }>;
+type SessionResult = { token: string; user: PublicUser };
+type AuthenticationResult = SessionResult | { challengeToken: string };
 
 // Hashed once at startup. Checked when the email is unknown, so that an
 // unknown email and a wrong password take the same time to answer.
@@ -40,7 +46,10 @@ export class AuthService {
   // gateway to close the sockets of that session.
   readonly sessionEnded$: Observable<string> = this.sessionEnded.asObservable();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly twoFactorChallenges: TwoFactorChallengeStore,
+  ) {}
 
   async register(dto: RegisterDto) {
     const passwordHash = await argon2.hash(dto.password, {
@@ -85,15 +94,69 @@ export class AuthService {
       dto.password,
     );
 
-    if (!user || !passwordMatches) {
+    if (!user?.passwordHash || !passwordMatches) {
       throw new UnauthorizedException('Invalid credentials', {
         errorCode: 'AUTH_INVALID_CREDENTIALS',
       });
     }
 
+    return this.completeAuthentication(user);
+  }
+
+  async verifyUserPassword(userId: string, password: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const matches = await argon2.verify(user?.passwordHash ?? (await dummyHash), password);
+    return Boolean(user?.passwordHash) && matches;
+  }
+
+  // Both first-factor methods use the same locked completion boundary.
+  // There is no session until the current credential has been verified.
+  async completeAuthentication(user: PublicUser): Promise<AuthenticationResult> {
+    return safeTwoFactor<AuthenticationResult>(() => this.prisma.$transaction(async tx => {
+      if (!await lockTwoFactorUser(tx, user.id)) throw invalidTwoFactor();
+      const credential = await tx.twoFactorCredential.findUnique({
+        where: { userId: user.id }, select: { id: true },
+      });
+      if (credential) {
+        return { challengeToken: this.twoFactorChallenges.beginLogin(user.id, credential.id) };
+      }
+      return this.createSession(tx, user);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }));
+  }
+
+  async verifyTwoFactor(challengeToken: unknown, code: string, method: 'totp' | 'recovery') {
+    return safeTwoFactor(async () => {
+      const attempt = this.twoFactorChallenges.reserveLogin(challengeToken);
+      try {
+        const result = await this.prisma.$transaction(async tx => {
+          const { userId, credentialId } = attempt.challenge;
+          if (!await lockTwoFactorUser(tx, userId)) throw invalidTwoFactor();
+          attempt.assertActive();
+          const credential = await tx.twoFactorCredential.findUnique({ where: { userId } });
+          if (!credential || credential.id !== credentialId) throw invalidTwoFactor();
+          const accepted = method === 'totp'
+            ? await consumeTotp(tx, credential, code, readTwoFactorKey())
+            : await consumeRecoveryCode(tx, credential.id, code);
+          if (!accepted) throw invalidTwoFactor();
+          attempt.assertActive();
+          const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: PUBLIC_USER });
+          const session = await this.createSession(tx, user);
+          attempt.assertActive();
+          return session;
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15_000 });
+        attempt.finish();
+        return result;
+      } finally {
+        attempt.release();
+      }
+    });
+  }
+
+  // Call only inside a transaction holding the same user row lock.
+  private async createSession(tx: Prisma.TransactionClient, user: PublicUser) {
     const token = randomBytes(32).toString('base64url');
 
-    await this.prisma.session.create({
+    await tx.session.create({
       data: {
         userId: user.id,
         tokenHash: hashToken(token),
@@ -113,10 +176,21 @@ export class AuthService {
     return { token, user: publicUser };
   }
 
+  // Emit only after the revocation transaction commits.
+  notifySessionsEnded(tokenHashes: string[]): void {
+    for (const tokenHash of tokenHashes) this.sessionEnded.next(tokenHash);
+  }
+
   async logout(token: string) {
     const tokenHash = hashToken(token);
 
-    await this.prisma.session.deleteMany({ where: { tokenHash } });
+    // Serialize logout with enrollment/disable and session issuance.
+    await this.prisma.$transaction(async tx => {
+      const session = await tx.session.findUnique({ where: { tokenHash }, select: { userId: true } });
+      if (session && await lockTwoFactorUser(tx, session.userId)) {
+        await tx.session.deleteMany({ where: { tokenHash } });
+      }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
     this.sessionEnded.next(tokenHash);
   }

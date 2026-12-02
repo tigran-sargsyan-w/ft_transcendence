@@ -139,7 +139,9 @@ class PrometheusBootstrapTests(unittest.TestCase):
 
 
     def test_http_probe_requires_healthy_scrape_and_real_metrics(self):
-        with patch.object(prometheus.support, "run") as run:
+        with patch.object(prometheus.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"PROMETHEUS_PROBE:READY\n"
             prometheus.probe_http()
 
         args = run.call_args.args[0]

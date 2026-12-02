@@ -11,7 +11,7 @@ make up
 make health
 ```
 
-Open **https://transcendence.test:8443** in the browser configured on that host.
+Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured on that host. The public settings are in `config/development.env`; do not create a root `.env` for this workflow.
 
 If Vault is **sealed** (typically after a reboot), use `make recover` in an interactive terminal and enter **two different Shamir shares** into the hidden Vault CLI prompts. Then run `make health` again. Do **not** run `make initialize` to recover a sealed Vault.
 
@@ -52,6 +52,11 @@ For a **reviewed, explicitly approved** migration (with a database backup), the 
 | `make check-all` | Read-only readiness check |
 | `make plan` | Read-only inventory and pending work |
 | `./scripts/bootstrap.sh --help` | List operator-only maintenance steps |
+
+Optional database browsing: `make prisma-ui-enable` opens access to
+Prisma Studio at the configured local HTTPS URL (default `https://localhost:5555/`).
+Use `make prisma-ui-status` to inspect it and `make prisma-ui-disable` when
+finished. See [Prisma Studio administration](dev-prisma-ui-on-demand.md).
 
 **Never use** `docker compose down -v`, `make clean`, `vault operator init`, or arbitrary `docker compose up --force-recreate` to fix a failed startup. Stop and inspect the failing `--check-*` stage first.
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Card,
@@ -11,8 +11,11 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { loginUser } from "./auth";
-import { useNavigate } from "react-router";
+import { getAuthProviders, loginUser } from "./auth";
+import { oauthFeedback } from "./oauth-ui";
+import { isTwoFactorRequired } from "./two-factor-api";
+import { TwoFactorLogin } from "./TwoFactorLogin";
+import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
 import { useAuth } from "./AuthContext";
@@ -28,12 +31,30 @@ function isValidEmail(email: string): boolean {
 export function LoginCard({ onSwitch }: LoginCardProps) {
   let navigate = useNavigate();
 
-  const { setUser } = useAuth();
+  const { auth, setUser } = useAuth();
+  const [params] = useSearchParams();
+  const feedback = oauthFeedback(params.get("oauth"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<FormStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+
+  const [github, setGithub] = useState<boolean | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAuthProviders(controller.signal)
+      .then(result => { if (!controller.signal.aborted) setGithub(result.github === true); })
+      .catch(() => { if (!controller.signal.aborted) setGithub(false); });
+    return () => controller.abort();
+  }, []);
+
+  function startGithub() {
+    setRedirecting(true);
+    window.location.assign("/api/v1/auth/oauth/github/start");
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,13 +80,19 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
     setStatus("submitting");
 
     try {
-      const user = await loginUser({
+      const result = await loginUser({
         email: trimmedEmail,
         password,
       });
-      setStatus("success");
       setPassword("");
-      setUser(user);
+      if (isTwoFactorRequired(result)) {
+        setStatus("idle");
+        setEmail("");
+        navigate("/?twoFactor=required", { replace: true });
+        return;
+      }
+      setStatus("success");
+      setUser(result);
       navigate("/dashboard");
     } catch (err) {
       setStatus("idle");
@@ -79,7 +106,11 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
     }
   }
 
-  const isSubmitting = status === "submitting";
+  const isSubmitting = status === "submitting" || redirecting;
+
+  if (params.get("twoFactor") === "required") {
+    return <TwoFactorLogin />;
+  }
 
   return (
     <form noValidate onSubmit={handleSubmit} className="w-full max-w-100">
@@ -122,6 +153,21 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
           <Button type="submit" disabled={isSubmitting} className="w-full">
             {isSubmitting ? "Signing in…" : "Sign in"}
           </Button>
+          <div className="flex w-full items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting || github !== true || auth.status !== "anonymous"}
+            className="w-full"
+            onClick={startGithub}
+          >
+            {redirecting ? "Redirecting…" : "Continue with GitHub"}
+          </Button>
+          {github === false && <p className="text-xs text-muted-foreground">GitHub sign-in is currently unavailable. You can still sign in with email and password.</p>}
+          {github === true && auth.status === "authenticated" && <p className="text-xs text-muted-foreground">Sign out before switching accounts.</p>}
+          {feedback && !error && <p className="text-xs" role="status">{feedback}</p>}
           <CardAction>
             Don't have an account?
             <Button type="button" onClick={onSwitch} variant="link">

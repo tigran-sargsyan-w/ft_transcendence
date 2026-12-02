@@ -5,10 +5,14 @@ import Dashboard from "./pages/Dashboard";
 import RiskMap from "./pages/RiskMap";
 import Incidents from "./pages/Incidents";
 import Profile from "./pages/Profile";
+import Friends from "./pages/Friends";
+import Messages from "./pages/Messages";
+import PublicProfile from "./pages/PublicProfile";
 import Organization from "./pages/Organization";
 import Topology from "./pages/Topology";
 import { RequireAuth } from "./features/auth/RequireAuth";
 import NotFound from "./pages/NotFound";
+import { UserManagementProvider } from "./features/users/UserManagementProvider";
 
 function App() {
   return (
@@ -16,12 +20,21 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route element={<RequireAuth />}>
-          <Route element={<DashboardLayout />}>
+          <Route
+            element={
+              <UserManagementProvider>
+                <DashboardLayout />
+              </UserManagementProvider>
+            }
+          >
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/topology" element={<Topology />} />
             <Route path="/riskmap" element={<RiskMap />} />
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/friends" element={<Friends />} />
+            <Route path="/messages" element={<Messages />} />
+            <Route path="/users/:userId" element={<PublicProfile />} />
             <Route path="/organization" element={<Organization />} />
           </Route>
         </Route>
