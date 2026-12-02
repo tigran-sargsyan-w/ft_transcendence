@@ -2,7 +2,7 @@ import { ContactLink, LegalPage } from "@/components/LegalPage";
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="27 November 2026">
+    <LegalPage title="Privacy Policy" updated="3 December 2026">
       <p>
         ft_transcendence is an educational project made by students at 42. It
         helps a team follow the state of a Docker environment and handle
@@ -11,18 +11,38 @@ export default function Privacy() {
         advice.
       </p>
       <p>
-        To contact us, <ContactLink />. Issues are public: never write your
-        password or other private information in one.
+        For general project questions, <ContactLink />. Issues are public:
+        never include passwords, recovery codes, email addresses, private
+        messages or other personal information. For account-specific requests,
+        contact a project maintainer privately or ask how to arrange private
+        contact without disclosing personal information in a public issue.
       </p>
 
       <h2>1. What we store about you</h2>
       <ul>
         <li>
-          <strong>Account:</strong> your email address, a hash of your password
-          (argon2id; we never store the password itself), your display name
-          (the sign-up form asks for your first and last name and uses them as
-          your display name), an optional avatar, and the dates your account was
-          created and updated.
+          <strong>Account:</strong> your email address, display name, an
+          optional avatar, and the dates your account was created and updated.
+          For password-based accounts, we store an Argon2id hash of your
+          password, never the password itself. The sign-up form uses your
+          first and last name as your initial display name. Accounts created
+          exclusively through GitHub do not have a local password.
+        </li>
+        <li>
+          <strong>GitHub authentication:</strong> if you sign in with or connect
+          GitHub, we store the provider name, your stable GitHub account
+          identifier and the date the identity was linked. For a new GitHub
+          account, we use your verified primary email address and GitHub
+          username to create your local profile. GitHub access tokens are used
+          temporarily by the server and are not persisted in our database or
+          returned to the frontend.
+        </li>
+        <li>
+          <strong>Two-factor authentication:</strong> if you enable 2FA, we
+          store your encrypted authenticator secret, enrollment date, the last
+          accepted authentication time step and hashed recovery-code
+          verifiers. Pending authentication challenges are temporary and kept
+          in server memory.
         </li>
         <li>
           <strong>Session:</strong> when you sign in, we store a hash of your
@@ -37,6 +57,12 @@ export default function Privacy() {
         <li>
           <strong>Friends:</strong> friend requests you send or receive, the
           friendships you accept, and their dates.
+        </li>
+        <li>
+          <strong>Direct messages:</strong> the content of messages you send
+          or receive, sender and recipient identifiers, message identifiers
+          and creation timestamps. Messages are stored in the database so
+          conversation history remains available after reconnecting.
         </li>
         <li>
           <strong>Incidents:</strong> the titles, notes, severities, status
@@ -65,16 +91,26 @@ export default function Privacy() {
           seconds after the last one closes.
         </li>
         <li>
+          <strong>Direct messages</strong> are accessible through the
+          application only to the sender and recipient. Only accepted friends
+          can send new messages to each other. Removing a friendship prevents
+          new messages but does not erase existing conversation history.
+          Messages are protected in transit by HTTPS but are not end-to-end
+          encrypted. Authorized infrastructure operators may have database
+          access for maintenance.
+        </li>
+        <li>
           <strong>
             Incidents and their notes are visible to every signed-in user
           </strong>
-          , and new entries are sent live to everyone who has opened the
-          incident room. Any signed-in user can name you as the commander of an
+          , and new entries are sent live to authenticated clients
+          subscribed to the incident room. Any signed-in user can name you as the commander of an
           incident; your name and avatar then appear in the incident lists.
-          Anyone can create an account, and we do not check that an email
-          address belongs to the person who gives it, so anyone who can reach
-          the application can read all incidents. Do not write anything private
-          in incidents.
+          Anyone who can reach the application can create an account.
+          Password-based registration does not verify ownership of the email
+          address, while new GitHub accounts require a verified primary
+          email from GitHub. All signed-in users can read incidents.
+          Do not write anything private in incidents.
         </li>
         <li>
           <strong>Monitored environment:</strong> the application shows the
@@ -83,17 +119,36 @@ export default function Privacy() {
         </li>
       </ul>
 
-      <h2>3. Cookies and tracking</h2>
+      <h2>3. Cookies and third-party services</h2>
       <p>
-        The application sets one cookie, <code>sid</code>, which keeps you
-        signed in. It is not readable by scripts (HttpOnly), it is not sent
-        with cross-site embedded content or cross-site form posts
-        (SameSite=Lax), it is sent over HTTPS only (Secure) and it lasts 7
-        days. The monitoring dashboards (Grafana, under /grafana/) are meant
-        for the team that runs the application: they have no public sign-up,
-        and Grafana sets its own session cookie when someone signs in to it. We
-        do not use analytics, advertising or tracking, and we do not load any
-        third-party resource: the fonts are served by the application itself.
+        The application uses cookies necessary for authentication and security.
+        They are HttpOnly, SameSite=Lax and Secure in our HTTPS deployment.
+      </p>
+      <ul>
+        <li>
+          <code>sid</code>: keeps you signed in. The default session lifetime
+          is seven days.
+        </li>
+        <li>
+          <code>__Host-ft_oauth</code>: binds a temporary GitHub authorization
+          flow to your browser. It expires after five minutes.
+        </li>
+        <li>
+          <code>__Host-ft_2fa</code>: identifies a temporary two-factor
+          authentication challenge. It expires after five minutes.
+        </li>
+      </ul>
+      <p>
+        GitHub is an external authentication provider. If you choose GitHub
+        authentication or account linking, your browser is redirected to
+        GitHub and our server communicates with the GitHub API. GitHub
+        processes information under its own privacy policy.
+      </p>
+      <p>
+        The monitoring dashboards (Grafana, under /grafana/) are intended
+        for authorized operators, have no public sign-up and use their own
+        authentication cookies. Our application does not use advertising,
+        tracking or analytics services. Application fonts are served locally.
       </p>
 
       <h2>4. IP addresses and logs</h2>
@@ -116,9 +171,10 @@ export default function Privacy() {
         own container logs, and the database server keeps its own container
         logs, which can contain data from failed requests (for example an email
         address that is already registered). These
-        logs are not written to the database and are not sent to any outside
-        service. By default they stay on the server, in the container logs,
-        until the containers are removed or recreated.
+        logs are retained locally by the deployment for technical diagnosis
+        and security purposes. Their retention depends on the container logging
+        configuration and maintenance procedures. The current deployment does
+        not configure an external log aggregation service.
       </p>
 
       <h2>5. Data about monitored environments</h2>
@@ -135,9 +191,10 @@ export default function Privacy() {
       <h2>6. How long we keep data</h2>
       <ul>
         <li>
-          Sessions end after 7 days, or when you sign out. An expired session is
-          deleted the next time it is used; one that is never used again stays
-          stored (token hash and dates only) until your account is removed.
+          Sessions expire after seven days by default, or end earlier
+          when you sign out or they are revoked. An expired session is deleted
+          when it is next presented. Unused expired session records may remain
+          in the database because there is no scheduled session purge.
         </li>
         <li>Your avatar is kept until you replace or delete it.</li>
         <li>
@@ -145,33 +202,64 @@ export default function Privacy() {
           request can be cancelled or declined.
         </li>
         <li>
-          The technical logs described in section 4 are kept until the
-          containers are removed or recreated.
+          Direct messages and their history are retained after friendship
+          removal. The current application does not offer message editing,
+          deletion or automatic message expiration.
         </li>
         <li>
-          Incidents, notes and your account are kept until the project is
-          stopped, or until the project maintainers delete them.
+          Linked GitHub identities remain associated with the account until
+          successfully disconnected or removed with the account.
+        </li>
+        <li>
+          Two-factor credentials are retained while 2FA is enabled.
+          Recovery-code verifiers are removed when consumed, replaced or
+          invalidated by disabling 2FA.
+        </li>
+        <li>
+          Technical log retention depends on the logging configuration and
+          maintenance procedures described in section 4.
+        </li>
+        <li>
+          Accounts, incidents and their history are stored persistently.
+          Stopping or restarting the application does not erase this data.
+          No general automated deletion schedule is currently implemented.
         </li>
       </ul>
 
-      <h2>7. Your choices</h2>
+      <h2>7. Your choices and data requests</h2>
       <p>
-        You can sign out at any time from the user menu. Some features described
-        on this page (avatars, friends, online status, incidents) exist in the
-        API of the application before the interface offers them. Through that
-        API you can change your display name, delete your avatar and remove
-        friends. There is no button to delete your account. To ask what we keep about
-        you, or to ask for deletion, <ContactLink /> and give only your display
-        name. We delete your account on request, except that an account which
-        created, commanded or wrote in an incident cannot be removed while that
-        incident exists: the incident history is kept.
+        You can sign out, change your display name, replace or remove your
+        avatar, manage friendships and configure two-factor authentication
+        through the application. You can also manage linked GitHub
+        authentication where your remaining sign-in methods permit it.
+      </p>
+      <p>
+        To request access to your personal data, correction or deletion,
+        contact a project maintainer privately. Do not publish identifying
+        information or credentials in GitHub issues. Your identity must be
+        verified before account-specific information is disclosed.
+      </p>
+      <p>
+        The current application does not provide self-service account deletion
+        or automated data export. Database relationships currently restrict
+        deletion of accounts referenced by incidents, incident history or
+        direct messages. Such requests require individual review by the
+        maintainers. These technical limitations do not remove any rights
+        available to you under applicable law.
       </p>
 
       <h2>8. Security</h2>
       <p>
-        Passwords are hashed with argon2id, the application is served over HTTPS
-        and a web application firewall filters requests. No system is perfectly
-        secure, so please use a password that you do not use elsewhere.
+        Passwords and recovery-code verifiers are protected using Argon2id.
+        Two-factor authenticator secrets are encrypted using AES-256-GCM,
+        with encryption keys managed through HashiCorp Vault. The application
+        uses HTTPS, server-side sessions, access controls and a web
+        application firewall.
+      </p>
+      <p>
+        No system is perfectly secure. Use a unique password if you have a
+        password-based account, enable two-factor authentication where
+        possible, and keep recovery codes somewhere private and secure.
       </p>
 
       <h2>9. Changes</h2>
