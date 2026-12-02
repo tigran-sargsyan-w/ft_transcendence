@@ -82,7 +82,7 @@ def required_mount(item, destination, *, kind, source, readonly):
             and m.get("RW") is (not readonly))
 
 
-def verify_identity(item):
+def verify_identity(item, *, allow_legacy_oauth=False):
     if not isinstance(item, dict):
         raise BackendBootstrapError("Invalid backend container inspection")
     cfg = item.get("Config") or {}
@@ -126,8 +126,20 @@ def verify_identity(item):
     if (f"DATABASE_URL_FILE={DATABASE_FILE}" not in entries
             or any(str(e).startswith((
                 "DATABASE_URL=", "VAULT_TOKEN=", "POSTGRES_PASSWORD=", "PGPASSWORD=",
+                "GITHUB_CLIENT_SECRET=",
             )) for e in entries)):
         raise BackendBootstrapError("Unexpected database credential environment")
+
+    try:
+        client_id = pg.configuration.load().github_client_id
+    except pg.configuration.ConfigurationError as exc:
+        raise BackendBootstrapError(str(exc)) from None
+    ids = [e.partition("=")[2] for e in entries if e.startswith("GITHUB_CLIENT_ID=")]
+    legacy = allow_legacy_oauth and bool(client_id) and ids in ([], [""])
+    if not legacy and (client_id or ids) and ids != [client_id]:
+        raise BackendBootstrapError("Backend OAuth configuration differs; reviewed container update required")
+    if client_id and not legacy and "GITHUB_CLIENT_SECRET_FILE=/run/secrets/backend/github_client_secret" not in entries:
+        raise BackendBootstrapError("Missing backend OAuth secret file configuration")
 
     command = cfg.get("Cmd") or []
     if (not isinstance(command, list)
@@ -145,6 +157,22 @@ def healthy(item):
 
 def verify_http_health():
     run(["docker", "exec", NAME, "node", "-e", HTTP_HEALTH_PROBE], timeout=20)
+    try:
+        client_id = pg.configuration.load().github_client_id
+    except pg.configuration.ConfigurationError as exc:
+        raise BackendBootstrapError(str(exc)) from None
+    if client_id:
+        probe = r"""
+(async () => {
+    const response = await fetch('http://127.0.0.1:3000/api/v1/auth/providers',
+        { signal: AbortSignal.timeout(3000), redirect: 'error' });
+    if (!response.ok || (await response.json())?.data?.github !== true) process.exitCode = 1;
+})().catch(() => { process.exitCode = 1; });
+"""
+        run(["docker", "exec", NAME, "node", "-e", probe], timeout=20)
+        print("PASS: GitHub OAuth local configuration (no external provider probe)", flush=True)
+    else:
+        print("NOT CONFIGURED: GitHub OAuth (local authentication available)", flush=True)
     print("PASS: NestJS /api/v1/health confirms PostgreSQL and migrations", flush=True)
 
 

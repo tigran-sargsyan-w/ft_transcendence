@@ -132,7 +132,7 @@ def mount_ok(item, destination, volume, readonly):
             and mounts[0].get("RW") is (not readonly))
 
 
-def verify_identity(item):
+def verify_identity(item, *, allow_legacy_oauth=False):
     cfg = item.get("Config") or {}
     labels = cfg.get("Labels") or {}
     if (item.get("Name") != "/" + NAME
@@ -156,9 +156,19 @@ def verify_identity(item):
     host = item.get("HostConfig") or {}
     if (set(networks) != {PRIVATE_NETWORK} or host.get("Privileged") is True
             or host.get("PortBindings") or
-            any(x.startswith(("VAULT_TOKEN=", "DATABASE_URL="))
+            any(x.startswith(("VAULT_TOKEN=", "DATABASE_URL=", "GITHUB_CLIENT_SECRET="))
                 for x in cfg.get("Env") or [])):
         raise BackendAgentError("Unexpected backend Vault Agent network or runtime privileges")
+    # A configured OAuth deployment cannot silently retain a legacy container.
+    try:
+        client_id = pg.configuration.load().github_client_id
+    except pg.configuration.ConfigurationError as exc:
+        raise BackendAgentError(str(exc)) from None
+    ids = [e.partition("=")[2] for e in cfg.get("Env") or []
+           if e.startswith("GITHUB_CLIENT_ID=")]
+    legacy = allow_legacy_oauth and bool(client_id) and ids in ([], [""])
+    if not legacy and (client_id or ids) and ids != [client_id]:
+        raise BackendAgentError("Backend Agent OAuth configuration differs; reviewed container update required")
     return item
 
 
@@ -168,6 +178,17 @@ def verify_rendered_access():
     # file contents sent to stdout. Also rejects group-world-readable secrets.
     probe = r'''set -eu
 p=/vault/rendered/database_url
+[ ! -L "$p" ] && [ -f "$p" ] && [ -s "$p" ] && [ -r "$p" ] || exit 1
+[ "$(stat -c %a "$p")" = 440 ] || exit 1
+[ "$(stat -c %g "$p")" = 20000 ] || exit 1
+'''
+    try:
+        client_id = pg.configuration.load().github_client_id
+    except pg.configuration.ConfigurationError as exc:
+        raise BackendAgentError(str(exc)) from None
+    if client_id:
+        probe += r'''
+p=/vault/rendered/github_client_secret
 [ ! -L "$p" ] && [ -f "$p" ] && [ -s "$p" ] && [ -r "$p" ] || exit 1
 [ "$(stat -c %a "$p")" = 440 ] || exit 1
 [ "$(stat -c %g "$p")" = 20000 ] || exit 1

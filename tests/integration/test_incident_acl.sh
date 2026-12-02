@@ -86,7 +86,7 @@ CREATE ROLE transcendence_app NOLOGIN;
 GRANT USAGE, CREATE ON SCHEMA public TO transcendence_migrator;
 
 SET ROLE transcendence_migrator;
-CREATE TABLE public.users (id UUID PRIMARY KEY);
+CREATE TABLE public.users (id UUID PRIMARY KEY, "passwordHash" TEXT NOT NULL DEFAULT 'test-only');
 CREATE TABLE public.sessions (id UUID PRIMARY KEY);
 CREATE TABLE public._prisma_migrations (id TEXT PRIMARY KEY);
 RESET ROLE;
@@ -98,6 +98,7 @@ SQL
   cat backend/prisma/migrations/20261120161500_add_friendships/migration.sql
   cat backend/prisma/migrations/20261120173500_add_user_avatars/migration.sql
   cat backend/prisma/migrations/20261129110000_add_direct_messages/migration.sql
+  cat backend/prisma/migrations/20261201150000_add_oauth_identities/migration.sql
   echo 'RESET ROLE;'
 } | psql_test >/dev/null
 
@@ -124,7 +125,13 @@ for change in \
   'GRANT UPDATE ON public.direct_messages TO transcendence_app' \
   'GRANT DELETE ON public.direct_messages TO transcendence_app' \
   'GRANT TRUNCATE ON public.direct_messages TO transcendence_app' \
-  'GRANT MAINTAIN ON public.direct_messages TO transcendence_app'
+  'GRANT MAINTAIN ON public.direct_messages TO transcendence_app' \
+  'REVOKE SELECT ON public.oauth_identities FROM transcendence_app' \
+  'REVOKE INSERT ON public.oauth_identities FROM transcendence_app' \
+  'REVOKE DELETE ON public.oauth_identities FROM transcendence_app' \
+  'GRANT UPDATE ON public.oauth_identities TO transcendence_app' \
+  'GRANT TRUNCATE ON public.oauth_identities TO transcendence_app' \
+  'GRANT MAINTAIN ON public.oauth_identities TO transcendence_app'
 do
   sql "$change"
   check_audit pending
@@ -189,7 +196,44 @@ $acl_test$;
 RESET ROLE;
 SQL
 
+echo "=== Verify OAuth identity constraints and grants ==="
+psql_test <<'SQL' >/dev/null
+SET ROLE transcendence_app;
+INSERT INTO public.oauth_identities ("id", "userId", "provider", "providerUserId") VALUES
+  ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000001', 'github', '123');
+DO $oauth_acl$
+BEGIN
+    IF (SELECT count(*) FROM public.oauth_identities) <> 1 THEN
+        RAISE EXCEPTION 'OAuth identity not readable';
+    END IF;
+    BEGIN
+        UPDATE public.oauth_identities SET "providerUserId" = '999';
+        RAISE EXCEPTION 'Unexpected OAuth identity UPDATE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.oauth_identities ("id", "userId", "provider", "providerUserId") VALUES
+          ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000002', 'github', '123');
+        RAISE EXCEPTION 'Unexpected duplicate provider identity';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO public.oauth_identities ("id", "userId", "provider", "providerUserId") VALUES
+          ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000001', 'github', '456');
+        RAISE EXCEPTION 'Unexpected duplicate user provider';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    DELETE FROM public.oauth_identities;
+END
+$oauth_acl$;
+RESET ROLE;
+SQL
+
 echo "=== Verify ownership ==="
+sql 'ALTER TABLE public.oauth_identities OWNER TO postgres'
+check_audit pending
+sql 'ALTER TABLE public.oauth_identities OWNER TO transcendence_migrator'
+check_audit ready
 
 sql 'ALTER TABLE public.direct_messages OWNER TO postgres'
 check_audit pending

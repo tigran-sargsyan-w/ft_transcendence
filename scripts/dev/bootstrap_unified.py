@@ -188,7 +188,9 @@ def command(flag, *, quiet=False, runner=None, lock_fd=None):
         try:
             code = runner.run(argv, cwd=ROOT, env=kwargs.get("env"),
                               pass_fds=(lock_fd,) if preparing else (),
-                              foreground=flag == "--prepare-host",
+                              foreground=flag in ("--prepare-host", "--prepare-vault-secrets"),
+                              pause_message=("GitHub Client Secret may be required (input hidden)"
+                                             if flag == "--prepare-vault-secrets" else None),
                               critical=flag == "--prepare-vault",
                               probe=not preparing,
                               operation=("Prepare " if preparing else "Check ") +

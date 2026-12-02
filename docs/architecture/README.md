@@ -8,6 +8,7 @@ Documents here should stay short and stable. Concrete stack and product decision
 
 - [Principles and module boundaries](./principles.md)
 - [Authentication and users](./auth-and-users.md)
+- [GitHub OAuth — authentication and deployment contract](./github-oauth.md)
 - [API conventions](./api-conventions.md)
 - [User Management API](./user-management-v1.md)
 - [User Management frontend integration guide](./user-management-frontend-api.md)

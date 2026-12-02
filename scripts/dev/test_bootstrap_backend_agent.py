@@ -41,6 +41,14 @@ def item(status="running", health="healthy"):
 
 
 class BackendAgentTests(unittest.TestCase):
+    def setUp(self):
+        # Offline fixtures must never depend on the operator's registered ID.
+        from dataclasses import replace
+        config = replace(agent.pg.configuration.load(), github_client_id="")
+        mock = patch.object(agent.pg.configuration, "load", return_value=config)
+        mock.start()
+        self.addCleanup(mock.stop)
+
     def test_safe_env_strips_credentials(self):
         with patch.dict(os.environ, {
             "VAULT_TOKEN": "sensitive", "DATABASE_URL": "sensitive",

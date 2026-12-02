@@ -63,8 +63,18 @@ ensure_policy() {
   [ -r "$file" ] || fail "Missing local policy: $policy"
   if current="$(vault policy read "$policy" 2>/dev/null)"; then
     expected="$(cat "$file")"
-    [ "$current" = "$expected" ] ||
-      fail "Policy drift detected: $policy (manual review required)"
+    if [ "$current" != "$expected" ]; then
+      # Explicitly migrate only the reviewed pre-OAuth policy, never arbitrary drift.
+      is_check && fail "Policy drift detected: $policy (explicit provisioning required)"
+      [ "$policy" = backend-readonly ] &&
+        [ "$current" = "$(cat /vault/policies/backend-readonly.pre-oauth.hcl)" ] ||
+        fail "Policy drift detected: $policy (manual review required)"
+      vault policy write "$policy" "$file" >/dev/null ||
+        fail "Cannot migrate backend OAuth policy"
+      actual="$(vault policy read "$policy")" || fail "Cannot verify migrated policy"
+      [ "$actual" = "$expected" ] || fail "Migrated policy mismatch"
+      echo "UPDATED: backend-readonly OAuth read access"
+    fi
     echo "PASS: Existing policy $policy matches source"
   else
     is_check && fail "Required policy missing or inaccessible: $policy"

@@ -20,6 +20,7 @@ from pathlib import Path
 
 import bootstrap_vault as vault
 import bootstrap_vault_config as config
+import bootstrap_github_oauth_secret as oauth_secret
 
 ROOT = Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/dev/vault_secrets_helper.py"
@@ -117,11 +118,16 @@ def main(argv=None):
             raise SecretsBootstrapError("Trusted Vault configuration not ready")
         token = config.recovery_token()
         run_helper(args.mode, token)
+        oauth_secret.reconcile(args.mode, token)
         if args.mode == "apply":
             run_helper("check", token)
         print(f"RESULT: VAULT DATABASE SECRETS READY ({args.mode})")
         return 0
-    except (SecretsBootstrapError, config.ConfigError, vault.VaultBootstrapError) as exc:
+    except KeyboardInterrupt:
+        # No rollback or rotation: earlier successfully provisioned secrets
+        # remain available for the next guarded initialization.
+        return 130
+    except (SecretsBootstrapError, oauth_secret.OAuthSecretError, config.ConfigError, vault.VaultBootstrapError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         print("RESULT: VAULT DATABASE SECRETS STOPPED (existing secrets never replaced)", file=sys.stderr)
         return 1

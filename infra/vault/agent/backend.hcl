@@ -35,3 +35,15 @@ template {
   backup = false
   error_on_missing_key = true
 }
+
+# When the public Client ID is absent, render an empty file without looking
+# up a nonexistent KV path. A configured deployment requires the secret.
+template {
+  contents = "{{ if env \"GITHUB_CLIENT_ID\" }}{{ with secret \"kv/data/ft-transcendence/dev/oauth/github\" }}{{ .Data.data.client_secret }}{{ end }}{{ end }}"
+
+  destination = "/vault/rendered/github_client_secret"
+
+  perms = "0440"
+  backup = false
+  error_on_missing_key = true
+}

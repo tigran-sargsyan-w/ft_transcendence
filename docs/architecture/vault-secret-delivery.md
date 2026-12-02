@@ -84,11 +84,23 @@ The corresponding Vault ACL paths are:
 Database connection URLs are sensitive and must not be
 printed, logged, committed or included in test evidence.
 
+## GitHub OAuth credentials (issue #197)
+
+The OAuth Client ID is public configuration in `config/development.env`.
+During `make initialize`, the Client Secret is requested through hidden
+terminal input only when the configured credential is missing from Vault.
+It is provisioned into `kv/ft-transcendence/dev/oauth/github` (with the Client ID as binding metadata).
+Existing valid credentials are preserved without prompting.
+Only `backend-readonly` has read access to that additional path. The Agent
+renders `github_client_secret` with mode 0440 in the existing backend volume.
+The application mounts this volume read-only. No host import file is required.
+See [GitHub OAuth](./github-oauth.md) for provisioning and acceptance.
+
 ## AppRole identities and ACLs
 
 | AppRole | Policy | KV access |
 | --- | --- | --- |
-| `backend-reader` | `backend-readonly` | Backend only |
+| `backend-reader` | `backend-readonly` | Backend and GitHub OAuth only |
 | `migrator-reader` | `migrator-readonly` | Migrator only |
 | `postgres-provisioner-reader` | `postgres-provisioner-readonly` | Backend and migrator |
 

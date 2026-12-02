@@ -68,10 +68,10 @@ describe('User registration (e2e)', () => {
 
     expect(storedUser).not.toBeNull();
     expect(storedUser?.passwordHash).not.toBe('password123');
-    expect(storedUser?.passwordHash.startsWith('$argon2id$')).toBe(true);
+    expect(storedUser?.passwordHash?.startsWith('$argon2id$')).toBe(true);
 
     const passwordMatches = await argon2.verify(
-      storedUser!.passwordHash,
+      storedUser!.passwordHash!,
       'password123',
     );
 

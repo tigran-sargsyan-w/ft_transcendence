@@ -20,7 +20,7 @@ class Display:
         self.steps.append((label, status))
     def notice(self, value):
         self.notices.append(value)
-    def pause(self): pass
+    def pause(self, message="Authentication may be required (sudo)"): pass
     def resume(self): pass
     def refresh(self): self.refreshes += 1
 
@@ -131,6 +131,33 @@ class ChildRunnerTests(unittest.TestCase):
         self.assertNotIn('secret-value', str(display.notices))
         self.assertNotIn('private-value', str(display.notices))
         self.assertGreater(display.refreshes, 0)
+
+    def test_oauth_pause_defers_events_and_keeps_raw_output_private(self):
+        display = Display()
+        runner = ChildRunner(display, Cancellation())
+        message = "GitHub Client Secret may be required (input hidden)"
+        code = "print('CREATED: GitHub OAuth Vault credential'); print('private-value')"
+        with patch.object(display, "pause", wraps=display.pause) as pause, \
+             patch.object(display, "resume", wraps=display.resume) as resume:
+            original = display.substep
+            def check_step(label, status):
+                if label == "Create GitHub OAuth credential":
+                    self.assertTrue(resume.called)
+                original(label, status)
+            with patch.object(display, "substep", side_effect=check_step):
+                self.assertEqual(runner.run([sys.executable, '-c', code], cwd=Path.cwd(),
+                                            foreground=True, pause_message=message), 0)
+        pause.assert_called_once_with(message)
+        resume.assert_called_once()
+        self.assertIn(("Create GitHub OAuth credential", Status.DONE), display.steps)
+        self.assertNotIn('private-value', str(display.notices))
+
+    def test_oauth_pause_does_not_allow_approval_prompts(self):
+        runner = ChildRunner(Display(), Cancellation())
+        with self.assertRaises(UnexpectedApproval):
+            runner.run([sys.executable, '-c', "print('Unexpected? [y/N]', flush=True)"],
+                       cwd=Path.cwd(), foreground=True,
+                       pause_message="GitHub Client Secret may be required (input hidden)")
 
     def test_cancel_waits_for_active_child_and_prevents_next(self):
         cancellation = Cancellation()
