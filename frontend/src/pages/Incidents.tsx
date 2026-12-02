@@ -2,12 +2,14 @@ import { SectionBanner } from "@/components/SectionBanner";
 import { IncidentsList } from "@/features/incidents/components/IncidentsList";
 import { IncidentRoom } from "@/features/incidents/IncidentRoom";
 import { mockIncidents } from "@/features/incidents/mockIncidents";
-import type { IncidentSummary } from "@/features/incidents/type";
-import { useState } from "react";
+import { useNavigate, useParams } from "react-router";
 
 export default function Incidents() {
-  const [selectedIncident, setSelectedIncident] =
-    useState<IncidentSummary | null>(null);
+  const { incidentId } = useParams();
+  const navigate = useNavigate();
+
+  const selectedIncident =
+    mockIncidents.find((i) => i.id === incidentId) ?? null;
 
   return (
     <section className="flex flex-col gap-4 w-screen p-4">
@@ -17,14 +19,12 @@ export default function Incidents() {
       {selectedIncident ? (
         <IncidentRoom
           incident={selectedIncident}
-          onBack={() => setSelectedIncident(null)}
+          onBack={() => navigate("/incidents")}
         />
       ) : (
         <IncidentsList
           incidents={mockIncidents}
-          onIncidentClick={(incident: IncidentSummary) =>
-            setSelectedIncident(incident)
-          }
+          onIncidentClick={(incident) => navigate(`/incidents/${incident.id}`)}
         />
       )}
     </section>
