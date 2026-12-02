@@ -39,7 +39,7 @@ export type Attempt<T> = {
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 const validToken = (token: unknown): token is string =>
   typeof token === 'string' && token.length === 43 && /^[A-Za-z0-9_-]{43}$/.test(token);
-const budgetKey = (userId: string, purpose: Challenge['purpose']) => `${purpose}:${userId}`;
+const budgetKey = (userId: string, purpose: Challenge['purpose'] | 'manage') => `${purpose}:${userId}`;
 
 // Single backend instance, like OAuthFlowStore. The token is only delivered in
 // an HttpOnly cookie; only its hash is stored here. Enrollment is additionally
@@ -134,6 +134,21 @@ export class TwoFactorChallengeStore {
         }
       },
     };
+  }
+
+  // Authenticated settings operations share a separate bounded account budget.
+  chargeManagementAttempt(userId: string): void {
+    const now = this.now();
+    this.prune(now);
+    const account = budgetKey(userId, 'manage');
+    let budget = this.budgets.get(account);
+    if (!budget) {
+      if (this.budgets.size >= TWO_FACTOR_LIMIT) throw new TwoFactorChallengeError('capacity');
+      budget = { attempts: 0, expiresAt: now + TWO_FACTOR_TTL_MS };
+      this.budgets.set(account, budget);
+    }
+    if (budget.attempts >= TWO_FACTOR_MAX_ATTEMPTS) throw new TwoFactorChallengeError('limited');
+    budget.attempts++;
   }
 
   reserveLogin(token: unknown): Attempt<Login> {
