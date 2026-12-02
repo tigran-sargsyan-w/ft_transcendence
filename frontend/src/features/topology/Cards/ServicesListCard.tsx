@@ -9,8 +9,12 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { GraphNode, CriticalNodeRow, TopologySnapshot } from "../types";
-import { formateDate } from "@/lib/date";
-import { getCriticality, getIsUsedBy, getServiceDetails } from "../utils";
+import {
+  formatLastEvent,
+  getCriticality,
+  getIsUsedBy,
+  getServiceDetails,
+} from "../utils";
 
 interface ServicesListCardProps {
   services: GraphNode[];
@@ -54,14 +58,14 @@ export const ServicesListCard = ({
                   {s.status}
                 </Badge>
               </TableCell>
-              <TableCell>{s.role}</TableCell>
+              <TableCell>{s.role ? s.role : "Unknown"}</TableCell>
               <TableCell>{s.image}</TableCell>
               <TableCell>
                 {getCriticality(criticalNodes, s.id)?.toFixed(2) ?? "-"}
               </TableCell>
               <TableCell>{getIsUsedBy(topology, s.id).length}</TableCell>
               <TableCell>
-                {formateDate(s.lastEvent.at)} : {s.lastEvent.type}
+                {formatLastEvent(s.lastEvent)}
               </TableCell>
             </TableRow>
           ))}

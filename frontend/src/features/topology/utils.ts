@@ -6,6 +6,8 @@ import type {
   BlastRadiusAnalysis,
 } from "./types";
 import { mockServiceDetails } from "./mockServiceDetails";
+import type { ServiceDetails } from "./mockServiceDetails";
+import { formateDate } from "@/lib/date";
 
 // Worst first: the services that need attention come at the top.
 export const STATUS_ORDER: NodeStatus[] = [
@@ -89,6 +91,11 @@ export function getServiceDetails(node: GraphNode) {
     role: details?.role,
     lastEvent: details?.lastEvent,
   };
+}
+
+export function formatLastEvent(lastEvent?: ServiceDetails["lastEvent"]) {
+  if (!lastEvent) return "No event";
+  return `${formateDate(lastEvent.at)} : ${lastEvent.type}`;
 }
 
 export function getDependances(

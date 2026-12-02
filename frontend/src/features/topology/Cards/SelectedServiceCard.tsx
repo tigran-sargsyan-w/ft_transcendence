@@ -2,8 +2,7 @@ import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
 import type { GraphNode } from "../types";
 import { Badge } from "@/components/ui/badge";
-import { getServiceDetails } from "../utils";
-import { formateDate } from "@/lib/date";
+import { formatLastEvent, getServiceDetails } from "../utils";
 import { Progress } from "@/components/ui/progress";
 import { getCriticalityLevel, criticalityStyles } from "../criticaly";
 import type { IncidentSummary } from "@/features/incidents/type";
@@ -54,14 +53,14 @@ export const SelectedServiceCard = ({
         </div>
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <span className="text-muted-foreground">Role</span>
-          <span>{details.role}</span>
+          <span>{details.role ? details.role : "Unknown"}</span>
           <span className="text-muted-foreground">Image</span>
           <span>{details.image}</span>
           <span className="text-muted-foreground">Environment</span>
           <span>environement_name</span>
           <span className="text-muted-foreground">Last event</span>
           <span>
-            {formateDate(details.lastEvent.at)} : {details.lastEvent.type}
+            {formatLastEvent(details.lastEvent)}
           </span>
         </div>
         <div className="flex flex-col">
