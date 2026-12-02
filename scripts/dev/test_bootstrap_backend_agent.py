@@ -21,6 +21,7 @@ def item(status="running", health="healthy"):
             "Image": agent.VAULT_IMAGE,
             "User": "100:20000",
             "Env": ["VAULT_ADDR=https://vault:8200"],
+            "Healthcheck": {"Test": ["CMD-SHELL", "test -s /vault/rendered/two_factor_encryption_key && vault kv get ft-transcendence/dev/auth/2fa"]},
             "Labels": {
                 "com.docker.compose.project": "transcendence-app-dev",
                 "com.docker.compose.service": "vault-backend-agent",
@@ -150,6 +151,16 @@ class BackendAgentTests(unittest.TestCase):
         i["Config"]["Env"].append("VAULT_TOKEN=secret")
         with self.assertRaises(agent.BackendAgentError): agent.verify_identity(i)
 
+    def test_agent_2fa_healthcheck_and_legacy_upgrade(self):
+        i = item()
+        del i["Config"]["Healthcheck"]
+        with self.assertRaises(agent.BackendAgentError):
+            agent.verify_identity(i)
+        agent.verify_identity(i, allow_legacy_2fa=True)
+        i["Config"]["Healthcheck"] = {"Test": ["CMD-SHELL", "test -s /vault/rendered/two_factor_encryption_key"]}
+        with self.assertRaises(agent.BackendAgentError):
+            agent.verify_identity(i, allow_legacy_2fa=True)
+
     def test_agent_readiness_requires_healthy(self):
         self.assertTrue(agent.ready(item()))
         self.assertFalse(agent.ready(item(health="starting")))
@@ -164,6 +175,7 @@ class BackendAgentTests(unittest.TestCase):
         self.assertIn("readonly", str(cmd))
         self.assertIn("none", cmd)
         self.assertIn("stat -c %g", str(cmd))
+        self.assertIn("/vault/rendered/two_factor_encryption_key", str(cmd))
         self.assertNotIn("cat /vault/rendered/database_url", str(cmd))
 
     def test_existing_running_container_not_recreated(self):

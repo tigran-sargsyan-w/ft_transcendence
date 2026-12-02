@@ -10,6 +10,11 @@ path "kv/data/ft-transcendence/dev/oauth/github" {
   capabilities = ["read"]
 }
 
+# Per-deployment key for encrypted user TOTP secrets.
+path "kv/data/ft-transcendence/dev/auth/2fa" {
+  capabilities = ["read"]
+}
+
 # The AppRole deliberately excludes Vault's default policy.
 # Grant only the self-service token operations required by Vault Agent.
 path "auth/token/renew-self" {

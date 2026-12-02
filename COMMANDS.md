@@ -59,7 +59,7 @@ required container images are prepared by `make initialize`, with operator
 confirmation. If Docker group access requires a new login, sign out and
 back in before resuming. Do not use sudo to run Make or bootstrap.
 
-The complete initial flow creates/validates Vault Raft with Shamir 2-of-3, TLS, AppRoles, PostgreSQL, restricted roles and Prisma migrations, and the application. It stores initial recovery material under `~/.local/state/transcendence/dev/private/` and requires secure **off-VM** custody of the necessary shares. The combined first-install path still needs independent acceptance on a separate clean VM: stop on unexpected errors and contact the infrastructure owner.
+The complete initial flow creates/validates Vault Raft with Shamir 2-of-3, TLS, AppRoles, PostgreSQL, restricted roles and Prisma migrations, and the application. It stores initial recovery material under `~/.local/state/transcendence/dev/private/` and requires secure **off-VM** custody of the necessary shares. Issue #198 verified this flow on a separate clean Ubuntu 26.04 VM, including 2FA and reboot recovery. The 2FA encryption key is generated automatically; a missing configured GitHub Client Secret is requested via hidden input. See [2FA deployment and acceptance](docs/architecture/two-factor-authentication.md). Stop on unexpected errors and contact the infrastructure owner.
 
 **Existing legacy Docker installation?** Do not run `make initialize` or raw Compose to “migrate” it. Use an operator-reviewed cutover, or a separate clean VM; `git pull` does not change existing Docker identities, volumes or images.
 
@@ -101,6 +101,8 @@ python3 scripts/dev/bootstrap_migrations.py plan  # Read-only: detect pending mi
 ./scripts/bootstrap.sh --prepare-migrations     # Changes DB schema/grants; asks y/N
 ./scripts/bootstrap.sh --check-migrations        # Read-only verification
 ```
+
+For the issue #198 upgrade from a pre-2FA deployment, use the reviewed order in the [2FA upgrade procedure](docs/architecture/two-factor-authentication.md#existing-deployment-upgrade); the generic prepare command can reject the legacy Agent until its configuration is updated.
 
 The migration workflow uses the Vault-backed migrator and reconciles restricted database grants. It refuses unexpected checksums/history. **Do not auto-retry a failed migration.** Image upgrades for already running containers also require a separately reviewed maintenance procedure; `--prepare-backend` is not an automatic in-place upgrade mechanism.
 

@@ -99,6 +99,7 @@ SQL
   cat backend/prisma/migrations/20261120173500_add_user_avatars/migration.sql
   cat backend/prisma/migrations/20261129110000_add_direct_messages/migration.sql
   cat backend/prisma/migrations/20261201150000_add_oauth_identities/migration.sql
+  cat backend/prisma/migrations/20261202120000_add_two_factor_auth/migration.sql
   echo 'RESET ROLE;'
 } | psql_test >/dev/null
 
@@ -131,7 +132,23 @@ for change in \
   'REVOKE DELETE ON public.oauth_identities FROM transcendence_app' \
   'GRANT UPDATE ON public.oauth_identities TO transcendence_app' \
   'GRANT TRUNCATE ON public.oauth_identities TO transcendence_app' \
-  'GRANT MAINTAIN ON public.oauth_identities TO transcendence_app'
+  'GRANT MAINTAIN ON public.oauth_identities TO transcendence_app' \
+  'REVOKE SELECT ON public.two_factor_credentials FROM transcendence_app' \
+  'REVOKE INSERT ON public.two_factor_credentials FROM transcendence_app' \
+  'REVOKE UPDATE ON public.two_factor_credentials FROM transcendence_app' \
+  'REVOKE DELETE ON public.two_factor_credentials FROM transcendence_app' \
+  'GRANT TRUNCATE ON public.two_factor_credentials TO transcendence_app' \
+  'GRANT REFERENCES ON public.two_factor_credentials TO transcendence_app' \
+  'GRANT TRIGGER ON public.two_factor_credentials TO transcendence_app' \
+  'GRANT MAINTAIN ON public.two_factor_credentials TO transcendence_app' \
+  'REVOKE SELECT ON public.two_factor_recovery_codes FROM transcendence_app' \
+  'REVOKE INSERT ON public.two_factor_recovery_codes FROM transcendence_app' \
+  'GRANT UPDATE ON public.two_factor_recovery_codes TO transcendence_app' \
+  'REVOKE DELETE ON public.two_factor_recovery_codes FROM transcendence_app' \
+  'GRANT TRUNCATE ON public.two_factor_recovery_codes TO transcendence_app' \
+  'GRANT REFERENCES ON public.two_factor_recovery_codes TO transcendence_app' \
+  'GRANT TRIGGER ON public.two_factor_recovery_codes TO transcendence_app' \
+  'GRANT MAINTAIN ON public.two_factor_recovery_codes TO transcendence_app'
 do
   sql "$change"
   check_audit pending
@@ -229,7 +246,55 @@ $oauth_acl$;
 RESET ROLE;
 SQL
 
+echo "=== Verify 2FA constraints and runtime permissions ==="
+psql_test <<'SQL' >/dev/null
+SET ROLE transcendence_app;
+INSERT INTO public.two_factor_credentials ("id", "userId", "encryptedSecret", "lastUsedStep") VALUES
+  ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000001', 'synthetic-envelope', 1);
+INSERT INTO public.two_factor_recovery_codes ("selector", "credentialId", "codeHash") VALUES
+  ('0123456789abcdef', '00000000-0000-4000-8000-000000000021', 'synthetic-verifier');
+DO $two_factor_acl$
+BEGIN
+    BEGIN
+        INSERT INTO public.two_factor_credentials ("id", "userId", "encryptedSecret", "lastUsedStep") VALUES
+          ('00000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000001', 'synthetic-envelope', 1);
+        RAISE EXCEPTION 'Unexpected duplicate 2FA credential';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    BEGIN
+        UPDATE public.two_factor_credentials SET "lastUsedStep" = -1;
+        RAISE EXCEPTION 'Unexpected negative TOTP counter';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        UPDATE public.two_factor_recovery_codes SET "codeHash" = 'changed';
+        RAISE EXCEPTION 'Unexpected recovery verifier UPDATE privilege';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    UPDATE public.two_factor_credentials SET "lastUsedStep" = 2 WHERE "lastUsedStep" < 2;
+    IF NOT FOUND THEN RAISE EXCEPTION 'TOTP counter update failed'; END IF;
+    UPDATE public.two_factor_credentials SET "lastUsedStep" = 2 WHERE "lastUsedStep" < 2;
+    IF FOUND THEN RAISE EXCEPTION 'TOTP counter replay accepted'; END IF;
+    DELETE FROM public.two_factor_credentials WHERE id = '00000000-0000-4000-8000-000000000021';
+    IF EXISTS (SELECT 1 FROM public.two_factor_recovery_codes WHERE "selector" = '0123456789abcdef') THEN
+        RAISE EXCEPTION 'Recovery code survived credential removal';
+    END IF;
+END
+$two_factor_acl$;
+RESET ROLE;
+SQL
+
 echo "=== Verify ownership ==="
+sql 'ALTER TABLE public.two_factor_credentials OWNER TO postgres'
+check_audit pending
+sql 'ALTER TABLE public.two_factor_credentials OWNER TO transcendence_migrator'
+check_audit ready
+
+sql 'ALTER TABLE public.two_factor_recovery_codes OWNER TO postgres'
+check_audit pending
+sql 'ALTER TABLE public.two_factor_recovery_codes OWNER TO transcendence_migrator'
+check_audit ready
+
 sql 'ALTER TABLE public.oauth_identities OWNER TO postgres'
 check_audit pending
 sql 'ALTER TABLE public.oauth_identities OWNER TO transcendence_migrator'

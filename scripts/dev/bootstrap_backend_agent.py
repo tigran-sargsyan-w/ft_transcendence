@@ -132,7 +132,7 @@ def mount_ok(item, destination, volume, readonly):
             and mounts[0].get("RW") is (not readonly))
 
 
-def verify_identity(item, *, allow_legacy_oauth=False):
+def verify_identity(item, *, allow_legacy_oauth=False, allow_legacy_2fa=False):
     cfg = item.get("Config") or {}
     labels = cfg.get("Labels") or {}
     if (item.get("Name") != "/" + NAME
@@ -156,7 +156,7 @@ def verify_identity(item, *, allow_legacy_oauth=False):
     host = item.get("HostConfig") or {}
     if (set(networks) != {PRIVATE_NETWORK} or host.get("Privileged") is True
             or host.get("PortBindings") or
-            any(x.startswith(("VAULT_TOKEN=", "DATABASE_URL=", "GITHUB_CLIENT_SECRET="))
+            any(x.startswith(("VAULT_TOKEN=", "DATABASE_URL=", "GITHUB_CLIENT_SECRET=", "TWO_FACTOR_ENCRYPTION_KEY="))
                 for x in cfg.get("Env") or [])):
         raise BackendAgentError("Unexpected backend Vault Agent network or runtime privileges")
     # A configured OAuth deployment cannot silently retain a legacy container.
@@ -169,6 +169,13 @@ def verify_identity(item, *, allow_legacy_oauth=False):
     legacy = allow_legacy_oauth and bool(client_id) and ids in ([], [""])
     if not legacy and (client_id or ids) and ids != [client_id]:
         raise BackendAgentError("Backend Agent OAuth configuration differs; reviewed container update required")
+    health_test = (cfg.get("Healthcheck") or {}).get("Test") or []
+    health_command = " ".join(health_test)
+    if ("/vault/rendered/two_factor_encryption_key" not in health_command
+            or "ft-transcendence/dev/auth/2fa" not in health_command):
+        if not (allow_legacy_2fa and "two_factor_encryption_key" not in health_command
+                and "dev/auth/2fa" not in health_command):
+            raise BackendAgentError("Backend Agent 2FA healthcheck differs; reviewed update required")
     return item
 
 
@@ -181,6 +188,14 @@ p=/vault/rendered/database_url
 [ ! -L "$p" ] && [ -f "$p" ] && [ -s "$p" ] && [ -r "$p" ] || exit 1
 [ "$(stat -c %a "$p")" = 440 ] || exit 1
 [ "$(stat -c %g "$p")" = 20000 ] || exit 1
+p=/vault/rendered/two_factor_encryption_key
+[ ! -L "$p" ] && [ -f "$p" ] && [ -s "$p" ] && [ -r "$p" ] || exit 1
+[ "$(stat -c %a "$p")" = 440 ] || exit 1
+[ "$(stat -c %g "$p")" = 20000 ] || exit 1
+key=$(cat "$p")
+[ "${#key}" = 43 ] || exit 1
+printf '%s' "$key" | grep -Eq '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$' || exit 1
+unset key
 '''
     try:
         client_id = pg.configuration.load().github_client_id
@@ -200,7 +215,7 @@ p=/vault/rendered/github_client_secret
         f"type=volume,source={RENDERED_VOLUME},target=/vault/rendered,readonly",
         "--entrypoint", "/bin/sh", VAULT_IMAGE, "-ec", probe,
     ], timeout=90)
-    print("PASS: Backend UID/GID can read Vault-rendered DSN (content not displayed)", flush=True)
+    print("PASS: Backend UID/GID can read Vault-rendered DSN and 2FA key (contents not displayed)", flush=True)
 
 
 def ready(item):

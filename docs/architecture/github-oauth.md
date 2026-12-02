@@ -27,10 +27,13 @@ confirming its password. The linking flow is bound to the initiating session;
 a different or expired session is rejected. Unlink also requires password
 confirmation. An OAuth-only account cannot unlink its sole login method.
 
-Both login methods pass through AuthService.completeAuthentication and issue
-the existing opaque sid cookie. Issue #198 will extend this boundary with 2FA;
-no 2FA is implemented here. Provider access and refresh tokens are not stored
-in the database or sent to the frontend. The application does not implement
+Both login methods pass through `AuthService.completeAuthentication`. Since
+issue #198, accounts with 2FA enabled receive a short-lived challenge instead
+of an authenticated `sid`; the OAuth callback redirects to `/?twoFactor=required`.
+The session is issued only after a valid second factor. See the
+[2FA contract](./two-factor-authentication.md). Provider access and refresh
+tokens are not stored in the database or sent to the frontend. The application
+does not implement
 provider-token refresh or revocation; provider tokens expire according to the
 provider configuration. Local logout invalidates the application session.
 

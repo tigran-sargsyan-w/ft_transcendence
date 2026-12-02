@@ -4,6 +4,7 @@ import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
 import { AvatarEditor } from "@/features/users/components/AvatarEditor";
 import { GithubConnections } from "@/features/auth/GithubConnections";
+import { TwoFactorSettings } from "@/features/auth/TwoFactorSettings";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
 
 export default function Profile() {
@@ -18,6 +19,7 @@ export default function Profile() {
         <MainCard title="Account information" className="min-w-0"><ProfileForm /></MainCard>
       </div>
       <MainCard title="Sign-in methods"><GithubConnections /></MainCard>
+      <MainCard title="Two-factor authentication"><TwoFactorSettings /></MainCard>
       <MainCard title="Connections">
         <div className="flex flex-wrap items-center gap-3">
           <Users className="size-6" aria-hidden="true" />

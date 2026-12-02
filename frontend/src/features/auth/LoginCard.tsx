@@ -13,6 +13,8 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { getAuthProviders, loginUser } from "./auth";
 import { oauthFeedback } from "./oauth-ui";
+import { isTwoFactorRequired } from "./two-factor-api";
+import { TwoFactorLogin } from "./TwoFactorLogin";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
@@ -78,13 +80,19 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
     setStatus("submitting");
 
     try {
-      const user = await loginUser({
+      const result = await loginUser({
         email: trimmedEmail,
         password,
       });
-      setStatus("success");
       setPassword("");
-      setUser(user);
+      if (isTwoFactorRequired(result)) {
+        setStatus("idle");
+        setEmail("");
+        navigate("/?twoFactor=required", { replace: true });
+        return;
+      }
+      setStatus("success");
+      setUser(result);
       navigate("/dashboard");
     } catch (err) {
       setStatus("idle");
@@ -99,6 +107,10 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
   }
 
   const isSubmitting = status === "submitting" || redirecting;
+
+  if (params.get("twoFactor") === "required") {
+    return <TwoFactorLogin />;
+  }
 
   return (
     <form noValidate onSubmit={handleSubmit} className="w-full max-w-100">

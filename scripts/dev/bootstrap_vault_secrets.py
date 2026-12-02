@@ -29,7 +29,7 @@ CA_FILE = vault.STATE / "tls/ca.crt"
 NETWORK = "transcendence-vault-dev_vault_private"
 IMAGE = "python:3.12-alpine"
 MARKER = "FT_VAULT_DATABASE_SECRETS_RESULT="
-PURPOSES = ("backend", "migrator")
+PURPOSES = ("backend", "migrator", "two_factor")
 
 
 class SecretsBootstrapError(Exception):
@@ -98,9 +98,10 @@ def run_helper(mode, root_token):
     if mode == "check" and any(state == "created" for state in states.values()):
         raise SecretsBootstrapError("Read-only helper returned a write status")
     for purpose, state in states.items():
-        print(f"{state.upper()}: Vault {purpose} database credential", flush=True)
+        label = "2FA encryption key" if purpose == "two_factor" else f"{purpose} database credential"
+        print(f"{state.upper()}: Vault {label}", flush=True)
     if result.returncode:
-        raise SecretsBootstrapError("One or more Vault database credentials are missing")
+        raise SecretsBootstrapError("One or more required Vault credentials are missing")
     print(f"PASS: Vault database credentials {mode} verified", flush=True)
 
 

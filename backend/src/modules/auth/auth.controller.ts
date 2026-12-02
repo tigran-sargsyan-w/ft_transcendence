@@ -24,6 +24,9 @@ import {
   sessionCookieOptions,
 } from './session-cookie.js';
 
+import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';
+import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor-http.js';
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -42,14 +45,22 @@ export class AuthController {
   @HttpCode(200)
   async login(
     @Body() dto: LoginDto,
+    @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { token, user } = await this.authService.login(dto);
-
+    const result = await this.authService.login(dto);
+    response.setHeader('Cache-Control', 'no-store');
+    if ('challengeToken' in result) {
+      response.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+      setTwoFactorCookie(response, result.challengeToken);
+      return { twoFactorRequired: true as const };
+    }
+    const { token, user } = result;
     response.cookie(SESSION_COOKIE, token, {
       ...sessionCookieOptions,
       maxAge: SESSION_TTL_MS,
     });
+    if (request.cookies?.[TWO_FACTOR_COOKIE]) clearTwoFactorCookie(response);
 
     return user;
   }
@@ -64,6 +75,7 @@ export class AuthController {
     await this.authService.logout(request.cookies[SESSION_COOKIE]);
 
     response.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+    if (request.cookies?.[TWO_FACTOR_COOKIE]) clearTwoFactorCookie(response);
   }
 
   @Get('me')

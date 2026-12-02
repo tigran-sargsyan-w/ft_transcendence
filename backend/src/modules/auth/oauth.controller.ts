@@ -15,6 +15,9 @@ import {
 import { OAuthService } from './oauth.service.js';
 import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from './session-cookie.js';
 
+import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';
+import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor-http.js';
+
 @Controller('auth')
 export class OAuthController {
   constructor(
@@ -103,8 +106,15 @@ export class OAuthController {
           || !/^[A-Za-z0-9_-]{1,512}$/.test(query.code)) throw invalidFlow();
       const result = await this.oauth.callback(flow, query.code, request.cookies?.[SESSION_COOKIE]);
       if (result.kind === 'login') {
-        response.cookie(SESSION_COOKIE, result.token, { ...sessionCookieOptions, maxAge: SESSION_TTL_MS });
-        destination = '/dashboard';
+        if ('challengeToken' in result && typeof result.challengeToken === 'string') {
+          response.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+          setTwoFactorCookie(response, result.challengeToken);
+          destination = '/?twoFactor=required';
+        } else if ('token' in result && typeof result.token === 'string') {
+          response.cookie(SESSION_COOKIE, result.token, { ...sessionCookieOptions, maxAge: SESSION_TTL_MS });
+          if (request.cookies?.[TWO_FACTOR_COOKIE]) clearTwoFactorCookie(response);
+          destination = '/dashboard';
+        }
       } else {
         destination = '/profile?oauth=linked';
       }
