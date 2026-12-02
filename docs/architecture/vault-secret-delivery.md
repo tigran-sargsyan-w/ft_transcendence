@@ -87,11 +87,13 @@ printed, logged, committed or included in test evidence.
 ## GitHub OAuth credentials (issue #197)
 
 The OAuth Client ID is public configuration in `config/development.env`.
-The Client Secret is imported once from a private operator file into
-`kv/ft-transcendence/dev/oauth/github` (with the Client ID as binding metadata).
+During `make initialize`, the Client Secret is requested through hidden
+terminal input only when the configured credential is missing from Vault.
+It is provisioned into `kv/ft-transcendence/dev/oauth/github` (with the Client ID as binding metadata).
+Existing valid credentials are preserved without prompting.
 Only `backend-readonly` has read access to that additional path. The Agent
 renders `github_client_secret` with mode 0440 in the existing backend volume.
-The application mounts this volume read-only and never reads the bootstrap file.
+The application mounts this volume read-only. No host import file is required.
 See [GitHub OAuth](./github-oauth.md) for provisioning and acceptance.
 
 ## AppRole identities and ACLs

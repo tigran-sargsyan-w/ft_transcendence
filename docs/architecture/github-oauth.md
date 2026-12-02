@@ -69,27 +69,27 @@ uses the validated APP_ORIGIN. A changed origin requires matching registration
 at GitHub.
 
 Until a public Client ID is configured, password authentication remains
-available and OAuth discovery reports false. The current branch contains an
-empty Client ID placeholder; a real registration is required for evaluation.
+available and OAuth discovery reports false. A registered Client ID is required
+for GitHub OAuth evaluation.
 
 ## Initial secret provisioning
 
-Before the first initialization of a configured deployment, prepare the
-operator-owned file outside the repository:
+Run `make initialize` from an interactive terminal. Keep the GitHub OAuth App
+Client Secret available privately for the first initialization. During the
+existing Vault secrets stage, the helper checks Vault first. Only if a Client
+ID is configured and the matching credential is missing will it request:
 
-    ~/.config/ft-transcendence/oauth/github-client-secret
+    GitHub Client Secret (input hidden):
 
-Its parent directory must have mode 0700 and the regular file mode 0600.
-Use a hidden-input mechanism; do not echo the secret or paste it into a command
-line, ticket, chat or test report. The file is the initial import source only,
-not an application runtime dependency. It is plaintext protected by filesystem
-permissions, not an encrypted backup.
+Paste the secret at that prompt and press Enter. Terminal echo is disabled;
+initialization refuses input if a foreground terminal or hidden input is
+unavailable, or the value is invalid. Ctrl+C cancels the initialization.
+Previously provisioned credentials remain intact; rerun `make initialize` to
+resume. No host import file, command argument or environment variable is needed.
+Never paste the secret into a command line, ticket, chat or test report.
 
-make initialize imports the credential in the existing Vault secrets stage.
-The helper checks Vault first. Only if the record is missing does it open the
-local file, verify ownership, mode and file type, and pass the credential through
-stdin to a restricted private-network helper. The helper uses verified TLS,
-KV v2 CAS=0, and a read-back check.
+The credential is passed through stdin to a restricted private-network helper,
+which uses verified TLS, KV v2 CAS=0, and a read-back check.
 
 Vault record: kv/ft-transcendence/dev/oauth/github
 Fields: client_secret and client_id (public binding metadata).
@@ -101,13 +101,15 @@ path. Neither the migrator nor the PostgreSQL provisioner receives it.
 The existing Backend Agent delivers github_client_secret with mode 0440 in its
 rendered volume. NestJS reads /run/secrets/backend/github_client_secret through
 the existing read-only mount. No new Vault service, AppRole or secret volume is
-required. After successful provisioning, keep the initial file in protected
-storage or remove it according to operator policy. Never remove the only
-recoverable copy without considering provider reissuance.
+required. The previous host import file, if present, is no longer read or
+needed by initialization. It is not deleted automatically; handle it according
+to operator policy and retain a recoverable credential in secure storage if
+needed.
 
-Normal up, health, check and recovery reuse Vault and never re-import a secret
-from the local source file. Credential rotation and a changed Client ID require
-a separately reviewed operator procedure; automatic rotation is not introduced.
+Repeated `make initialize`, normal start, health, check and recovery reuse an
+existing valid Vault credential without prompting for the GitHub Client Secret.
+Credential rotation and a changed Client ID require a separately reviewed
+operator procedure; automatic rotation is not introduced.
 
 ## Existing deployment upgrade
 
@@ -149,9 +151,10 @@ checks ownership and effective privileges.
 - Invalid, expired and replayed state, browser binding, provider outage and
   throttling. Check that logs and evidence contain no sensitive callback query,
   provider token, cookie, secret or password.
-- Fresh VM: configured first import, repeated initialize, routine health and
-  restart/recovery without reading the bootstrap file; prove persisted identity
-  and local authentication still work. Check absent-provider behavior separately.
+- Fresh VM: hidden first input with configured Client ID, repeated initialize
+  without prompting, routine health and restart/recovery without GitHub secret
+  input; prove persisted identity and local authentication still work. Check
+  absent-provider behavior, no TTY, invalid input and cancellation separately.
 - Coordinate shared authentication contract with the backend owner before merge.
 
 References: [GitHub OAuth authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps),
