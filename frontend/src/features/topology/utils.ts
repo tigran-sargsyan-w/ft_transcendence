@@ -3,6 +3,7 @@ import type {
   NodeStatus,
   TopologySnapshot,
   CriticalNodeRow,
+  BlastRadiusAnalysis,
 } from "./types";
 import { mockServiceDetails } from "./mockServiceDetails";
 
@@ -53,20 +54,20 @@ export function getDownServices(topology: TopologySnapshot): GraphNode[] {
   return downServices;
 }
 
-export function getImpactedServices(topology: TopologySnapshot): GraphNode[] {
-  const downServicesId = topology.nodes
-    .filter((service) => service.status === "down")
-    .map((down) => down.id);
+export function getImpactedServices(
+  topology: TopologySnapshot,
+  analysis: BlastRadiusAnalysis,
+): GraphNode[] | null {
+  if (analysis.freshness !== "current") return null;
 
-  const impactedServicesId = topology.edges
-    .filter((edge) => downServicesId.includes(edge.target))
-    .map((impacted) => impacted.source);
-
-  const impactedServices = topology.nodes.filter((service) =>
-    impactedServicesId.includes(service.id),
+  const { seedNodeIds, affectedNodeIds } = analysis.results.blastRadius;
+  const impactedIds = new Set(
+    affectedNodeIds.filter((id) => !seedNodeIds.includes(id)),
   );
 
-  return impactedServices;
+  return topology.nodes.filter(
+    (node) => node.kind === "service" && impactedIds.has(node.id),
+  );
 }
 
 export function getCriticality(

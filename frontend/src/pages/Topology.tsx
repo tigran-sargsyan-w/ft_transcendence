@@ -22,17 +22,23 @@ import { useState, useMemo } from "react";
 import type { GraphNode } from "@/features/topology/types";
 import { getRunningIncidents } from "@/features/incidents/utils";
 import { mockIncidents } from "@/features/incidents/mockIncidents";
+import { mockBlastRadiusAnalysis } from "@/features/topology/mockBlastRadiusAnalysis";
 
 export default function Topology() {
   const services = getServices(mockTopology.nodes);
   const totalServices = services.length;
   const totalHealthyServices = getHealthyServices(mockTopology).length;
-  const totalImpactedServices = getImpactedServices(mockTopology).length;
+  const totalImpactedServices =
+    getImpactedServices(mockTopology, mockBlastRadiusAnalysis)?.length ?? null;
   const totalDownServices = getDownServices(mockTopology).length;
   const stats = [
     { title: "Services", value: totalServices, tone: "default" },
     { title: "Healthy", value: totalHealthyServices, tone: "success" },
-    { title: "Impacted", value: totalImpactedServices, tone: "warning" },
+    {
+      title: "Impacted",
+      value: totalImpactedServices,
+      tone: totalImpactedServices === null ? "default" : "warning",
+    },
     { title: "Down", value: totalDownServices, tone: "danger" },
     { title: "Last Scan", value: 5, tone: "default" },
   ] as const;
@@ -56,7 +62,7 @@ export default function Topology() {
           {stats.map((stat) => (
             <div key={stat.title} className="flex flex-col gap-0.5 px-1">
               <span className={cn("text-lg font-bold", toneClasses[stat.tone])}>
-                {stat.value}
+                {stat.value ?? "—"}
               </span>
               <span className="text-[10px] uppercase text-muted-foreground">
                 {stat.title}
