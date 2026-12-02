@@ -64,16 +64,17 @@ ensure_policy() {
   if current="$(vault policy read "$policy" 2>/dev/null)"; then
     expected="$(cat "$file")"
     if [ "$current" != "$expected" ]; then
-      # Explicitly migrate only the reviewed pre-OAuth policy, never arbitrary drift.
+      # Explicitly migrate only reviewed predecessor policies, never arbitrary drift.
       is_check && fail "Policy drift detected: $policy (explicit provisioning required)"
       [ "$policy" = backend-readonly ] &&
-        [ "$current" = "$(cat /vault/policies/backend-readonly.pre-oauth.hcl)" ] ||
+        { [ "$current" = "$(cat /vault/policies/backend-readonly.pre-oauth.hcl)" ] ||
+          [ "$current" = "$(cat /vault/policies/backend-readonly.pre-2fa.hcl)" ]; } ||
         fail "Policy drift detected: $policy (manual review required)"
       vault policy write "$policy" "$file" >/dev/null ||
-        fail "Cannot migrate backend OAuth policy"
+        fail "Cannot migrate backend authentication policy"
       actual="$(vault policy read "$policy")" || fail "Cannot verify migrated policy"
       [ "$actual" = "$expected" ] || fail "Migrated policy mismatch"
-      echo "UPDATED: backend-readonly OAuth read access"
+      echo "UPDATED: backend-readonly authentication secret read access"
     fi
     echo "PASS: Existing policy $policy matches source"
   else

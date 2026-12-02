@@ -24,7 +24,7 @@ class ReadOnlyTimeoutContractTests(unittest.TestCase):
             self.assertNotIn("test-token", repr(run.call_args.args))
 
     def test_secrets_check_bounded_apply_unchanged(self):
-        safe_reply = (secrets.MARKER + '{"backend":"preserved","migrator":"preserved"}\n').encode()
+        safe_reply = (secrets.MARKER + '{"backend":"preserved","migrator":"preserved","two_factor":"preserved"}\n').encode()
         for mode, expected in (("check", 30), ("apply", 180)):
             with self.subTest(mode=mode), \
                  patch.object(secrets, "helper_command", return_value=["docker", "run"]), \

@@ -6,6 +6,7 @@ created *inside* this isolated helper and are only sent to Vault over TLS.
 No secret, token, credential URL, or exception body is printed.
 """
 
+import base64
 import json
 import secrets
 import ssl
@@ -19,6 +20,7 @@ ENDPOINT = "https://vault:8200/v1/kv/data/ft-transcendence/dev/"
 CA = "/vault/tls/ca.crt"
 MARKER = "FT_VAULT_DATABASE_SECRETS_RESULT="
 ROLES = {"backend": "transcendence_app", "migrator": "transcendence_migrator"}
+TWO_FACTOR_PATH = "auth/2fa"
 
 
 class SecretsError(Exception):
@@ -40,8 +42,8 @@ class VaultClient:
         self.token = token
 
     def request(self, purpose, *, payload=None):
-        if purpose not in ROLES:
-            raise SecretsError("Unexpected database credential purpose")
+        if purpose not in ROLES and purpose != TWO_FACTOR_PATH:
+            raise SecretsError("Unexpected Vault credential purpose")
         method = "POST" if payload is not None else "GET"
         headers = {"X-Vault-Token": self.token, "Accept": "application/json"}
         body = None
@@ -115,6 +117,44 @@ def reconcile(client, mode):
     return states
 
 
+def validate_two_factor_key(response):
+    try:
+        data = response["data"]["data"]
+        version = response["data"]["metadata"]["version"]
+        if (not isinstance(data, dict) or set(data) != {"encryption_key"}
+                or type(version) is not int or version < 1):
+            raise ValueError
+        key = data["encryption_key"]
+        if not isinstance(key, str) or len(key) != 43:
+            raise ValueError
+        decoded = base64.b64decode(key + "=", altchars=b"-_", validate=True)
+        if len(decoded) != 32 or base64.urlsafe_b64encode(decoded).decode().rstrip("=") != key:
+            raise ValueError
+        return key
+    except (KeyError, TypeError, ValueError):
+        raise SecretsError("Stored 2FA encryption key is invalid") from None
+
+
+def reconcile_two_factor_key(client, mode):
+    if mode not in ("check", "apply"):
+        raise SecretsError("Unexpected 2FA key operation")
+    found = client.request(TWO_FACTOR_PATH)
+    if found is not None:
+        validate_two_factor_key(found)
+        return "preserved"
+    if mode == "check":
+        return "missing"
+    key = secrets.token_urlsafe(32)
+    client.request(TWO_FACTOR_PATH, payload={
+        "options": {"cas": 0},
+        "data": {"encryption_key": key},
+    })
+    written = client.request(TWO_FACTOR_PATH)
+    if written is None or validate_two_factor_key(written) != key:
+        raise SecretsError("2FA encryption key write verification failed")
+    return "created"
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 1 or argv[0] not in ("check", "apply"):
@@ -128,7 +168,9 @@ def main(argv=None):
         value = token[:-1].decode("utf-8")
         if not value or any(ch in value for ch in "\r\n\x00"):
             raise SecretsError("Invalid operator token")
-        states = reconcile(VaultClient(value), argv[0])
+        client = VaultClient(value)
+        states = reconcile(client, argv[0])
+        states["two_factor"] = reconcile_two_factor_key(client, argv[0])
     except (SecretsError, OSError, ssl.SSLError, UnicodeError) as exc:
         # Exceptions are tightly controlled and never include Vault responses.
         if isinstance(exc, SecretsError):

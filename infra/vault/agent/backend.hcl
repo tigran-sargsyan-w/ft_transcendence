@@ -47,3 +47,13 @@ template {
   backup = false
   error_on_missing_key = true
 }
+
+template {
+  contents = "{{ with secret \"kv/data/ft-transcendence/dev/auth/2fa\" }}{{ .Data.data.encryption_key }}{{ end }}"
+
+  destination = "/vault/rendered/two_factor_encryption_key"
+
+  perms = "0440"
+  backup = false
+  error_on_missing_key = true
+}

@@ -26,12 +26,15 @@ NAME = "transcendence-app-dev-backend-1"
 SERVICE = "backend"
 EXPECTED_IMAGE = "transcendence-app-dev-backend"
 DATABASE_FILE = "/run/secrets/backend/database_url"
+TWO_FACTOR_KEY_FILE = "/run/secrets/backend/two_factor_encryption_key"
 DEFAULT_NETWORK = "transcendence-app-dev_default"
 
 # Runs INSIDE the already running backend container. It tests real Nest/Prisma
 # health but does not print response data, environment values or credentials.
 HTTP_HEALTH_PROBE = r"""
 (async () => {
+  const { readTwoFactorKey } = await import('./dist/modules/auth/two-factor-crypto.js');
+  readTwoFactorKey();
   const res = await fetch('http://127.0.0.1:3000/api/v1/health', {
     signal: AbortSignal.timeout(5000),
   });
@@ -82,7 +85,7 @@ def required_mount(item, destination, *, kind, source, readonly):
             and m.get("RW") is (not readonly))
 
 
-def verify_identity(item, *, allow_legacy_oauth=False):
+def verify_identity(item, *, allow_legacy_oauth=False, allow_legacy_2fa=False):
     if not isinstance(item, dict):
         raise BackendBootstrapError("Invalid backend container inspection")
     cfg = item.get("Config") or {}
@@ -126,7 +129,7 @@ def verify_identity(item, *, allow_legacy_oauth=False):
     if (f"DATABASE_URL_FILE={DATABASE_FILE}" not in entries
             or any(str(e).startswith((
                 "DATABASE_URL=", "VAULT_TOKEN=", "POSTGRES_PASSWORD=", "PGPASSWORD=",
-                "GITHUB_CLIENT_SECRET=",
+                "GITHUB_CLIENT_SECRET=", "TWO_FACTOR_ENCRYPTION_KEY=",
             )) for e in entries)):
         raise BackendBootstrapError("Unexpected database credential environment")
 
@@ -140,6 +143,11 @@ def verify_identity(item, *, allow_legacy_oauth=False):
         raise BackendBootstrapError("Backend OAuth configuration differs; reviewed container update required")
     if client_id and not legacy and "GITHUB_CLIENT_SECRET_FILE=/run/secrets/backend/github_client_secret" not in entries:
         raise BackendBootstrapError("Missing backend OAuth secret file configuration")
+
+    paths = [e for e in entries if e.startswith("TWO_FACTOR_ENCRYPTION_KEY_FILE=")]
+    if paths != [f"TWO_FACTOR_ENCRYPTION_KEY_FILE={TWO_FACTOR_KEY_FILE}"] and not (
+            allow_legacy_2fa and not paths):
+        raise BackendBootstrapError("Backend 2FA key file configuration differs; reviewed update required")
 
     command = cfg.get("Cmd") or []
     if (not isinstance(command, list)

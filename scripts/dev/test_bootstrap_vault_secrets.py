@@ -45,7 +45,7 @@ class DriverTests(unittest.TestCase):
         self.assertNotIn("root-token", repr(command))
 
     def test_helper_token_only_via_stdin(self):
-        status = (driver.MARKER + '{"backend":"created","migrator":"preserved"}\n').encode()
+        status = (driver.MARKER + '{"backend":"created","migrator":"preserved","two_factor":"created"}\n').encode()
         with patch.object(driver, "helper_command", return_value=["docker", "run", "image"]), \
              patch.object(driver.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout=status, stderr=b"")) as run:
             driver.run_helper("apply", "root-token-secret")
@@ -71,7 +71,7 @@ class DriverTests(unittest.TestCase):
                     driver.parse_result(output)
 
     def test_missing_secret_check_fails_closed(self):
-        status = (driver.MARKER + '{"backend":"missing","migrator":"preserved"}').encode()
+        status = (driver.MARKER + '{"backend":"missing","migrator":"preserved","two_factor":"preserved"}').encode()
         with patch.object(driver, "helper_command", return_value=["docker", "run"]), \
              patch.object(driver.subprocess, "run", return_value=SimpleNamespace(returncode=2, stdout=status, stderr=b"")):
             with self.assertRaisesRegex(driver.SecretsBootstrapError, "missing"):
