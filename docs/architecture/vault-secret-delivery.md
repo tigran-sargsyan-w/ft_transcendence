@@ -75,11 +75,13 @@ The KV v2 secrets engine is mounted at `kv/`.
 | --- | --- | --- |
 | `kv/ft-transcendence/dev/backend` | `database_url` | Backend Agent, PostgreSQL Provisioner |
 | `kv/ft-transcendence/dev/migrator` | `database_url` | Migrator Agent, PostgreSQL Provisioner |
+| `kv/ft-transcendence/dev/auth/2fa` | `encryption_key` | Backend Agent |
 
 The corresponding Vault ACL paths are:
 
 - `kv/data/ft-transcendence/dev/backend`
 - `kv/data/ft-transcendence/dev/migrator`
+- `kv/data/ft-transcendence/dev/auth/2fa`
 
 Database connection URLs are sensitive and must not be
 printed, logged, committed or included in test evidence.
@@ -96,11 +98,24 @@ renders `github_client_secret` with mode 0440 in the existing backend volume.
 The application mounts this volume read-only. No host import file is required.
 See [GitHub OAuth](./github-oauth.md) for provisioning and acceptance.
 
+## Two-factor encryption key (issue #198)
+
+The initial provisioning helper generates a random 32-byte key, encoded as
+canonical base64url, in the private-network helper container. The KV write
+uses CAS=0, followed by read-back validation. Existing valid keys are preserved;
+no additional terminal input or host import file is required. Only the backend
+reader policy among application AppRoles can read this key. The Backend Agent
+renders `/vault/rendered/two_factor_encryption_key` with mode 0440; the backend
+reads it through the existing read-only mount using
+`TWO_FACTOR_ENCRYPTION_KEY_FILE=/run/secrets/backend/two_factor_encryption_key`.
+The key must be retained together with the database; it is not a user TOTP secret.
+See [2FA architecture and operational limitations](./two-factor-authentication.md).
+
 ## AppRole identities and ACLs
 
 | AppRole | Policy | KV access |
 | --- | --- | --- |
-| `backend-reader` | `backend-readonly` | Backend and GitHub OAuth only |
+| `backend-reader` | `backend-readonly` | Backend, GitHub OAuth and 2FA encryption key only |
 | `migrator-reader` | `migrator-readonly` | Migrator only |
 | `postgres-provisioner-reader` | `postgres-provisioner-readonly` | Backend and migrator |
 
