@@ -1,5 +1,5 @@
 import { formateDate } from "@/lib/date";
-import type { IncidentSummary } from "./type";
+import type { Incident } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IncidentTimeline } from "./components/IncidentTimeline";
@@ -8,7 +8,7 @@ import { Runbook } from "./components/Runbook";
 import { IncidentChat } from "./components/IncidentChat";
 
 interface IncidentRoomProps {
-  incident: IncidentSummary;
+  incident: Incident;
   onBack: () => void;
 }
 
