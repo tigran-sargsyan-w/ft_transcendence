@@ -23,6 +23,7 @@ import type { GraphNode } from "@/features/topology/types";
 import { getRunningIncidents } from "@/features/incidents/utils";
 import { mockIncidents } from "@/features/incidents/mockIncidents";
 import { mockBlastRadiusAnalysis } from "@/features/topology/mockBlastRadiusAnalysis";
+import { formatDistanceToNow } from "date-fns";
 
 export default function Topology() {
   const services = getServices(mockTopology.nodes);
@@ -31,6 +32,9 @@ export default function Topology() {
   const totalImpactedServices =
     getImpactedServices(mockTopology, mockBlastRadiusAnalysis)?.length ?? null;
   const totalDownServices = getDownServices(mockTopology).length;
+  const lastChange = formatDistanceToNow(mockTopology.capturedAt, {
+    addSuffix: true,
+  });
   const stats = [
     { title: "Services", value: totalServices, tone: "default" },
     { title: "Healthy", value: totalHealthyServices, tone: "success" },
@@ -40,7 +44,7 @@ export default function Topology() {
       tone: totalImpactedServices === null ? "default" : "warning",
     },
     { title: "Down", value: totalDownServices, tone: "danger" },
-    { title: "Last Scan", value: 5, tone: "default" },
+    { title: "Last change", value: lastChange, tone: "default" },
   ] as const;
 
   const [selectedService, setSelectedService] = useState<GraphNode | undefined>(
@@ -61,7 +65,15 @@ export default function Topology() {
         <CardContent className="grid grid-cols-5 divide-x divide-border text-center">
           {stats.map((stat) => (
             <div key={stat.title} className="flex flex-col gap-0.5 px-1">
-              <span className={cn("text-lg font-bold", toneClasses[stat.tone])}>
+              <span
+                className={cn(
+                  "flex min-h-7 items-center justify-center font-bold",
+                  typeof stat.value === "string"
+                    ? "text-xs leading-tight"
+                    : "text-lg",
+                  toneClasses[stat.tone],
+                )}
+              >
                 {stat.value ?? "—"}
               </span>
               <span className="text-[10px] uppercase text-muted-foreground">

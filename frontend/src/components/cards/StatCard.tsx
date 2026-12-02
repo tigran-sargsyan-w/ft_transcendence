@@ -3,7 +3,7 @@ import { toneClasses } from "./statTones";
 
 interface StatCardProps {
   title: string;
-  value: number | null;
+  value: number | string | null;
   description?: string;
   tone?: keyof typeof toneClasses;
 }
