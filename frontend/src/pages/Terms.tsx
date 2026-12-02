@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { LegalLink } from "@/components/Footer";
 import { ContactLink, LegalPage } from "@/components/LegalPage";
 
 export default function Terms() {
@@ -6,7 +6,7 @@ export default function Terms() {
     <LegalPage title="Terms of Service" updated="3 December 2026">
       <p>
         These terms describe the conditions for using ft_transcendence.
-        Please read them and our <Link to="/privacy">Privacy Policy</Link>
+        Please read them and our <LegalLink to="/privacy">Privacy Policy</LegalLink>
         {" "}before creating an account or using the application.
       </p>
 
@@ -77,7 +77,7 @@ export default function Terms() {
         You retain the rights you hold in the content you submit. By
         submitting content, you allow the application to store, process
         and display it as necessary to provide its functionality, as
-        described in the <Link to="/privacy">Privacy Policy</Link>.
+        described in the <LegalLink to="/privacy">Privacy Policy</LegalLink>.
       </p>
       <p>
         Incident titles, notes and history are accessible to signed-in
@@ -117,7 +117,7 @@ export default function Terms() {
       </p>
       <p>
         Contact a maintainer privately for account-specific requests.
-        See our <Link to="/privacy">Privacy Policy</Link> for further
+        See our <LegalLink to="/privacy">Privacy Policy</LegalLink> for further
         information about data retention and your choices.
       </p>
 
