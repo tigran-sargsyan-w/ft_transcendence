@@ -3,6 +3,7 @@ import type { IncidentSummary } from "../type";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { severityBannerClasses } from "../utils";
+import { Link } from "react-router";
 
 interface IncidentBannerTopologyProps {
   incident: IncidentSummary;
@@ -17,7 +18,9 @@ export const IncidentBannerTopology = ({
         <span className="uppercase">
           {incident.id} - {incident.severity} - {incident.status}
         </span>
-        <Button className="cursor-pointer">Join the incident room</Button>
+        <Button asChild className="cursor-pointer">
+          <Link to={`/incidents/${incident.id}`}>Join the incident room</Link>
+        </Button>
       </CardContent>
     </Card>
   );
