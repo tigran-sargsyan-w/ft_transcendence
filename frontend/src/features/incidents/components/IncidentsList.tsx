@@ -11,8 +11,8 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { formateDate } from "@/lib/date";
-import { formatElapsedSince, getServicesLabel } from "../utils";
+import { formateDate, formatElapsedSince } from "@/lib/date";
+import { getServicesLabel } from "../utils";
 import { mockTopology } from "@/features/topology/mockTopology";
 
 interface IncidentsListProps {
