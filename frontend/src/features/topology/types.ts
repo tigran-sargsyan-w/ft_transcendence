@@ -47,7 +47,6 @@ export interface CriticalNodeRow {
   reasons: string[];
 }
 
-// POST /environments/:environmentId/analyses (docs/architecture/analysis-api.md)
 export type AnalysisFreshness = "current" | "stale" | "unverifiable";
 
 export interface BlastRadiusResult {
