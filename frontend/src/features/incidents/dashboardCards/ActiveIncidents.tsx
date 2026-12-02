@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatElapsedSince } from "../utils";
+import { formatElapsedSince } from "@/lib/date";
 import type { IncidentSummary } from "../type";
 
 interface ActiveIncidentsProps {

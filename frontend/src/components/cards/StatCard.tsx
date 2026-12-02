@@ -1,15 +1,9 @@
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
-
-const toneClasses = {
-  default: "",
-  danger: "text-severity-sev1",
-  warning: "text-amber-400",
-  success: "text-emerald-400",
-} as const;
+import { toneClasses } from "./statTones";
 
 interface StatCardProps {
   title: string;
-  value: number;
+  value: number | string | null;
   description?: string;
   tone?: keyof typeof toneClasses;
 }
@@ -27,7 +21,7 @@ export const StatCard = ({
       </CardHeader>
       <CardContent>
         <strong className={`text-2xl font-bold ${toneClasses[tone]}`}>
-          {value}{" "}
+          {value ?? "—"}{" "}
         </strong>
         <span className="text-sm text-muted-foreground">{description}</span>
       </CardContent>
