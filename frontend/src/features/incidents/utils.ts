@@ -19,8 +19,8 @@ export function getRunningIncidents(
   nodesId: string,
   incidents: IncidentSummary[],
 ): IncidentSummary[] {
-  const runningIncidentsOfNode = incidents.filter((i) =>
-    i.seedNodeIds.includes(nodesId),
+  const runningIncidentsOfNode = incidents.filter(
+    (i) => i.seedNodeIds.includes(nodesId) && i.status !== "resolved",
   );
 
   return runningIncidentsOfNode;

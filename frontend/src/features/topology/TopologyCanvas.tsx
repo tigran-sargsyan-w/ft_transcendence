@@ -76,6 +76,7 @@ export function TopologyCanvas({
         nodesDraggable={false}
         onNodeClick={(_event, node) => onNodeClick?.(node.id)}
         onPaneClick={() => onPaneClick?.()}
+        deleteKeyCode={null}
       >
         <Background gap={20} size={1} color="var(--border)" />
         <Controls showInteractive={false} />
