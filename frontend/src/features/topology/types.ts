@@ -46,3 +46,22 @@ export interface CriticalNodeRow {
   score: number;
   reasons: string[];
 }
+
+export type AnalysisFreshness = "current" | "stale" | "unverifiable";
+
+export interface BlastRadiusResult {
+  seedNodeIds: string[];
+  affectedNodeIds: string[];
+  affectedEdgeIds: string[];
+  depthByNodeId: Record<string, number>;
+}
+
+export interface BlastRadiusAnalysis {
+  environmentId: string;
+  topologyRevision: string; // `<epoch>:<revision>`
+  analyzedAt: string; // ISO 8601 UTC
+  freshness: AnalysisFreshness;
+  results: {
+    blastRadius: BlastRadiusResult;
+  };
+}

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Background,
   Controls,
+  Panel,
   ReactFlow,
   useEdgesState,
   useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { Button } from "@/components/ui/button";
 import { ServiceNode } from "./ServiceNode";
 import { topologyToFlowElements } from "./topologyToFlowElements";
 import type { TopologySnapshot } from "./types";
@@ -40,14 +42,14 @@ export function TopologyCanvas({
   onNodeClick,
   onPaneClick,
 }: TopologyCanvasProps) {
-  // On touch screens, a swipe over the graph scrolls the page instead of panning
   const isTouch = useSyncExternalStore(subscribeTouch, getIsTouch);
+  const [unlocked, setUnlocked] = useState(false);
+  const locked = isTouch && !unlocked;
   const initial = useMemo(() => topologyToFlowElements(topology), [topology]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
 
   useEffect(() => {
-    // Replace from topology snapshot ids -> avoids duplicate nodes/edges on refresh
     setNodes(initial.nodes);
     setEdges(initial.edges);
   }, [initial, setNodes, setEdges]);
@@ -59,7 +61,10 @@ export function TopologyCanvas({
   }, [initial, selectedId, setNodes]);
 
   return (
-    <div style={{ width: "100%", height: 420 }}>
+    <div
+      className={locked ? "topology-locked" : undefined}
+      style={{ width: "100%", height: 420 }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -70,15 +75,29 @@ export function TopologyCanvas({
         fitView
         fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
         nodesConnectable={false}
-        panOnDrag={!isTouch}
-        zoomOnPinch={!isTouch}
-        preventScrolling={!isTouch}
+        zoomOnScroll={false}
+        preventScrolling={false}
+        panOnDrag={!locked}
+        zoomOnPinch={!locked}
+        zoomOnDoubleClick={!locked}
         nodesDraggable={false}
         onNodeClick={(_event, node) => onNodeClick?.(node.id)}
         onPaneClick={() => onPaneClick?.()}
+        deleteKeyCode={null}
       >
         <Background gap={20} size={1} color="var(--border)" />
         <Controls showInteractive={false} />
+        {isTouch && (
+          <Panel position="top-right">
+            <Button
+              size="sm"
+              variant={unlocked ? "default" : "outline"}
+              onClick={() => setUnlocked((value) => !value)}
+            >
+              {unlocked ? "Done" : "Move graph"}
+            </Button>
+          </Panel>
+        )}
       </ReactFlow>
     </div>
   );

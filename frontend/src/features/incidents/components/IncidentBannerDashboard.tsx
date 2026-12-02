@@ -1,7 +1,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import type { IncidentSummary } from "../type";
 import { Badge } from "@/components/ui/badge";
-import { formatElapsedSince } from "../utils";
+import { formatElapsedSince } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

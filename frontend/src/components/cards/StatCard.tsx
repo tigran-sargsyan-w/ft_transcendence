@@ -3,7 +3,7 @@ import { toneClasses } from "./statTones";
 
 interface StatCardProps {
   title: string;
-  value: number | string;
+  value: number | string | null;
   description?: string;
   tone?: keyof typeof toneClasses;
 }
@@ -21,7 +21,7 @@ export const StatCard = ({
       </CardHeader>
       <CardContent>
         <strong className={`text-2xl font-bold ${toneClasses[tone]}`}>
-          {value}{" "}
+          {value ?? "—"}{" "}
         </strong>
         <span className="text-sm text-muted-foreground">{description}</span>
       </CardContent>
