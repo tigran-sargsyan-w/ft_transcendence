@@ -19,7 +19,7 @@ class DevelopmentConfigurationTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "development.env"
         self.sample = (
             "DEV_DOMAIN=transcendence.test\nDEV_HTTP_PORT=8080\n"
-            "DEV_HTTPS_PORT=8443\nDEV_VAULT_UI_PORT=8200\n"
+            "DEV_HTTPS_PORT=8443\nDEV_VAULT_UI_PORT=8200\nDEV_PRISMA_UI_PORT=5555\n"
             "SESSION_TTL_HOURS=168\nCOOKIE_SECURE=true\n"
         )
 
@@ -81,6 +81,8 @@ class DevelopmentConfigurationTests(unittest.TestCase):
         self.assertEqual(config.http_origin, "http://transcendence.test:8080")
         self.assertEqual(config.vault_ui_url, "https://localhost:8200/ui/")
         self.assertEqual(config.session_ttl_hours, 168)
+        self.assertEqual(config.prisma_ui_url, "https://localhost:5555/")
+        self.assertEqual(config.public_environment()["DEV_PRISMA_UI_PORT"], "5555")
 
     def test_localhost_and_changed_ports(self):
         config = self.load(self.sample.replace("transcendence.test", "localhost")
@@ -128,6 +130,15 @@ class DevelopmentConfigurationTests(unittest.TestCase):
                 cfg.compose_command(["config"])
             execute.assert_not_called()
 
+    def test_github_client_id_is_public_and_validated(self):
+        config = self.load(self.sample + "GITHUB_CLIENT_ID=Ov23SyntheticClient123\n")
+        self.assertEqual(config.github_client_id, "Ov23SyntheticClient123")
+        self.assertEqual(config.public_environment()["GITHUB_CLIENT_ID"], config.github_client_id)
+        self.assertEqual(self.load().github_client_id, "")
+        for value in ("short", "a b", "https://example.test", "abc;defgh", "a" * 129):
+            with self.subTest(value=value), self.assertRaises(cfg.ConfigurationError):
+                self.load(self.sample + "GITHUB_CLIENT_ID=" + value + "\n")
+
     def test_invalid_domains(self):
         for value in ("", "https://localhost", "localhost:8443", "*.test", "a..test",
                       "-a.test", "a-.test", "a.test/path", "a.test;", "a.test\nfoo=bar",
@@ -143,6 +154,13 @@ class DevelopmentConfigurationTests(unittest.TestCase):
     def test_duplicate_ports(self):
         with self.assertRaises(cfg.ConfigurationError):
             self.load(self.sample.replace("=8443", "=8080"))
+
+    def test_prisma_port_validation(self):
+        for value in ("8200", "8443", "8080", "80", "65536", "invalid"):
+            with self.subTest(value=value), self.assertRaises(cfg.ConfigurationError):
+                self.load(self.sample.replace("=5555", "=" + value))
+        self.assertEqual(self.load(self.sample.replace("=5555", "=9555")).prisma_ui_url,
+                         "https://localhost:9555/")
 
     def test_invalid_session_lifetime(self):
         for value in ("0", "-1", "NaN", "1.5", "99999999999999999", "9999999999"):

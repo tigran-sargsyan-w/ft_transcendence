@@ -27,15 +27,67 @@ class UnifiedDispatchTests(unittest.TestCase):
                 argv = run.call_args.args[0]
                 kwargs = run.call_args.kwargs
 
+                monitoring = flag in ("--check-prometheus", "--check-grafana")
                 self.assertEqual(argv, [
                     sys.executable,
                     str(bootstrap.ROOT / "scripts/dev" / filename),
-                    "check",
+                    "check-ready" if monitoring else "check",
                 ])
                 self.assertEqual(kwargs["cwd"], bootstrap.ROOT)
-                self.assertIs(kwargs["stdout"], subprocess.DEVNULL)
-                self.assertIs(kwargs["stderr"], subprocess.DEVNULL)
+                self.assertEqual(kwargs["stdout"], subprocess.PIPE if monitoring else subprocess.DEVNULL)
+                self.assertEqual(kwargs["stderr"], subprocess.STDOUT if monitoring else subprocess.DEVNULL)
                 self.assertIn("FT_DEV_TLS_DIR", kwargs["env"])
+
+    def test_prometheus_failure_blocks_outer_retry_and_lifecycle(self):
+        result = subprocess.CompletedProcess([], 1, stdout=(
+            b"WAIT: Prometheus readiness: COLLECTOR_SCRAPE_DOWN\n"
+            b"private payload\n"
+            b"ERROR: Prometheus readiness: READINESS_DEADLINE_EXCEEDED\n"
+        ))
+        with patch.object(bootstrap.subprocess, "run", return_value=result) as run, \
+             patch.object(bootstrap.time, "sleep") as sleep, \
+             patch.object(bootstrap.cli, "notice") as notice:
+            with self.assertRaisesRegex(bootstrap.UnifiedStartupError, "no restart attempted"):
+                bootstrap.checked("prometheus")
+        run.assert_called_once()
+        sleep.assert_not_called()
+        self.assertEqual(notice.call_args_list, [
+            call("WAIT: Prometheus readiness: COLLECTOR_SCRAPE_DOWN"),
+            call("ERROR: Prometheus readiness: READINESS_DEADLINE_EXCEEDED"),
+        ])
+
+    def test_prometheus_not_started_allows_existing_guarded_lifecycle(self):
+        result = subprocess.CompletedProcess([], bootstrap.prometheus_policy.NOT_STARTED_EXIT)
+        with patch.object(bootstrap.subprocess, "run", return_value=result) as run, \
+             patch.object(bootstrap.time, "sleep") as sleep:
+            self.assertFalse(bootstrap.checked("prometheus"))
+        run.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_grafana_dependency_failure_blocks_outer_retry(self):
+        result = subprocess.CompletedProcess([], bootstrap.prometheus_policy.DEPENDENCY_FAILED_EXIT)
+        with patch.object(bootstrap.subprocess, "run", return_value=result) as run, \
+             patch.object(bootstrap.time, "sleep") as sleep:
+            with self.assertRaises(bootstrap.UnifiedStartupError):
+                bootstrap.checked("grafana")
+        run.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_grafana_owns_its_check_retries(self):
+        with patch.object(bootstrap.subprocess, "run",
+                          return_value=subprocess.CompletedProcess([], 1)) as run, \
+             patch.object(bootstrap.time, "sleep") as sleep:
+            self.assertFalse(bootstrap.checked("grafana"))
+        run.assert_called_once()
+        sleep.assert_not_called()
+
+    def test_initialization_prometheus_guard_failure_is_not_prepared(self):
+        runner = Mock()
+        runner.run.return_value = 1
+        with self.assertRaises(bootstrap.UnifiedStartupError):
+            bootstrap.checked("prometheus", first_run=True, runner=runner)
+        runner.run.assert_called_once()
+        runner.report_failure.assert_called_once()
 
     def test_prepare_still_uses_trusted_shell(self):
         with patch.object(

@@ -19,7 +19,7 @@ The application must support secure user registration and login with email and p
 - Login accepts the chosen user identifier and password.
 - Credentials are verified server-side.
 - Invalid credentials must not expose password hashes or internal implementation details.
-- Successful login establishes an authenticated context using a mechanism selected later.
+- Successful first-factor login establishes a server-side session only if 2FA is disabled; otherwise a short-lived second-factor challenge is issued.
 
 ### Logout
 
@@ -47,7 +47,7 @@ Login and session failures use `AUTH_INVALID_CREDENTIALS`, `UNAUTHORIZED` and `T
 
 ### Public routes
 
-Every route needs a session: a global guard (`SessionGuard`, registered as `APP_GUARD`) checks it. A route is opened with the `@Public()` decorator (`auth.decorators.ts`). Today only register, login and health are public. A new route is protected by default and needs an explicit `@Public()` to be open.
+Every route needs a session: a global guard (`SessionGuard`, registered as `APP_GUARD`) checks it. A route is opened with the `@Public()` decorator (`auth.decorators.ts`). Registration, password login, health, second-factor verification (`POST /api/v1/auth/2fa/verify`) and the explicitly public OAuth provider discovery, start and callback routes do not require a local session. A new route is protected by default and needs an explicit `@Public()` to be open.
 
 ## Conceptual user data
 
@@ -55,7 +55,8 @@ The minimal conceptual model currently includes:
 
 - stable user identifier
 - email
-- password hash
+- password hash (nullable for OAuth-only users)
+- optional external identities (unique provider and stable provider user ID)
 - display name: 1 to 64 characters after trimming (`class-validator` counts a surrogate pair, such as an emoji, as 1; a combined emoji such as a family counts more), without NUL characters, not unique, stored trimmed but otherwise as typed (the client escapes it when it displays it). Optional at registration: without one, the user is named `User ` followed by the first 8 characters of their id
 - avatar URL: `null` until an avatar exists
 - creation/update timestamps
@@ -69,12 +70,18 @@ Additional profile fields should be introduced only when product requirements ar
 
 `register`, `login` and `me` also return `displayName` and `avatarUrl`.
 
+## GitHub OAuth
+
+Issue #197 adds GitHub authentication and explicit linking to the existing session mechanism. See [the OAuth contract](./github-oauth.md). Password login remains supported; both methods use the shared authentication completion boundary and enforce the same local 2FA policy.
+
+## Two-factor authentication
+
+Issue #198 adds optional TOTP and single-use recovery codes for password and GitHub OAuth accounts. A pending challenge is not an authenticated session. See [the 2FA contract](./two-factor-authentication.md) for the HTTP contract, session revocation, Vault delivery, limits and acceptance evidence.
+
 ## Explicitly deferred
 
 These are optional/future decisions and are not part of this foundation contract:
 
-- OAuth
-- 2FA
 - refresh-token design
 - roles/permissions beyond what the product requires
 - avatar upload, friends and presence

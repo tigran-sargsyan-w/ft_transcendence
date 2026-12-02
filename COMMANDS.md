@@ -21,6 +21,11 @@
 | `make setup` | Configure host-side hostname/Nginx TLS/CA only | Yes: host; **not** a Vault initializer |
 | `make trust-uninstall` | Remove only project-managed application and Vault CA NSS entries on native Ubuntu (explicit confirmations) | Yes: user trust only; preserves CA/key files and system trust |
 | `make acceptance` | Three guarded, non-destructive startup/idempotency runs | May start existing stopped containers; use only on an already healthy VM |
+| `make prisma-ui-enable` | Enable local Prisma Studio over HTTPS | Creates or starts only the optional UI containers if needed |
+| `make prisma-ui-disable` | Disable local Prisma Studio | Stops only the UI containers; retains them |
+| `make prisma-ui-status` | Read-only Prisma Studio state and enabled HTTPS check | No |
+| `make demo-seed` | Create the synthetic user-interaction dataset once over local HTTPS | Yes: demo accounts, avatars, friendships, messages and private local journal |
+| `make demo-seed-status` | Inspect actual demo account data; optionally reveal verified demo credentials in the local terminal | Temporary authenticated sessions only; no dataset changes |
 | `./scripts/bootstrap.sh --help` | Show guarded per-stage checks and maintenance | No |
 
 **Important:** Unlike the old documentation, **`make up` is now the recommended daily command**. It does **not** run unrestricted `docker compose up -d --build`. The former `./scripts/dev-start.sh` and raw Compose procedures are not the Issue #115 daily entry point.
@@ -54,7 +59,7 @@ required container images are prepared by `make initialize`, with operator
 confirmation. If Docker group access requires a new login, sign out and
 back in before resuming. Do not use sudo to run Make or bootstrap.
 
-The complete initial flow creates/validates Vault Raft with Shamir 2-of-3, TLS, AppRoles, PostgreSQL, restricted roles and Prisma migrations, and the application. It stores initial recovery material under `~/.local/state/transcendence/dev/private/` and requires secure **off-VM** custody of the necessary shares. The combined first-install path still needs independent acceptance on a separate clean VM: stop on unexpected errors and contact the infrastructure owner.
+The complete initial flow creates/validates Vault Raft with Shamir 2-of-3, TLS, AppRoles, PostgreSQL, restricted roles and Prisma migrations, and the application. It stores initial recovery material under `~/.local/state/transcendence/dev/private/` and requires secure **off-VM** custody of the necessary shares. Issue #198 verified this flow on a separate clean Ubuntu 26.04 VM, including 2FA and reboot recovery. The 2FA encryption key is generated automatically; a missing configured GitHub Client Secret is requested via hidden input. See [2FA deployment and acceptance](docs/architecture/two-factor-authentication.md). Stop on unexpected errors and contact the infrastructure owner.
 
 **Existing legacy Docker installation?** Do not run `make initialize` or raw Compose to “migrate” it. Use an operator-reviewed cutover, or a separate clean VM; `git pull` does not change existing Docker identities, volumes or images.
 
@@ -97,6 +102,8 @@ python3 scripts/dev/bootstrap_migrations.py plan  # Read-only: detect pending mi
 ./scripts/bootstrap.sh --check-migrations        # Read-only verification
 ```
 
+For the issue #198 upgrade from a pre-2FA deployment, use the reviewed order in the [2FA upgrade procedure](docs/architecture/two-factor-authentication.md#existing-deployment-upgrade); the generic prepare command can reject the legacy Agent until its configuration is updated.
+
 The migration workflow uses the Vault-backed migrator and reconciles restricted database grants. It refuses unexpected checksums/history. **Do not auto-retry a failed migration.** Image upgrades for already running containers also require a separately reviewed maintenance procedure; `--prepare-backend` is not an automatic in-place upgrade mechanism.
 
 ## E. Inspect and troubleshoot safely
@@ -133,6 +140,7 @@ using authorized credentials on the configured trusted host.
 For initial provisioning, recovery limitations, dashboards
 and controlled failure demonstrations, see the
 [monitoring guide](docs/dev-monitoring.md).
+See [Prometheus readiness policy](docs/dev-prometheus-readiness.md) for retry limits and safe reason codes.
 
 ## F. Development & tests
 
@@ -190,6 +198,7 @@ Work on feature branches and follow the team's PR/review/merge rules. Coordinate
 - [Reboot recovery](docs/dev-reboot-recovery.md) — manual Shamir unseal and safe resume.
 - [Health diagnostics](docs/dev-health-report.md) — read-only checks and failure localization.
 - [Final acceptance #115](docs/dev-final-acceptance.md) — validation evidence and limitations.
+- [Prisma Studio](docs/dev-prisma-ui-on-demand.md) — optional database UI, lifecycle and reviewed container recreation.
 - [Vault server runbook](infra/vault/server/vault-server-README.md) — detailed operations, including historical commands; prefer this guide's guarded entry points for Issue #115.
 - [AppRole maintenance](infra/vault/scripts/APPROLE-ROTATION.md) — credential lifecycle for operators.
 

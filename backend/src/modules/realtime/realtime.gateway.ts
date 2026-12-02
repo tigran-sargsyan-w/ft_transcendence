@@ -36,6 +36,7 @@ import {
   type TopologyChange,
   TopologyService,
 } from '../topology/topology.service.js';
+import { MessagingEvents } from '../messaging/messaging-events.js';
 import { PresenceService, type PresenceChange } from '../presence/presence.service.js';
 import { CommandLimitGuard } from './command-limit.guard.js';
 import { IncidentRoomDto } from './dto/incident-room.dto.js';
@@ -95,6 +96,7 @@ export class RealtimeGateway
     private readonly topology: TopologyService,
     private readonly presence: PresenceService,
     private readonly incidents: IncidentsService,
+    private readonly messaging: MessagingEvents,
   ) {}
 
   afterInit(server: Server) {
@@ -146,6 +148,10 @@ export class RealtimeGateway
       ),
       // What the incidents service has committed goes to the room of the incident.
       this.incidents.changes$.subscribe((change) => this.relayIncident(change)),
+      this.messaging.changes$.subscribe((message) => {
+        send(this.server.to(userRoom(message.senderId)), 'message:created', message);
+        send(this.server.to(userRoom(message.recipientId)), 'message:created', message);
+      }),
       // A logout closes the sockets of that session at once.
       this.authService.sessionEnded$.subscribe((tokenHash) => {
         this.presence.endSession(tokenHash);

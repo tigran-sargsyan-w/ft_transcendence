@@ -166,3 +166,6 @@
     @apply font-sans;
     }
 }
+.topology-locked .react-flow__pane {
+  touch-action: pan-x pan-y;
+}

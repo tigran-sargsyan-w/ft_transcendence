@@ -202,6 +202,21 @@ class UnifiedTests(unittest.TestCase):
         with self.assertRaises(unified.UnifiedStartupError):
             unified.command("--prepare-host", runner=runner)
 
+    def test_oauth_secret_prepare_only_has_foreground_prompt(self):
+        runner = MagicMock()
+        runner.run.return_value = 0
+        self.assertTrue(unified.command("--prepare-vault-secrets", runner=runner, lock_fd=9))
+        self.assertTrue(runner.run.call_args.kwargs["foreground"])
+        self.assertEqual(runner.run.call_args.kwargs["pass_fds"], (9,))
+        self.assertEqual(runner.run.call_args.kwargs["pause_message"],
+                         "GitHub Client Secret may be required (input hidden)")
+        self.assertTrue(unified.command("--check-vault-secrets", runner=runner))
+        self.assertFalse(runner.run.call_args.kwargs["foreground"])
+        self.assertIsNone(runner.run.call_args.kwargs["pause_message"])
+        self.assertTrue(unified.command("--prepare-host", runner=runner, lock_fd=9))
+        self.assertTrue(runner.run.call_args.kwargs["foreground"])
+        self.assertIsNone(runner.run.call_args.kwargs["pause_message"])
+
     def test_unexpected_prompt_never_triggers_preparation(self):
         with patch.object(unified, "prepare_prerequisites", side_effect=self.fake_prerequisites), \
              patch.object(unified, "command", side_effect=unified.UnexpectedApproval) as cmd, \

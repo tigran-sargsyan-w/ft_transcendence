@@ -45,7 +45,7 @@ class DriverTests(unittest.TestCase):
         self.assertNotIn("root-token", repr(command))
 
     def test_helper_token_only_via_stdin(self):
-        status = (driver.MARKER + '{"backend":"created","migrator":"preserved"}\n').encode()
+        status = (driver.MARKER + '{"backend":"created","migrator":"preserved","two_factor":"created"}\n').encode()
         with patch.object(driver, "helper_command", return_value=["docker", "run", "image"]), \
              patch.object(driver.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout=status, stderr=b"")) as run:
             driver.run_helper("apply", "root-token-secret")
@@ -71,7 +71,7 @@ class DriverTests(unittest.TestCase):
                     driver.parse_result(output)
 
     def test_missing_secret_check_fails_closed(self):
-        status = (driver.MARKER + '{"backend":"missing","migrator":"preserved"}').encode()
+        status = (driver.MARKER + '{"backend":"missing","migrator":"preserved","two_factor":"preserved"}').encode()
         with patch.object(driver, "helper_command", return_value=["docker", "run"]), \
              patch.object(driver.subprocess, "run", return_value=SimpleNamespace(returncode=2, stdout=status, stderr=b"")):
             with self.assertRaisesRegex(driver.SecretsBootstrapError, "missing"):
@@ -80,9 +80,21 @@ class DriverTests(unittest.TestCase):
     def test_apply_then_readonly_check(self):
         with patch.object(driver.config, "main", return_value=0), \
              patch.object(driver.config, "recovery_token", return_value="secret"), \
+             patch.object(driver.oauth_secret, "reconcile") as oauth, \
              patch.object(driver, "run_helper") as run:
             self.assertEqual(driver.main(["apply"]), 0)
+            oauth.assert_called_once_with("apply", "secret")
             self.assertEqual([c.args[0] for c in run.call_args_list], ["apply", "check"])
+
+    def test_oauth_interrupt_stops_with_cancelled_exit(self):
+        with patch.object(driver.config, "main", return_value=0), \
+             patch.object(driver.config, "recovery_token", return_value="synthetic-token"), \
+             patch.object(driver.oauth_secret, "reconcile", side_effect=KeyboardInterrupt), \
+             patch.object(driver, "run_helper") as run, \
+             contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(driver.main(["apply"]), 130)
+        run.assert_called_once_with("apply", "synthetic-token")
+        self.assertNotIn("synthetic-token", stderr.getvalue())
 
     def test_config_failure_blocks_changes(self):
         with patch.object(driver.config, "main", return_value=1), \

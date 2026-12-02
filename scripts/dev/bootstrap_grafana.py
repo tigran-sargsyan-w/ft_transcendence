@@ -211,8 +211,8 @@ def running(item):
 
 
 
-PROMETHEUS_CHECK_ATTEMPTS = 3
-PROMETHEUS_CHECK_DELAY = 2
+GRAFANA_CHECK_ATTEMPTS = 3
+GRAFANA_CHECK_DELAY = 1
 
 
 def require_prerequisites():
@@ -225,19 +225,8 @@ def require_prerequisites():
     if grafana_agent.main(["check"]) != 0:
         raise GrafanaBootstrapError("Grafana Vault Agent is not ready")
 
-    # Retry only the complete read-only Prometheus verification.
-    # Never accept an unsuccessful probe or bypass trust checks.
-    for attempt in range(PROMETHEUS_CHECK_ATTEMPTS):
-        try:
-            prometheus.check()
-        except prometheus.PrometheusReadinessError:
-            if attempt + 1 == PROMETHEUS_CHECK_ATTEMPTS:
-                raise GrafanaBootstrapError(
-                    "Prometheus HTTP/metrics readiness failed after bounded checks"
-                ) from None
-            time.sleep(PROMETHEUS_CHECK_DELAY)
-        else:
-            break
+    # Prometheus owns its full bounded policy. Do not multiply its retries.
+    prometheus.check_ready()
     print("PASS: Grafana prerequisites verified", flush=True)
 
 
@@ -414,7 +403,7 @@ def wait_ready(attempts=60, delay=2):
     raise GrafanaBootstrapError("Grafana readiness timeout")
 
 
-def check():
+def check(*, attempts=1):
     print("STEP: Verify Grafana container identity", flush=True)
     item = verify_identity(container())
     print("PASS: Grafana container identity and privileges", flush=True)
@@ -423,7 +412,24 @@ def check():
     if not running(item):
         raise GrafanaBootstrapError("Grafana is not running")
 
-    probe_http()
+    # Preserve retries of Grafana's own HTTP checks without re-entering
+    # the Prometheus readiness budget.
+    for attempt in range(attempts):
+        if attempt:
+            item = verify_identity(container())
+            if not running(item):
+                raise GrafanaBootstrapError("Grafana is not running")
+        try:
+            probe_http()
+            return
+        except (GrafanaBootstrapError, agent.BackendAgentError):
+            if attempt + 1 == attempts:
+                raise
+            time.sleep(GRAFANA_CHECK_DELAY)
+
+
+def check_ready():
+    check(attempts=GRAFANA_CHECK_ATTEMPTS)
 
 
 def apply():
@@ -448,7 +454,7 @@ def apply():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "check", "apply"))
+    parser.add_argument("mode", choices=("plan", "check", "check-ready", "apply"))
     args = parser.parse_args(argv)
 
     try:
@@ -465,17 +471,22 @@ def main(argv=None):
 
             return 0
 
-        if args.mode == "check":
-            check()
+        if args.mode in ("check", "check-ready"):
+            (check_ready if args.mode == "check-ready" else check)()
         else:
             apply()
 
-        print(f"RESULT: GRAFANA READY ({args.mode})", flush=True)
+        mode = "check" if args.mode == "check-ready" else args.mode
+        print(f"RESULT: GRAFANA READY ({mode})", flush=True)
         return 0
 
+    except prometheus.PrometheusBootstrapError as exc:
+        reason = prometheus.policy.hard_reason(str(exc))
+        print("ERROR: Prometheus readiness: " + reason, file=sys.stderr)
+        print("RESULT: GRAFANA STOPPED (no resources removed)", file=sys.stderr)
+        return prometheus.policy.DEPENDENCY_FAILED_EXIT if args.mode == "check-ready" else 1
     except (
         GrafanaBootstrapError,
-        prometheus.PrometheusBootstrapError,
         agent.BackendAgentError,
         resources.ResourceError,
         pg.PostgresBootstrapError,

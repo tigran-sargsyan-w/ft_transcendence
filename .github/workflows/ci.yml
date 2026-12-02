@@ -32,6 +32,8 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: User management and messaging unit tests
+        run: node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs tests/messaging-*.test.mjs
       - name: Build
         run: npm run build
 

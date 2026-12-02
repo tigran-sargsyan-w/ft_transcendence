@@ -27,11 +27,13 @@ import time
 
 if __package__:
     from . import bootstrap_cli_progress as cli, configuration
+    from . import bootstrap_prometheus_policy as prometheus_policy
     from .bootstrap_progress import Phase, Progress, Status, emit_result
     from .bootstrap_process import Cancellation, ChildRunner, InitializationCancelled, UnexpectedApproval
 else:
     import bootstrap_cli_progress as cli
     import configuration
+    import bootstrap_prometheus_policy as prometheus_policy
     from bootstrap_progress import Phase, Progress, Status, emit_result
     from bootstrap_process import Cancellation, ChildRunner, InitializationCancelled, UnexpectedApproval
 
@@ -136,6 +138,19 @@ class RunningNotReady(UnifiedStartupError):
         self.targets = targets
 
 
+def command_result(flag, code, runner=None):
+    # Only missing or verified stopped Prometheus containers may follow
+    # the existing guarded lifecycle path. Never retry a refused check.
+    if ((flag == "--check-prometheus" and code not in (0, prometheus_policy.NOT_STARTED_EXIT))
+            or (flag == "--check-grafana" and code == prometheus_policy.DEPENDENCY_FAILED_EXIT)):
+        if runner is not None:
+            runner.report_failure()
+        raise UnifiedStartupError(
+            "Prometheus readiness refused; inspect --check-prometheus; no restart attempted"
+        )
+    return code == 0
+
+
 def command(flag, *, quiet=False, runner=None, lock_fd=None):
     """Invoke only fixed, reviewed bootstrap flags; no user-controlled argv."""
     if flag is None or flag not in {
@@ -146,12 +161,15 @@ def command(flag, *, quiet=False, runner=None, lock_fd=None):
     }:
         raise UnifiedStartupError("Refusing unrecognized bootstrap operation")
     kwargs = {"cwd":ROOT, "check":False}
+    monitoring = flag in ("--check-prometheus", "--check-grafana")
     if quiet:
         kwargs.update(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if monitoring and runner is None:
+            kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if flag in DIRECT_READ_ONLY_CHECKS:
         script = ROOT / "scripts/dev" / DIRECT_READ_ONLY_CHECKS[flag]
         argv = [sys.executable, str(script),
-                "check-ready" if runner is not None and flag == "--check-grafana-https" else "check"]
+                "check-ready" if monitoring or (runner is not None and flag == "--check-grafana-https") else "check"]
         tls = Path(os.environ.get(
             "XDG_STATE_HOME", str(Path.home() / ".local/state")
         )) / "transcendence/dev/tls"
@@ -168,13 +186,16 @@ def command(flag, *, quiet=False, runner=None, lock_fd=None):
                 raise UnifiedStartupError("Initialization stage requires the orchestrator lock")
             argv = [str(BOOTSTRAP), "--initialize-stage", flag, str(lock_fd)]
         try:
-            return runner.run(argv, cwd=ROOT, env=kwargs.get("env"),
+            code = runner.run(argv, cwd=ROOT, env=kwargs.get("env"),
                               pass_fds=(lock_fd,) if preparing else (),
-                              foreground=flag == "--prepare-host",
+                              foreground=flag in ("--prepare-host", "--prepare-vault-secrets"),
+                              pause_message=("GitHub Client Secret may be required (input hidden)"
+                                             if flag == "--prepare-vault-secrets" else None),
                               critical=flag == "--prepare-vault",
                               probe=not preparing,
                               operation=("Prepare " if preparing else "Check ") +
-                              flag.removeprefix("--prepare-" if preparing else "--check-")) == 0
+                              flag.removeprefix("--prepare-" if preparing else "--check-"))
+            return command_result(flag, code, runner)
         except OSError:
             raise UnifiedStartupError("Cannot execute trusted bootstrap operation") from None
     if lock_fd is not None:
@@ -185,7 +206,12 @@ def command(flag, *, quiet=False, runner=None, lock_fd=None):
         raise UnifiedStartupError(
             "Cannot execute trusted bootstrap operation"
         ) from None
-    return result.returncode == 0
+    if monitoring and quiet:
+        # Only static readiness messages can cross the child-output boundary.
+        for line in (getattr(result, "stdout", None) or b"").splitlines():
+            if line in prometheus_policy.DIAGNOSTICS:
+                cli.notice(prometheus_policy.DIAGNOSTICS[line])
+    return command_result(flag, result.returncode)
 
 
 # Names are fixed by the reviewed Compose contracts.
@@ -249,7 +275,8 @@ def checked(name, *, first_run=False, runner=None):
     are included in the optional report.
     """
     trace = os.environ.get("FT_DEV_STAGE_TIMING") == "1"
-    for attempt in range(READ_ONLY_ATTEMPTS):
+    attempts = 1 if name in ("prometheus", "grafana") else READ_ONLY_ATTEMPTS
+    for attempt in range(attempts):
         started = time.monotonic() if trace else None
         if runner is None:
             # Nested retry events are based on the actual existing attempt;
@@ -266,7 +293,7 @@ def checked(name, *, first_run=False, runner=None):
         if trace:
             elapsed = max(0.0, time.monotonic() - started)
             outcome = "PASS" if result else "FAIL"
-            print(f"TIMING: stage={name} attempt={attempt + 1}/{READ_ONLY_ATTEMPTS} "
+            print(f"TIMING: stage={name} attempt={attempt + 1}/{attempts} "
                   f"result={outcome} elapsed={elapsed:.2f}s", flush=True)
         if result:
             return True
@@ -275,7 +302,7 @@ def checked(name, *, first_run=False, runner=None):
             return False
         if first_run and attempt == 0 and definitely_missing_container(name):
             return False
-        if attempt + 1 < READ_ONLY_ATTEMPTS:
+        if attempt + 1 < attempts:
             time.sleep(READ_ONLY_RETRY_DELAY)
     return False
 

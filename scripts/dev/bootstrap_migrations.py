@@ -51,8 +51,12 @@ SELECT CASE WHEN
                       to_regclass('public.incidents'),
                       to_regclass('public.incident_events'),
                       to_regclass('public.friendships'),
-                      to_regclass('public.user_avatars'))
-       AND r.rolname = 'transcendence_migrator') = 7
+                      to_regclass('public.user_avatars'),
+                      to_regclass('public.direct_messages'),
+                      to_regclass('public.oauth_identities'),
+                      to_regclass('public.two_factor_credentials'),
+                      to_regclass('public.two_factor_recovery_codes'))
+       AND r.rolname = 'transcendence_migrator') = 11
   AND EXISTS (
     SELECT 1 FROM pg_class c
     JOIN pg_roles r ON r.oid = c.relowner
@@ -115,6 +119,42 @@ SELECT CASE WHEN
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.user_avatars'), 'TRUNCATE'), false)
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.user_avatars'), 'REFERENCES'), false)
     AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.user_avatars'), 'TRIGGER'), false)
+
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'SELECT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'INSERT'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'UPDATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'DELETE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'TRUNCATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'REFERENCES'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'TRIGGER'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.direct_messages'), 'MAINTAIN'), false)
+
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'SELECT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'INSERT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'DELETE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'UPDATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'TRUNCATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'REFERENCES'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'TRIGGER'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.oauth_identities'), 'MAINTAIN'), false)
+
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'SELECT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'INSERT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'UPDATE'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'DELETE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'TRUNCATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'REFERENCES'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'TRIGGER'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_credentials'), 'MAINTAIN'), false)
+
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'SELECT'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'INSERT'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'UPDATE'), false)
+    AND COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'DELETE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'TRUNCATE'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'REFERENCES'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'TRIGGER'), false)
+    AND NOT COALESCE(has_table_privilege(oid, to_regclass('public.two_factor_recovery_codes'), 'MAINTAIN'), false)
 
     AND COALESCE(has_sequence_privilege(oid, to_regclass('public.incident_events_seq_seq'), 'USAGE'), false)
     AND NOT COALESCE(has_sequence_privilege(oid, to_regclass('public.incident_events_seq_seq'), 'SELECT'), false)

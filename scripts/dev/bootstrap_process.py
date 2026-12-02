@@ -11,9 +11,11 @@ import time
 if __package__:
     from .bootstrap_progress import Status
     from .bootstrap_images import IMAGES
+    from .bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 else:
     from bootstrap_progress import Status
     from bootstrap_images import IMAGES
+    from bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 
 
 class InitializationCancelled(Exception):
@@ -127,6 +129,10 @@ EVENTS = {
     "PRESERVED: Vault migrator database credential": ("Preserve migrator database credential", Status.CACHED),
     "CREATED: Vault backend database credential": ("Create backend database credential", Status.DONE),
     "CREATED: Vault migrator database credential": ("Create migrator database credential", Status.DONE),
+    "PRESERVED: Vault 2FA encryption key": ("Preserve 2FA encryption key", Status.CACHED),
+    "CREATED: Vault 2FA encryption key": ("Create 2FA encryption key", Status.DONE),
+    "PRESERVED: GitHub OAuth Vault credential": ("Preserve GitHub OAuth credential", Status.CACHED),
+    "CREATED: GitHub OAuth Vault credential": ("Create GitHub OAuth credential", Status.DONE),
     "PASS: Vault database credentials check verified": ("Verify Vault database credentials", Status.DONE),
     "PASS: Vault database credentials apply verified": ("Prepare Vault database credentials", Status.DONE),
     "PASS: Fresh PostgreSQL cluster initialized without persistent bootstrap password": ("Initialize PostgreSQL cluster", Status.DONE),
@@ -140,6 +146,7 @@ EVENTS = {
     "KEEP: Prisma migrations and PostgreSQL grants": ("Reuse existing Prisma migrations", Status.CACHED),
     "RESULT: PRISMA MIGRATIONS READY (read-only)": ("Verify Prisma migration history and grants", Status.DONE),
     "PASS: Backend UID/GID can read Vault-rendered DSN (content not displayed)": ("Verify backend credential access", Status.DONE),
+    "PASS: Backend UID/GID can read Vault-rendered DSN and 2FA key (contents not displayed)": ("Verify backend credential access", Status.DONE),
     "PASS: Backend Vault Agent healthy": ("Verify backend Vault Agent", Status.DONE),
     "PASS: NestJS /api/v1/health confirms PostgreSQL and migrations": ("Verify NestJS health", Status.DONE),
     "PASS: Vault-backed NestJS backend healthy": ("Verify NestJS health", Status.DONE),
@@ -186,6 +193,12 @@ EVENTS.update({
     "PASS: Docker daemon started": ("Start Docker daemon", Status.DONE),
 })
 EVENTS = {line.encode("ascii"): event for line, event in EVENTS.items()}
+for line, notice in PROMETHEUS_DIAGNOSTICS.items():
+    if notice.startswith("WAIT:"):
+        EVENTS[line] = ("Retry Prometheus metrics readiness", Status.RUNNING)
+        NOTICES[line] = notice
+    elif notice.startswith("ERROR:"):
+        NOTICES[line] = notice
 for package in ("git", "make", "python3", "openssl", "curl", "ca-certificates",
                 "util-linux", "acl", "mkcert", "libnss3-tools", "Docker CLI",
                 "Docker Compose plugin", "Docker Buildx plugin"):
@@ -221,6 +234,15 @@ for image in IMAGES:
     EVENTS[("PASS: " + image).encode("ascii")] = ("Pull " + image, Status.DONE)
 
 SAFE_ERRORS = {
+    "ERROR: GitHub OAuth requires a foreground terminal; rerun make initialize",
+    "ERROR: Cannot disable terminal echo for GitHub OAuth; input refused",
+    "ERROR: GitHub OAuth secret input ended; rerun make initialize",
+    "ERROR: Invalid OAuth bootstrap secret format",
+    "ERROR: GitHub OAuth Client Secret missing; use make initialize",
+    "ERROR: OAuth secret helper unavailable",
+    "ERROR: OAuth secret helper failed; output withheld",
+    "ERROR: OAuth secret provisioning not verified",
+    "ERROR: Trusted OAuth helper or Vault CA missing",
     "ERROR: Host preparation incomplete",
     "ERROR: Docker resources incomplete",
     "ERROR: Grafana Vault Agent incomplete",
@@ -405,7 +427,7 @@ class ChildRunner:
 
     def run(self, argv, *, cwd, env=None, pass_fds=(), foreground=False,
             critical=False, probe=False, operation="Execute reviewed operation",
-            pause_for_auth=True, probe_guard_codes=()):
+            pause_for_auth=True, probe_guard_codes=(), pause_message=None):
         self.cancellation.check()
         diagnostics = Diagnostics()
         self.last_diagnostics = diagnostics
@@ -417,8 +439,12 @@ class ChildRunner:
         # Stream Python's reviewed messages promptly instead of at process exit.
         env = {**(os.environ if env is None else env), "PYTHONUNBUFFERED": "1"}
         paused = foreground and pause_for_auth
+        defer_steps = paused and pause_message is not None
         if paused:
-            self.progress.pause()
+            if pause_message is None:
+                self.progress.pause()
+            else:
+                self.progress.pause(pause_message)
         try:
             with subprocess.Popen(argv, cwd=cwd, env=env, pass_fds=pass_fds,
                                   stdin=subprocess.DEVNULL,
@@ -459,13 +485,18 @@ class ChildRunner:
                                 sel.unregister(key.fileobj)
                         for label, status in diagnostics.events:
                             reported_steps[label] = status
-                            self.progress.substep(label, status)
+                            if not defer_steps:
+                                self.progress.substep(label, status)
                         diagnostics.events.clear()
                         self.progress.refresh()
                     self.last_returncode = child.wait()
         finally:
             if paused:
                 self.progress.resume()
+        if defer_steps:
+            # Even verbose progress must not write over the hidden prompt.
+            for label, status in reported_steps.items():
+                self.progress.substep(label, status)
         for notice in diagnostics.notices:
             if self.verbose or not probe or not notice.startswith('ERROR:'):
                 self.progress.notice(notice)

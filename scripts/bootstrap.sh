@@ -42,8 +42,8 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --check-vault-ui-optional  Verify intended enabled/disabled gateway state.
   --prepare-vault-config  Configure Vault KV v2, ACL policies and AppRoles (no DB secrets).
   --check-vault-config    Authenticated read-only validation of Vault configuration.
-  --prepare-vault-secrets  Create missing PostgreSQL DSNs in Vault KV v2 (no overwrite).
-  --check-vault-secrets    Verify both Vault database secrets (read-only).
+  --prepare-vault-secrets  Create missing PostgreSQL DSNs and 2FA key; prompt for missing OAuth secret (no overwrite).
+  --check-vault-secrets    Verify Vault database secrets, 2FA key and configured OAuth secret (read-only).
   --prepare-postgres  Initialize and start PostgreSQL 18, without retaining an admin password.
   --check-postgres    Read-only PostgreSQL container, auth and health verification.
   --prepare-postgres-roles  Initially provision backend/migrator roles from Vault DSNs.
@@ -73,8 +73,11 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --upgrade-waf            One-time confirmed upgrade of ONLY legacy Nginx to WAF.
   --help          Show this message.
 
---initialize authorizes guarded development provisioning without prompts; --start
-never creates new Vault, database, credentials, or applies new migrations.
+--initialize authorizes guarded development provisioning without approval prompts.
+A missing configured GitHub Client Secret requires hidden input at the terminal.
+The 2FA encryption key is provisioned automatically on first installation.
+If an enrolled deployment loses its key, stop and restore the original; do not provision a replacement.
+--start never creates new Vault, database, credentials, or applies new migrations.
 After reboot use --recover in a terminal; shares are entered at hidden Vault
 CLI prompts, never as command arguments or Compose environment variables.
 Do not use raw Docker Compose `up` or `make up` to bypass these guards.
@@ -579,12 +582,14 @@ case "$MODE" in
     python3 scripts/dev/bootstrap_vault_config.py check || fail "Vault configuration incomplete"
     python3 scripts/dev/bootstrap_vault_secrets.py plan
     say ""
-    say "This stage creates ONLY missing backend/migrator PostgreSQL DSNs in Vault KV v2."
+    say "This stage creates missing backend/migrator PostgreSQL DSNs and the 2FA encryption key in Vault KV v2."
     say "Credentials are generated inside a temporary private-network helper container."
-    say "Existing valid database secrets will never be rotated or replaced."
+    say "A missing configured GitHub Client Secret is requested with hidden terminal input."
+    say "Existing valid secrets will never be rotated or replaced."
+    say "If an enrolled deployment has lost its 2FA key, stop and restore the original instead."
     say "No PostgreSQL or application containers are started."
-    stage_confirm "Create missing PostgreSQL secrets in Vault on this VM?" || fail "Cancelled"
-    python3 scripts/dev/bootstrap_vault_secrets.py apply
+    stage_confirm "Prepare missing database, 2FA and configured OAuth secrets in Vault on this VM?" || fail "Cancelled"
+    exec python3 scripts/dev/bootstrap_vault_secrets.py apply
     ;;
   --check-vault-config)
     python3 scripts/dev/bootstrap_vault_config.py check

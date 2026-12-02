@@ -3,12 +3,17 @@
 
 if __package__:
     from . import bootstrap_plan_events as plan_events
+    from . import bootstrap_prometheus_policy as policy
 else:
     import bootstrap_plan_events as plan_events
+    import bootstrap_prometheus_policy as policy
 
 import argparse
 import fcntl
 import sys
+import subprocess
+import os
+import signal
 import time
 
 import bootstrap_backend_agent as agent
@@ -33,62 +38,76 @@ COMMAND = [
 HTTP_PROBE = r"""
 (async () => {
   const base = 'http://prometheus:9090';
-  const options = { signal: AbortSignal.timeout(5000) };
+  const fail = code => { throw { reason: code }; };
+  const transient = error =>
+    error?.name === 'TimeoutError' ||
+    ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN',
+     'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'].includes(error?.cause?.code);
 
-  const ready = await fetch(base + '/-/ready', options);
-  if (!ready.ok) throw new Error('Prometheus is not ready');
-
-  const response = await fetch(base + '/api/v1/targets', options);
-  if (!response.ok) throw new Error('Targets API unavailable');
-
-  const result = await response.json();
-  const targets = result?.data?.activeTargets;
-
-  if (!Array.isArray(targets)) {
-    throw new Error('Invalid Prometheus targets');
+  async function request(path, stage, json = false) {
+    // Each request has its own timeout, including consumption of its body.
+    try {
+      const response = await fetch(base + path, {
+        signal: AbortSignal.timeout(5000), redirect: 'error',
+      });
+      if ([502, 503, 504].includes(response.status)) {
+        fail(stage + '_HTTP_UNAVAILABLE');
+      }
+      if (!response.ok) fail(stage + '_HTTP_INVALID');
+      if (json) return await response.json();
+      await response.body?.cancel();
+    } catch (error) {
+      if (error?.reason) throw error;
+      if (transient(error)) fail(stage + '_HTTP_UNAVAILABLE');
+      if (error instanceof SyntaxError && json) {
+        fail(stage === 'TARGETS' ? 'INVALID_TARGETS_RESPONSE' : 'INVALID_METRICS_RESPONSE');
+      }
+      fail(stage + '_HTTP_INVALID');
+    }
   }
 
+  await request('/-/ready', 'READY');
+  const result = await request('/api/v1/targets', 'TARGETS', true);
+  const targets = result?.data?.activeTargets;
+  if (result?.status !== 'success' || !Array.isArray(targets) ||
+      targets.some(target => !target || typeof target !== 'object' ||
+        !target.labels || typeof target.labels !== 'object' ||
+        typeof target.scrapeUrl !== 'string')) {
+    fail('INVALID_TARGETS_RESPONSE');
+  }
   const matching = targets.filter(
-    target =>
-      target.labels?.job === 'collector' &&
+    target => target.labels.job === 'collector' &&
       target.scrapeUrl === 'http://collector:3001/metrics'
   );
-
-  if (matching.length !== 1) {
-    throw new Error('Collector scrape target missing or duplicated');
-  }
-
+  if (matching.length === 0) fail('COLLECTOR_TARGET_MISSING');
+  if (matching.length !== 1) fail('COLLECTOR_TARGET_DUPLICATED');
   if (matching[0].health !== 'up') {
-    throw new Error('Collector scrape is not healthy');
+    if (matching[0].health === 'unknown') fail('COLLECTOR_SCRAPE_PENDING');
+    if (matching[0].health === 'down') fail('COLLECTOR_SCRAPE_DOWN');
+    fail('INVALID_TARGET_HEALTH');
   }
 
-  const metricsResponse = await fetch(
-    base + '/api/v1/query?query=ft_demo_lab_present',
-    options
+  const metrics = await request(
+    '/api/v1/query?query=ft_demo_lab_present', 'METRICS', true
   );
-
-  if (!metricsResponse.ok) {
-    throw new Error('Prometheus metrics query failed');
-  }
-
-  const metrics = await metricsResponse.json();
   const samples = metrics?.data?.result;
-
-  if (
-    metrics?.status !== 'success' ||
-    metrics?.data?.resultType !== 'vector' ||
-    !Array.isArray(samples) ||
-    samples.length !== 1
-  ) {
-    throw new Error('Demo Lab metrics are missing');
+  if (metrics?.status !== 'success' ||
+      metrics?.data?.resultType !== 'vector' || !Array.isArray(samples)) {
+    fail('INVALID_METRICS_RESPONSE');
   }
-
-  const value = Number(samples[0]?.value?.[1]);
-
-  if (value !== 0 && value !== 1) {
-    throw new Error('Invalid Demo Lab presence metric');
+  if (samples.length === 0) fail('METRIC_NOT_AVAILABLE');
+  if (samples.length !== 1) fail('INVALID_METRICS_RESPONSE');
+  const sample = samples[0]?.value;
+  // Do not coerce null, booleans, empty strings or other invalid values to zero.
+  if (!Array.isArray(sample) || sample.length !== 2 ||
+      typeof sample[0] !== 'number' || !Number.isFinite(sample[0]) ||
+      !['0', '1'].includes(sample[1])) {
+    fail('INVALID_METRIC_VALUE');
   }
-})().catch(() => { process.exitCode = 1; });
+})().then(
+  () => console.log('PROMETHEUS_PROBE:READY'),
+  error => console.log('PROMETHEUS_PROBE:' + (error?.reason || 'PROBE_UNCLASSIFIED'))
+);
 """
 
 
@@ -97,7 +116,11 @@ class PrometheusBootstrapError(Exception):
 
 
 class PrometheusReadinessError(PrometheusBootstrapError):
-    """An HTTP/metrics probe failed after prerequisite validation."""
+    """An explicitly transient HTTP/metrics result after trust validation."""
+
+
+class PrometheusNotStartedError(PrometheusBootstrapError):
+    """Missing or verified stopped container; lifecycle owner may prepare it."""
 
 
 def container():
@@ -198,36 +221,33 @@ def require_prerequisites():
 
 
 def probe_http():
-    support.run(
-        ["docker", "exec", f"{pg.PROJECT}-backend-1",
-         "node", "-e", HTTP_PROBE],
-        timeout=25,
-    )
+    try:
+        result = subprocess.run(
+            ["docker", "exec", f"{pg.PROJECT}-backend-1",
+             "node", "-e", HTTP_PROBE],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            check=False, timeout=20,
+        )
+    except subprocess.TimeoutExpired:
+        raise PrometheusBootstrapError("PROBE_EXEC_TIMEOUT") from None
+    except OSError:
+        raise PrometheusBootstrapError("PROBE_EXEC_UNAVAILABLE") from None
+
+    if result.returncode != 0:
+        raise PrometheusBootstrapError("PROBE_EXEC_FAILED")
+    # Exact byte comparison avoids exposing raw child output, even on error.
+    if result.stdout == b"PROMETHEUS_PROBE:READY\n":
+        return
+    for reason in policy.TRANSIENT_REASONS | policy.HARD_REASONS:
+        if result.stdout == ("PROMETHEUS_PROBE:" + reason + "\n").encode("ascii"):
+            error = PrometheusReadinessError if reason in policy.TRANSIENT_REASONS else PrometheusBootstrapError
+            raise error(reason)
+    raise PrometheusBootstrapError("PROBE_PROTOCOL_INVALID")
 
 
-def wait_ready(attempts=30, delay=2):
-    for attempt in range(attempts):
-        item = container()
-        if item is None:
-            raise PrometheusBootstrapError("Prometheus container disappeared")
-
-        verify_identity(item)
-        state = item.get("State") or {}
-
-        if running(item):
-            try:
-                probe_http()
-                return
-            except support.SupportServicesError:
-                pass
-
-        if state.get("Status") in ("dead", "exited"):
-            raise PrometheusBootstrapError("Prometheus stopped unexpectedly")
-
-        if attempt + 1 < attempts:
-            time.sleep(delay)
-
-    raise PrometheusBootstrapError("Prometheus readiness timeout")
+def wait_ready():
+    # Initialization uses the same complete read-only check and deadline.
+    check_ready()
 
 
 def start_or_keep(env):
@@ -295,41 +315,111 @@ def check():
     item = container()
 
     if item is None:
-        raise PrometheusBootstrapError("Prometheus container missing")
+        raise PrometheusNotStartedError("NOT_STARTED")
 
     verify_identity(item)
     require_prerequisites()
 
     if not running(item):
-        raise PrometheusBootstrapError("Prometheus is not running")
+        state = item.get("State") or {}
+        if state.get("Running") is False and state.get("Status") in ("created", "exited"):
+            raise PrometheusNotStartedError("NOT_STARTED")
+        raise PrometheusBootstrapError("CONTAINER_STATE_INVALID")
 
+    probe_http()
+
+
+def worker_exit():
+    """Internal one-attempt protocol. Never forward exception or child output."""
     try:
-        probe_http()
-    except support.SupportServicesError:
-        raise PrometheusReadinessError(
-            "Prometheus HTTP/metrics probe not ready or unavailable"
-        ) from None
+        check()
+    except PrometheusNotStartedError:
+        return policy.NOT_STARTED_EXIT
+    except PrometheusReadinessError as exc:
+        reason = str(exc)
+        if reason in policy.TRANSIENT_REASONS:
+            return policy.REASON_CODES[reason]
+        return policy.REASON_CODES["TRUST_OR_DEPENDENCY_FAILED"]
+    except Exception as exc:
+        reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
+        return policy.REASON_CODES.get(
+            policy.hard_reason(reason), policy.REASON_CODES["TRUST_OR_DEPENDENCY_FAILED"]
+        )
+    return 0
+
+
+def run_attempt(deadline):
+    """Bound the entire check, including transitive Docker subprocesses."""
+    def interrupted(_signum, _frame):
+        raise SystemExit(143)
+
+    previous = signal.signal(signal.SIGTERM, interrupted)
+    child = None
+    try:
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        child = subprocess.Popen(
+            [sys.executable, __file__, "check-once"],
+            cwd=pg.ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True,
+        )
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired("Prometheus check", 0)
+        return child.wait(timeout=remaining)
+    except BaseException as exc:
+        if child is not None:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+        if isinstance(exc, subprocess.TimeoutExpired):
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED") from None
+        if isinstance(exc, OSError):
+            raise PrometheusBootstrapError("WORKER_EXEC_FAILED") from None
+        raise
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def check_ready():
-    """Bounded retries of the complete read-only check, only for HTTP readiness."""
-    for attempt in range(3):
-        try:
-            check()
-            if attempt:
+    """One monotonic deadline; only known transient outcomes are retried."""
+    deadline = time.monotonic() + policy.READINESS_BUDGET
+    last_reason = None
+    while True:
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        code = run_attempt(deadline)
+        if time.monotonic() >= deadline:
+            raise PrometheusBootstrapError("READINESS_DEADLINE_EXCEEDED")
+        if code == 0:
+            if last_reason is not None:
                 print("PASS: Prometheus HTTP readiness retry", flush=True)
             return
-        except PrometheusReadinessError:
-            if attempt == 2:
-                raise
-            print("RETRY: Prometheus HTTP readiness", flush=True)
-            time.sleep(2)
+        if code == policy.NOT_STARTED_EXIT:
+            # A container disappearing/stopping during a readiness wait is
+            # a hard failure, not permission for an automatic restart.
+            if last_reason is not None:
+                raise PrometheusBootstrapError("CONTAINER_STATE_INVALID")
+            raise PrometheusNotStartedError("NOT_STARTED")
+        reason = policy.WORKER_REASONS.get(code, "WORKER_EXEC_FAILED")
+        if reason not in policy.TRANSIENT_REASONS:
+            raise PrometheusBootstrapError(reason)
+        last_reason = reason
+        print("WAIT: Prometheus readiness: " + reason, flush=True)
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(policy.POLL_INTERVAL, remaining))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "check", "check-ready", "apply"))
+    parser.add_argument("mode", choices=("plan", "check", "check-ready", "check-once", "apply"))
     args = parser.parse_args(argv)
+
+    if args.mode == "check-once":
+        return worker_exit()
 
     try:
         if args.mode == "plan":
@@ -344,13 +434,17 @@ def main(argv=None):
             return 0
 
         if args.mode in ("check", "check-ready"):
-            (check_ready if args.mode == "check-ready" else check)()
+            check_ready()
             print("RESULT: PROMETHEUS READY (read-only)", flush=True)
             return 0
 
         apply()
         return 0
 
+    except PrometheusNotStartedError:
+        print("ERROR: Prometheus readiness: NOT_STARTED", file=sys.stderr)
+        print("RESULT: PROMETHEUS REFUSED (no resources removed)", file=sys.stderr)
+        return policy.NOT_STARTED_EXIT if args.mode == "check-ready" else 1
     except (
         PrometheusBootstrapError,
         resources.ResourceError,
@@ -358,7 +452,8 @@ def main(argv=None):
         pg.PostgresBootstrapError,
         OSError,
     ) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        reason = str(exc) if isinstance(exc, PrometheusBootstrapError) else ""
+        print("ERROR: Prometheus readiness: " + policy.hard_reason(reason), file=sys.stderr)
         print(
             "RESULT: PROMETHEUS REFUSED (no resources removed)",
             file=sys.stderr,
