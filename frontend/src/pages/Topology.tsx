@@ -86,12 +86,12 @@ export default function Topology() {
           }
           dependances={
             selectedService
-              ? getDependances(mockTopology, selectedService.id)
+              ? getDependances(serviceGraph, selectedService.id)
               : undefined
           }
           usedBy={
             selectedService
-              ? getIsUsedBy(mockTopology, selectedService.id)
+              ? getIsUsedBy(serviceGraph, selectedService.id)
               : undefined
           }
           runningIncidents={
@@ -103,6 +103,7 @@ export default function Topology() {
       </div>
       <ServicesListCard
         services={services}
+        topology={serviceGraph}
         criticalNodes={mockCriticalNodes}
         onServiceClick={(service: GraphNode) => setSelectedService(service)}
       />

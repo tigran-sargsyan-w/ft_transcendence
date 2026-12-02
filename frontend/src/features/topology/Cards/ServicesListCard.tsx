@@ -8,21 +8,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { GraphNode, CriticalNodeRow } from "../types";
+import type { GraphNode, CriticalNodeRow, TopologySnapshot } from "../types";
 import { formateDate } from "@/lib/date";
 import { getCriticality, getIsUsedBy, getServiceDetails } from "../utils";
-import { mockTopology } from "../mockTopology";
 
 interface ServicesListCardProps {
   services: GraphNode[];
   criticalNodes: CriticalNodeRow[];
   onServiceClick: (service: GraphNode) => void;
+  topology: TopologySnapshot;
 }
 
 export const ServicesListCard = ({
   services,
   criticalNodes,
   onServiceClick,
+  topology,
 }: ServicesListCardProps) => {
   const detailedServices = services.map(getServiceDetails);
 
@@ -58,7 +59,7 @@ export const ServicesListCard = ({
               <TableCell>
                 {getCriticality(criticalNodes, s.id)?.toFixed(2) ?? "-"}
               </TableCell>
-              <TableCell>{getIsUsedBy(mockTopology, s.id).length}</TableCell>
+              <TableCell>{getIsUsedBy(topology, s.id).length}</TableCell>
               <TableCell>
                 {formateDate(s.lastEvent.at)} : {s.lastEvent.type}
               </TableCell>
