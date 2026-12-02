@@ -29,6 +29,8 @@ BEGIN
        OR to_regclass('public.user_avatars') IS NULL
        OR to_regclass('public.direct_messages') IS NULL
        OR to_regclass('public.oauth_identities') IS NULL
+       OR to_regclass('public.two_factor_credentials') IS NULL
+       OR to_regclass('public.two_factor_recovery_codes') IS NULL
        OR to_regclass('public.incident_events_seq_seq') IS NULL
     THEN
         RAISE EXCEPTION 'Required Prisma tables are missing';
@@ -58,7 +60,9 @@ ON TABLE
     public.friendships,
     public.user_avatars,
     public.direct_messages,
-    public.oauth_identities
+    public.oauth_identities,
+    public.two_factor_credentials,
+    public.two_factor_recovery_codes
 FROM transcendence_app;
 
 -- Remove previous sequence privileges before applying the allowlist.
@@ -106,6 +110,16 @@ TO transcendence_app;
 -- External identity links are immutable; create, read or unlink.
 GRANT SELECT, INSERT, DELETE
 ON TABLE public.oauth_identities
+TO transcendence_app;
+
+-- The credential's consumed time step is advanced atomically. Recovery code
+-- verifiers are immutable: issuance inserts rows, consumption deletes rows.
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE public.two_factor_credentials
+TO transcendence_app;
+
+GRANT SELECT, INSERT, DELETE
+ON TABLE public.two_factor_recovery_codes
 TO transcendence_app;
 
 -- Required for the SERIAL event sequence.

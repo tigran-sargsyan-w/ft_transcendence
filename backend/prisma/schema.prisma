@@ -18,6 +18,7 @@ model User {
   updatedAt    DateTime  @updatedAt
   oauthIdentities OAuthIdentity[]
   sessions     Session[]
+  twoFactor    TwoFactorCredential?
   avatar        UserAvatar?
 
   createdIncidents   Incident[]      @relation("IncidentCreator")
@@ -46,6 +47,32 @@ model OAuthIdentity {
   @@unique([provider, providerUserId])
   @@unique([userId, provider])
   @@map("oauth_identities")
+}
+
+// Row exists only after confirmed enrollment. A new UUID identifies each
+// enrollment, so old login challenges cannot authorize a replacement secret.
+model TwoFactorCredential {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @unique @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encryptedSecret String
+  lastUsedStep    Int
+  enabledAt       DateTime @default(now())
+  recoveryCodes   TwoFactorRecoveryCode[]
+
+  @@map("two_factor_credentials")
+}
+
+// Only the random selector and Argon2id verifier are persisted. Deleting a
+// credential invalidates all its recovery codes, including on reenrollment.
+model TwoFactorRecoveryCode {
+  selector     String              @id
+  credentialId String              @db.Uuid
+  credential   TwoFactorCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  codeHash     String
+
+  @@index([credentialId])
+  @@map("two_factor_recovery_codes")
 }
 
 model Session {
