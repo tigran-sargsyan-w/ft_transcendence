@@ -2,14 +2,16 @@ import { Hero } from "@/components/Hero";
 import { LoginCard } from "@/features/auth/LoginCard";
 import { RegisterCard } from "@/features/auth/RegisterCard";
 import { useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { RecoveryCodes } from "@/features/auth/RecoveryCodes";
 import { useAuth } from "@/features/auth/AuthContext";
 
 type Mode = "login" | "register";
 
 export function HomePage() {
   const [mode, setMode] = useState<Mode>("login");
-  const { auth } = useAuth();
+  const { auth, setUser } = useAuth();
+  const [params] = useSearchParams();
 
   if (auth.status === "loading") return null;
 
@@ -22,7 +24,9 @@ export function HomePage() {
         <Hero />
       </div>
       <div className="flex md:flex-1 justify-center items-center md:my-auto">
-        {mode === "login" ? (
+        {auth.recoveryCodes ? (
+          <RecoveryCodes codes={auth.recoveryCodes} onDone={() => { setUser(null); setMode("login"); }} signedOut />
+        ) : mode === "login" || params.get("twoFactor") === "required" ? (
           <LoginCard onSwitch={() => setMode("register")} />
         ) : (
           <RegisterCard onSwitch={() => setMode("login")} />

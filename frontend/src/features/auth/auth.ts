@@ -13,8 +13,10 @@ export interface RegisterInput extends Credentials {
 export const registerUser = (input: RegisterInput) =>
   api<User>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
+export type LoginResult = User | { twoFactorRequired: true };
+
 export const loginUser = (input: Credentials) =>
-  api<User>("/auth/login", { method: "POST", body: JSON.stringify(input) });
+  api<LoginResult>("/auth/login", { method: "POST", body: JSON.stringify(input) });
 
 export const logoutUser = () => api<void>("/auth/logout", { method: "POST" });
 

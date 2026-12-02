@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { loginUser, registerUser } from "./auth";
+import { isTwoFactorRequired } from "./two-factor-api";
 import { ApiError } from "@/services/api";
 import { Input } from "@/components/ui/input";
 import {
@@ -81,13 +82,18 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
         displayName,
       });
 
-      setStatus("success");
-      const user = await loginUser({
+      const result = await loginUser({
         email: trimmedEmail,
         password,
       });
       setPassword("");
-      setUser(user);
+      if (isTwoFactorRequired(result)) {
+        setStatus("idle");
+        navigate("/?twoFactor=required", { replace: true });
+        return;
+      }
+      setStatus("success");
+      setUser(result);
       navigate("/dashboard");
     } catch (err) {
       setStatus("idle");
