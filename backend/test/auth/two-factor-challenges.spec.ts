@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { TwoFactorChallengeStore, TwoFactorChallengeError, TWO_FACTOR_TTL_MS, TWO_FACTOR_LIMIT } from '../../src/modules/auth/two-factor-challenges.js';
+import { TwoFactorChallengeStore, TwoFactorChallengeError, TWO_FACTOR_TTL_MS, TWO_FACTOR_LIMIT, TWO_FACTOR_MAX_ATTEMPTS } from '../../src/modules/auth/two-factor-challenges.js';
 
 function fixture() {
   let now = 1_000;
@@ -51,7 +51,7 @@ test('concurrent verification and replacement cannot reserve an active challenge
 
 test('attempt budget survives challenge replacement and user revocation', () => {
   const { store, advance } = fixture();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS; i++) {
     const token = store.beginLogin('u1', 'cred-a');
     store.reserveLogin(token).release();
     store.revokeUser('u1');
@@ -63,10 +63,10 @@ test('attempt budget survives challenge replacement and user revocation', () => 
   store.reserveLogin(store.beginLogin('u1', 'cred-b')).finish();
 });
 
-test('five unsuccessful attempts exhaust the challenge', () => {
+test('ten unsuccessful attempts exhaust the challenge', () => {
   const { store } = fixture();
   const token = store.beginLogin('u1', 'cred-a');
-  for (let i = 0; i < 5; i++) store.reserveLogin(token).release();
+  for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS; i++) store.reserveLogin(token).release();
   assert.throws(() => store.reserveLogin(token), rejected('invalid'));
   assert.throws(() => store.beginLogin('u1', 'cred-a'), rejected('limited'));
 });
@@ -101,9 +101,60 @@ test('pending challenge capacity is bounded and reclaimed after expiry', () => {
 
 test('account budget capacity fails closed without evicting live limits', () => {
   const { store, advance } = fixture();
-  for (let i = 0; i < TWO_FACTOR_LIMIT; i++) store.reserveLogin(store.beginLogin('u' + i, 'cred-a')).finish();
+  for (let i = 0; i < TWO_FACTOR_LIMIT; i++) {
+    const userId = 'u' + i;
+    store.reserveLogin(store.beginLogin(userId, 'cred-a')).release();
+    store.revokeUser(userId); // Fill the budget map, not the pending challenge map.
+  }
   const token = store.beginLogin('other', 'cred-a');
   assert.throws(() => store.reserveLogin(token), rejected('capacity'));
   advance(TWO_FACTOR_TTL_MS);
   store.reserveLogin(store.beginLogin('other', 'cred-a')).finish();
+});
+
+test('successful logins and enrollments do not exhaust the account budget', () => {
+  const { store } = fixture();
+  assert.equal(TWO_FACTOR_MAX_ATTEMPTS, 10);
+  for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS * 2; i++) {
+    const login = store.reserveLogin(store.beginLogin('u1', 'cred-a'));
+    login.finish();
+    login.release();
+    const enrollment = store.reserveEnrollment(store.beginEnrollment('u1', 's1', 'synthetic'), 'u1', 's1');
+    enrollment.finish();
+    enrollment.release();
+  }
+});
+
+test('success refunds only its own charge, preserving earlier failed attempts', () => {
+  const { store } = fixture();
+  for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS - 1; i++) {
+    store.reserveLogin(store.beginLogin('u1', 'cred-a')).release();
+  }
+  for (let i = 0; i < 3; i++) {
+    const attempt = store.reserveLogin(store.beginLogin('u1', 'cred-a'));
+    assert.throws(() => store.beginLogin('u1', 'cred-a'), rejected('limited'));
+    attempt.finish();
+    attempt.finish();
+    attempt.release();
+  }
+  store.reserveLogin(store.beginLogin('u1', 'cred-a')).release();
+  assert.throws(() => store.beginLogin('u1', 'cred-a'), rejected('limited'));
+});
+
+test('late success from an expired budget cannot refund a newer budget', () => {
+  const { store, advance } = fixture();
+  const old = store.reserveLogin(store.beginLogin('u1', 'cred-a'));
+  advance(TWO_FACTOR_TTL_MS);
+  for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS; i++) {
+    store.reserveLogin(store.beginLogin('u1', 'cred-a')).release();
+  }
+  old.finish();
+  assert.throws(() => store.beginLogin('u1', 'cred-a'), rejected('limited'));
+});
+
+test('successful verification reclaims empty account budget slots', () => {
+  const { store } = fixture();
+  for (let i = 0; i <= TWO_FACTOR_LIMIT; i++) {
+    store.reserveLogin(store.beginLogin('u' + i, 'cred-a')).finish();
+  }
 });

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 export const TWO_FACTOR_TTL_MS = 5 * 60_000;
-export const TWO_FACTOR_MAX_ATTEMPTS = 5;
+export const TWO_FACTOR_MAX_ATTEMPTS = 10;
 export const TWO_FACTOR_LIMIT = 1024;
 export const TWO_FACTOR_COOKIE = '__Host-ft_2fa';
 export const TWO_FACTOR_COOKIE_OPTIONS = {
@@ -104,8 +104,8 @@ export class TwoFactorChallengeStore {
       this.budgets.set(account, budget);
     }
     if (budget.attempts >= TWO_FACTOR_MAX_ATTEMPTS) throw new TwoFactorChallengeError('limited');
-    // Reserve synchronously before any async DB/crypto work. Even a failed
-    // verification consumes an attempt. Never release and retry a success.
+    // Reserve synchronously before async DB/crypto work. Failed or aborted
+    // verifications keep their charge; only a committed success refunds it.
     budget.attempts++;
     entry.attempts++;
     entry.busy = true;
@@ -122,6 +122,12 @@ export class TwoFactorChallengeStore {
         if (!active) return;
         active = false;
         if (this.entries.get(key) === entry) this.entries.delete(key);
+        // Refund exactly this reservation, not previous failures. The same
+        // account may already have a new budget after expiry; never touch it.
+        if (this.budgets.get(account) === budget) {
+          budget.attempts--;
+          if (budget.attempts === 0) this.budgets.delete(account);
+        }
       },
       release: () => {
         if (!active) return;

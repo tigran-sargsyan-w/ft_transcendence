@@ -14,7 +14,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
 import { GithubProvider, type GithubConfig } from '../src/modules/auth/github-provider.js';
 import { FLOW_COOKIE } from '../src/modules/auth/oauth-flow.js';
-import { TWO_FACTOR_COOKIE } from '../src/modules/auth/two-factor-challenges.js';
+import { TWO_FACTOR_COOKIE, TWO_FACTOR_MAX_ATTEMPTS } from '../src/modules/auth/two-factor-challenges.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 
 const prefix = '/api/v1/auth';
@@ -195,6 +195,43 @@ describe('Complete two-factor authentication (e2e)', { timeout: 30_000 }, () => 
     expect(response.body.data.recoveryCodes).toHaveLength(8);
     await verify(await pending(), 'recovery', codes[1]).expect(401);
     await verify(await pending(), 'recovery', response.body.data.recoveryCodes[0]).expect(200);
+  });
+
+  it('allows repeated successful logins beyond the account attempt limit', async () => {
+    const { secret, codes } = await enroll(await local());
+    let sid = '';
+    for (const recovery of codes) {
+      sid = cookie(await verify(await pending(), 'recovery', recovery).expect(200), 'sid');
+      await me(sid).expect(200);
+      if (recovery !== codes[codes.length - 1]) {
+        await http().post(prefix + '/logout').set('Cookie', sid).expect(204);
+      }
+    }
+    const regenerated = await http().post(prefix + '/2fa/recovery-codes').set('Cookie', sid)
+      .send({ password, code: await code(secret) }).expect(200);
+    await http().post(prefix + '/logout').set('Cookie', sid).expect(204);
+    const fresh = regenerated.body.data.recoveryCodes as string[];
+    expect(fresh).toHaveLength(8);
+    // Twelve successful logins within one budget window, without reusing codes.
+    for (const recovery of fresh.slice(0, 4)) {
+      const authenticated = cookie(await verify(await pending(), 'recovery', recovery).expect(200), 'sid');
+      await me(authenticated).expect(200);
+      await http().post(prefix + '/logout').set('Cookie', authenticated).expect(204);
+    }
+  });
+
+  it('blocks new challenges after ten failed verifications even across replacements', async () => {
+    const { codes } = await enroll(await local());
+    const sid = cookie(await verify(await pending(), 'recovery', codes[0]).expect(200), 'sid');
+    await http().post(prefix + '/logout').set('Cookie', sid).expect(204);
+    // A consumed recovery code is deterministically invalid and cannot be reused.
+    for (let i = 0; i < TWO_FACTOR_MAX_ATTEMPTS; i++) {
+      const response = await verify(await pending(), 'recovery', codes[0]).expect(401);
+      expect(cookie(response, 'sid')).toBe('');
+    }
+    const limited = await login().expect(429);
+    expect(limited.body.error.code).toBe('TWO_FACTOR_LIMITED');
+    expect(cookie(limited, 'sid')).toBe('');
   });
 
   it('requires 2FA after GitHub OAuth for a passwordless account', async () => {
