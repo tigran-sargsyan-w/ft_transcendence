@@ -86,6 +86,16 @@ class DriverTests(unittest.TestCase):
             oauth.assert_called_once_with("apply", "secret")
             self.assertEqual([c.args[0] for c in run.call_args_list], ["apply", "check"])
 
+    def test_oauth_interrupt_stops_with_cancelled_exit(self):
+        with patch.object(driver.config, "main", return_value=0), \
+             patch.object(driver.config, "recovery_token", return_value="synthetic-token"), \
+             patch.object(driver.oauth_secret, "reconcile", side_effect=KeyboardInterrupt), \
+             patch.object(driver, "run_helper") as run, \
+             contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(driver.main(["apply"]), 130)
+        run.assert_called_once_with("apply", "synthetic-token")
+        self.assertNotIn("synthetic-token", stderr.getvalue())
+
     def test_config_failure_blocks_changes(self):
         with patch.object(driver.config, "main", return_value=1), \
              patch.object(driver, "run_helper") as run, \

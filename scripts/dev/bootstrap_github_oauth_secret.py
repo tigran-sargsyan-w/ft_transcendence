@@ -1,13 +1,14 @@
 """Import a GitHub Client Secret exactly once, through existing provisioning.
 
-Only the bootstrap user reads the protected local input. No secret file mount,
-argv, environment variable or raw child output carries the credential.
+Read the credential without echo from the operator's controlling terminal.
+No host secret file, argv, environment variable or raw child output carries it.
 """
+import getpass
 import json
 import os
 import re
-import stat
 import subprocess
+import warnings
 from pathlib import Path
 
 import configuration
@@ -22,34 +23,26 @@ class OAuthSecretError(Exception):
     """Fixed, credential-free diagnostics."""
 
 
-def local_secret_path():
-    return Path.home() / ".config/ft-transcendence/oauth/github-client-secret"
-
-
-def read_local_secret(path):
-    # Reject symlinks, non-regular files, shared permissions and oversized data.
-    # Open the private parent first, then the file relative to that directory.
+def prompt_client_secret():
+    # stdin/stdout may be redirected by the unified orchestrator. Never read
+    # the credential from a pipe or allow getpass to fall back to echoed input.
     try:
-        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            info = os.fstat(directory)
-            if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
-                raise OAuthSecretError("OAuth bootstrap directory requires owner-only mode 0700")
-            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-            with os.fdopen(fd, "rb") as stream:
-                info = os.fstat(stream.fileno())
-                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                        or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
-                    raise OAuthSecretError("OAuth bootstrap file requires owner-only mode 0600")
-                raw = stream.read(258)
-        finally:
-            os.close(directory)
-        secret = raw.decode("ascii").removesuffix("\n")
-        if not re.fullmatch(r"[A-Za-z0-9_-]{20,256}", secret, re.ASCII):
-            raise OAuthSecretError("Invalid OAuth bootstrap secret format")
-        return secret
+        with open("/dev/tty", "w", encoding="utf-8") as terminal:
+            if (not terminal.isatty()
+                    or os.tcgetpgrp(terminal.fileno()) != os.getpgrp()):
+                raise OAuthSecretError("GitHub OAuth requires a foreground terminal; rerun make initialize")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", getpass.GetPassWarning)
+                secret = getpass.getpass("GitHub Client Secret (input hidden): ", stream=terminal)
+    except getpass.GetPassWarning:
+        raise OAuthSecretError("Cannot disable terminal echo for GitHub OAuth; input refused") from None
+    except EOFError:
+        raise OAuthSecretError("GitHub OAuth secret input ended; rerun make initialize") from None
     except (OSError, UnicodeError):
-        raise OAuthSecretError("OAuth bootstrap file missing, unreadable or unsafe; see documentation") from None
+        raise OAuthSecretError("GitHub OAuth requires a foreground terminal; rerun make initialize") from None
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,256}", secret, re.ASCII):
+        raise OAuthSecretError("Invalid OAuth bootstrap secret format")
+    return secret
 
 
 def run_helper(mode, token, client_id, secret=None):
@@ -102,8 +95,8 @@ def reconcile(mode, token):
     if state == "missing":
         if mode != "apply":
             raise OAuthSecretError("GitHub OAuth Client Secret missing; use make initialize")
-        # No local file access when Vault already holds the matching credential.
-        secret = read_local_secret(local_secret_path())
+        # No prompt when Vault already holds the matching credential.
+        secret = prompt_client_secret()
         state = run_helper("apply", token, client_id, secret)
         if state not in ("created", "preserved") or run_helper("check", token, client_id) != "preserved":
             raise OAuthSecretError("OAuth secret provisioning not verified")

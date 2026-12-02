@@ -123,6 +123,10 @@ def main(argv=None):
             run_helper("check", token)
         print(f"RESULT: VAULT DATABASE SECRETS READY ({args.mode})")
         return 0
+    except KeyboardInterrupt:
+        # No rollback or rotation: earlier successfully provisioned secrets
+        # remain available for the next guarded initialization.
+        return 130
     except (SecretsBootstrapError, oauth_secret.OAuthSecretError, config.ConfigError, vault.VaultBootstrapError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         print("RESULT: VAULT DATABASE SECRETS STOPPED (existing secrets never replaced)", file=sys.stderr)

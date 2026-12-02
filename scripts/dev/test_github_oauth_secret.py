@@ -1,10 +1,12 @@
 """Offline GitHub credential import: no real secrets or Docker access."""
+import getpass
 import os
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import bootstrap_github_oauth_secret as driver
 import github_oauth_secrets_helper as helper
@@ -50,10 +52,10 @@ class GitHubSecretTests(unittest.TestCase):
             helper.reconcile(client, "apply", CLIENT, SECRET)
         self.assertEqual(client.writes, [])
 
-    def test_existing_vault_secret_does_not_read_local_file(self):
+    def test_existing_vault_secret_does_not_prompt(self):
         with patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id=CLIENT)), \
              patch.object(driver, "run_helper", return_value="preserved") as run, \
-             patch.object(driver, "read_local_secret") as read:
+             patch.object(driver, "prompt_client_secret") as read:
             driver.reconcile("apply", "synthetic-root-token")
         read.assert_not_called()
         run.assert_called_once_with("check", "synthetic-root-token", CLIENT)
@@ -61,7 +63,7 @@ class GitHubSecretTests(unittest.TestCase):
     def test_missing_secret_readonly_never_imports(self):
         with patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id=CLIENT)), \
              patch.object(driver, "run_helper", return_value="missing"), \
-             patch.object(driver, "read_local_secret") as read:
+             patch.object(driver, "prompt_client_secret") as read:
             with self.assertRaises(driver.OAuthSecretError):
                 driver.reconcile("check", "synthetic-root-token")
         read.assert_not_called()
@@ -69,52 +71,94 @@ class GitHubSecretTests(unittest.TestCase):
     def test_missing_secret_imports_only_during_apply(self):
         with patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id=CLIENT)), \
              patch.object(driver, "run_helper", side_effect=("missing", "created", "preserved")) as run, \
-             patch.object(driver, "read_local_secret", return_value=SECRET) as read:
+             patch.object(driver, "prompt_client_secret", return_value=SECRET) as read:
             driver.reconcile("apply", "synthetic-root-token")
         read.assert_called_once()
         self.assertEqual(run.call_args_list[1].args, ("apply", "synthetic-root-token", CLIENT, SECRET))
+        self.assertEqual(run.call_args_list[2].args, ("check", "synthetic-root-token", CLIENT))
 
-    def test_unconfigured_provider_does_not_read_vault_or_local_secret(self):
+    def test_unconfigured_provider_does_not_read_vault_or_prompt(self):
         with patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id="")), \
-             patch.object(driver, "run_helper") as run, patch.object(driver, "read_local_secret") as read:
+             patch.object(driver, "run_helper") as run, patch.object(driver, "prompt_client_secret") as read:
             driver.reconcile("apply", "synthetic-root-token")
         run.assert_not_called()
         read.assert_not_called()
 
-    def test_private_regular_input_only(self):
-        with tempfile.TemporaryDirectory() as td:
-            directory = Path(td) / "oauth"
-            directory.mkdir(mode=0o700)
-            path = directory / "github-client-secret"
-            path.write_text(SECRET + "\n")
-            path.chmod(0o600)
-            self.assertEqual(driver.read_local_secret(path), SECRET)
-            path.chmod(0o644)
+    def test_failed_vault_check_does_not_prompt(self):
+        with patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id=CLIENT)), \
+             patch.object(driver, "run_helper", side_effect=driver.OAuthSecretError("refused")), \
+             patch.object(driver, "prompt_client_secret") as read:
             with self.assertRaises(driver.OAuthSecretError):
-                driver.read_local_secret(path)
-            path.chmod(0o600)
-            directory.chmod(0o755)
-            with self.assertRaises(driver.OAuthSecretError):
-                driver.read_local_secret(path)
-            directory.chmod(0o700)
-            path.rename(directory / "target")
-            path.symlink_to(directory / "target")
-            with self.assertRaises(driver.OAuthSecretError):
-                driver.read_local_secret(path)
+                driver.reconcile("apply", "synthetic-root-token")
+        read.assert_not_called()
 
-    def test_rejects_fifo_and_oversized_input(self):
-        with tempfile.TemporaryDirectory() as td:
-            directory = Path(td)
-            directory.chmod(0o700)
-            path = directory / "secret"
-            os.mkfifo(path, 0o600)
-            with self.assertRaises(driver.OAuthSecretError):
-                driver.read_local_secret(path)
-            path.unlink()
-            path.write_text("a" * 4096)
-            path.chmod(0o600)
-            with self.assertRaises(driver.OAuthSecretError):
-                driver.read_local_secret(path)
+    def test_prompt_failure_or_interrupt_does_not_write(self):
+        for error in (driver.OAuthSecretError("input refused"), KeyboardInterrupt()):
+            with self.subTest(error=type(error).__name__), \
+                 patch.object(driver.configuration, "load", return_value=SimpleNamespace(github_client_id=CLIENT)), \
+                 patch.object(driver, "run_helper", return_value="missing") as run, \
+                 patch.object(driver, "prompt_client_secret", side_effect=error):
+                with self.assertRaises(type(error)):
+                    driver.reconcile("apply", "synthetic-root-token")
+                run.assert_called_once_with("check", "synthetic-root-token", CLIENT)
+
+    def test_hidden_input_from_foreground_tty(self):
+        terminal = MagicMock()
+        terminal.isatty.return_value = True
+        with patch("builtins.open") as opened, \
+             patch.object(driver.os, "tcgetpgrp", return_value=os.getpgrp()), \
+             patch.object(driver.getpass, "getpass", return_value=SECRET) as read:
+            opened.return_value.__enter__.return_value = terminal
+            self.assertEqual(driver.prompt_client_secret(), SECRET)
+        opened.assert_called_once_with("/dev/tty", "w", encoding="utf-8")
+        read.assert_called_once_with("GitHub Client Secret (input hidden): ", stream=terminal)
+
+    def test_no_terminal_refuses_before_input(self):
+        with patch("builtins.open", side_effect=OSError("private diagnostic")), \
+             patch.object(driver.getpass, "getpass") as read:
+            with self.assertRaisesRegex(driver.OAuthSecretError, "foreground terminal") as error:
+                driver.prompt_client_secret()
+        read.assert_not_called()
+        self.assertNotIn("private diagnostic", str(error.exception))
+
+    def test_background_terminal_refuses_before_input(self):
+        with patch("builtins.open") as opened, \
+             patch.object(driver.os, "tcgetpgrp", return_value=os.getpgrp() + 1), \
+             patch.object(driver.getpass, "getpass") as read:
+            opened.return_value.__enter__.return_value.isatty.return_value = True
+            with self.assertRaisesRegex(driver.OAuthSecretError, "foreground terminal"):
+                driver.prompt_client_secret()
+        read.assert_not_called()
+
+    def test_unsafe_echo_fallback_is_fatal(self):
+        def fallback(*args, **kwargs):
+            warnings.warn("unsafe input", getpass.GetPassWarning)
+            self.fail("Echoed input must not be reached")
+        with patch("builtins.open") as opened, \
+             patch.object(driver.os, "tcgetpgrp", return_value=os.getpgrp()), \
+             patch.object(driver.getpass, "getpass", side_effect=fallback):
+            opened.return_value.__enter__.return_value.isatty.return_value = True
+            with self.assertRaisesRegex(driver.OAuthSecretError, "disable terminal echo"):
+                driver.prompt_client_secret()
+
+    def test_empty_invalid_or_oversized_input(self):
+        for value in ("", "short", "a" * 257, SECRET + " ", "é" * 20):
+            with self.subTest(length=len(value)), patch("builtins.open") as opened, \
+                 patch.object(driver.os, "tcgetpgrp", return_value=os.getpgrp()), \
+                 patch.object(driver.getpass, "getpass", return_value=value):
+                opened.return_value.__enter__.return_value.isatty.return_value = True
+                with self.assertRaisesRegex(driver.OAuthSecretError, "Invalid OAuth bootstrap secret format"):
+                    driver.prompt_client_secret()
+
+    def test_eof_and_interrupt(self):
+        for error, expected in ((EOFError(), driver.OAuthSecretError),
+                                (KeyboardInterrupt(), KeyboardInterrupt)):
+            with self.subTest(error=type(error).__name__), patch("builtins.open") as opened, \
+                 patch.object(driver.os, "tcgetpgrp", return_value=os.getpgrp()), \
+                 patch.object(driver.getpass, "getpass", side_effect=error):
+                opened.return_value.__enter__.return_value.isatty.return_value = True
+                with self.assertRaises(expected):
+                    driver.prompt_client_secret()
 
     def test_helper_secret_in_stdin_only_and_no_raw_failure(self):
         with tempfile.TemporaryDirectory() as td:
