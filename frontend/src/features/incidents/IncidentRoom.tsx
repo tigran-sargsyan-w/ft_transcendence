@@ -44,7 +44,7 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
         ))}
       </div>
       <div className="flex gap-4 flex-1">
-        <div className="flex flex-col flex-1 gap-4">
+        <div className="flex flex-col flex-3/5 gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Impact</CardTitle>
@@ -52,8 +52,8 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
           </Card>
           <IncidentTimeline />
         </div>
-        <div className="flex flex-col flex-1 gap-4">
-          <IncidentParticipants />
+        <div className="flex flex-col flex-2/5 gap-4">
+          <IncidentParticipants participants={incident.participants} />
           <Runbook />
           <IncidentChat />
         </div>
