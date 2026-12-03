@@ -27,3 +27,23 @@ export interface Incident extends IncidentSummary {
   statusHistory: IncidentStatusChange[];
   myRole: null; // v1: no incident roles
 }
+
+export type TimelineKind =
+  | "status_change"
+  | "severity_change"
+  | "action"
+  | "note"
+  | "infra_event"
+  | "analysis";
+
+export interface TimelineEntry {
+  id: string;
+  seq: number;
+  incidentId: string;
+  kind: TimelineKind;
+  occurredAt: string;
+  summary: string;
+  author: UserRef | null;
+  nodeIds: string[];
+  data: Record<string, unknown>;
+}

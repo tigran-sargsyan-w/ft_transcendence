@@ -18,3 +18,7 @@ export function formatElapsedSince(
 
   return `${String(hh).padStart(2, "0")}h${String(mm).padStart(2, "0")}mn`;
 }
+
+export function extractTime(date: string) {
+  return format(date, "HH:mm");
+}

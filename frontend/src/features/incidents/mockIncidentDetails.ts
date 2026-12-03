@@ -2,7 +2,7 @@ import type { UserRef } from "@/types/user";
 import type { Incident, IncidentSummary } from "./type";
 import { mockIncidents } from "./mockIncidents";
 
-const users = {
+export const users = {
   nathan: { id: "usr-001", displayName: "Nathan", avatarUrl: null },
   camille: { id: "usr-002", displayName: "Camille", avatarUrl: null },
   tigran: { id: "usr-003", displayName: "Tigran", avatarUrl: null },

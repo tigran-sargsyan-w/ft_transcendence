@@ -6,6 +6,7 @@ import { IncidentTimeline } from "./components/IncidentTimeline";
 import { IncidentParticipants } from "./components/IncidentParticipants";
 import { Runbook } from "./components/Runbook";
 import { IncidentChat } from "./components/IncidentChat";
+import { getTimelineEvents } from "./utils";
 
 interface IncidentRoomProps {
   incident: Incident;
@@ -31,6 +32,8 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
     },
   ] as const;
 
+  const timelineEvents = getTimelineEvents(incident.id);
+
   return (
     <section className="flex flex-col gap-4 w-full">
       <div className="flex gap-4">
@@ -50,7 +53,7 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
               <CardTitle>Impact</CardTitle>
             </CardHeader>
           </Card>
-          <IncidentTimeline />
+          <IncidentTimeline timelineEvents={timelineEvents} />
         </div>
         <div className="flex flex-col flex-2/5 gap-4">
           <IncidentParticipants

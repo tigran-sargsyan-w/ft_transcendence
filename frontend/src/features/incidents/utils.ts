@@ -1,5 +1,11 @@
-import type { IncidentSummary, IncidentSeverity } from "./type";
+import type {
+  IncidentSummary,
+  IncidentSeverity,
+  TimelineEntry,
+  TimelineKind,
+} from "./type";
 import type { TopologySnapshot } from "../topology/types";
+import { mockTimeline } from "./mockTimeline";
 
 export function getRunningIncidents(
   nodesId: string,
@@ -28,3 +34,29 @@ export function getServicesLabel(
     .map((service) => service.label);
   return servicesLabel;
 }
+
+export function getTimelineEvents(incidentId: string): TimelineEntry[] {
+  const timeLineEvents = mockTimeline.filter(
+    (entry) => entry.incidentId === incidentId,
+  );
+
+  return timeLineEvents;
+}
+
+export const timelineKindLabels: Record<TimelineKind, string> = {
+  status_change: "Status",
+  severity_change: "Severity",
+  action: "Action",
+  note: "Note",
+  infra_event: "Infra",
+  analysis: "Analysis",
+};
+
+export const timelineKindDotClasses: Record<TimelineKind, string> = {
+  status_change: "bg-amber-500 ring-amber-500",
+  severity_change: "bg-amber-500 ring-amber-500",
+  action: "bg-emerald-500 ring-emerald-500",
+  note: "bg-zinc-400 ring-zinc-400",
+  infra_event: "bg-red-500 ring-red-500",
+  analysis: "bg-blue-500 ring-blue-500",
+};
