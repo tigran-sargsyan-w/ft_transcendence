@@ -1,12 +1,15 @@
+import { useMemo } from "react";
 import { formateDate } from "@/lib/date";
 import type { Incident } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { IncidentTimeline } from "./components/IncidentTimeline";
 import { IncidentParticipants } from "./components/IncidentParticipants";
 import { Runbook } from "./components/Runbook";
 import { IncidentChat } from "./components/IncidentChat";
 import { getTimelineEvents } from "./utils";
+import { ImpactCard } from "./components/ImpactCard";
+import { mockBlastRadiusFor } from "./mockBlastRadius";
+import { mockTopology } from "../topology/mockTopology";
 
 interface IncidentRoomProps {
   incident: Incident;
@@ -33,6 +36,10 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
   ] as const;
 
   const timelineEvents = getTimelineEvents(incident.id);
+  const blastRadius = useMemo(
+    () => mockBlastRadiusFor(incident.seedNodeIds),
+    [incident.seedNodeIds],
+  );
 
   return (
     <section className="flex flex-col gap-4 w-full">
@@ -48,11 +55,7 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
       </div>
       <div className="flex gap-4 flex-1">
         <div className="flex flex-col flex-3/5 gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Impact</CardTitle>
-            </CardHeader>
-          </Card>
+          <ImpactCard topology={mockTopology} analysis={blastRadius} />
           <IncidentTimeline timelineEvents={timelineEvents} />
         </div>
         <div className="flex flex-col flex-2/5 gap-4">
