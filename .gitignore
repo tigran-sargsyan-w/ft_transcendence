@@ -21,3 +21,6 @@ infra/nginx/certs/
 
 # Local PR review checklists
 PR-*-review-todo.md
+
+# Private local regression reports
+.test-results/

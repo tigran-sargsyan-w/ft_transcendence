@@ -2,6 +2,14 @@
 
 An infrastructure intelligence / real-time incident platform built for the 42 `ft_transcendence` project. The development stack uses a React/Vite frontend, NestJS backend, PostgreSQL/Prisma, Docker Socket Proxy, Collector, Graph Engine, Nginx HTTPS and a separate Vault server with a runtime Vault Agent. Operational monitoring uses Prometheus and Grafana with a dedicated Vault Agent.
 
+## Local regression testing
+
+Run `make test` for the supported isolated automated regression, or
+`make test-plan` to inspect the suite inventory. `make test-live` checks the
+existing deployed runtime; it does not deploy the current checkout.
+See [Unified Test Runner](docs/development/unified-test-runner.md) for scope,
+prerequisites, report locations and safety boundaries.
+
 ## Operational monitoring
 
 Prometheus collects real Collector and monitoring pipeline metrics.

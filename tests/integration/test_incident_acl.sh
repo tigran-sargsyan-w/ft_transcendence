@@ -3,7 +3,9 @@ set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-NAME="ft-pr133-acl-regression-$$"
+RUN_ID="${FT_TEST_RUN_ID:-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')}"
+[[ "$RUN_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "ERROR: Invalid test run ID" >&2; exit 1; }
+NAME="ft-pr133-acl-regression-${RUN_ID}-$$"
 IMAGE="${FT_TEST_POSTGRES_IMAGE:-postgres:18-bookworm}"
 
 if docker container inspect "$NAME" >/dev/null 2>&1; then
@@ -12,7 +14,14 @@ if docker container inspect "$NAME" >/dev/null 2>&1; then
 fi
 
 cleanup() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  local identity id owner
+  identity="$(docker container inspect --format '{{.Id}} {{ index .Config.Labels "ft.testing.run" }}' "$NAME" 2>/dev/null)" || return 0
+  read -r id owner <<< "$identity"
+  if [[ ! "$id" =~ ^[a-f0-9]{64}$ || "$owner" != "$RUN_ID" ]]; then
+    echo "ERROR: Refusing cleanup of unowned ACL test container" >&2
+    return 1
+  fi
+  docker container rm -f -v "$id" >/dev/null
 }
 trap cleanup EXIT
 
@@ -35,6 +44,7 @@ PY
 
 docker run -d --rm \
   --name "$NAME" \
+  --label "ft.testing.run=$RUN_ID" \
   --network none \
   --tmpfs /var/lib/postgresql:rw,mode=1777 \
   -e POSTGRES_PASSWORD=throwaway_test_only \
