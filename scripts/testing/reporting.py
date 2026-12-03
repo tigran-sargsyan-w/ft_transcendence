@@ -8,21 +8,16 @@ class ReportError(RuntimeError):
 
 def counts(kind, output):
     if kind == "unittest":
-        found = re.findall(r"^Ran (\d+) tests? in ", output, re.M)
-        if len(found) != 1:
-            raise ReportError("Missing or ambiguous unittest summary")
-        total = int(found[0])
-        summary = re.search(r"^(?:OK|FAILED)(?: \(([^\n]*)\))?\s*$", output, re.M)
-        if not summary:
-            raise ReportError("Missing unittest result")
-        fields = dict(re.findall(r"([a-z ]+)=(\d+)", summary[1] or ""))
-        fields = {k.strip(): v for k, v in fields.items()}
-        failed = int(fields.get("failures", 0)) + int(fields.get("errors", 0)) + int(fields.get("unexpected successes", 0))
-        skipped = int(fields.get("skipped", 0)) + int(fields.get("expected failures", 0))
-        # Reject any unknown summary counters (including xfail/xpass).
-        if fields.keys() - {"failures", "errors", "skipped"}:
-            raise ReportError("Unsupported unittest result counter")
-        result = {"total": total, "passed": total - failed - skipped, "failed": failed, "skipped": skipped}
+        # Native unittest counts failure events, not distinct test methods.
+        # Only the structured MethodRunner summary supplies exact counts.
+        markers = re.findall(r"^FT_UNITTEST_COUNTS ([^\n]*)$", output, re.M)
+        if len(markers) != 1:
+            raise ReportError("Missing or ambiguous unittest method summary")
+        match = re.fullmatch(r"total=(\d+) passed=(\d+) failed=(\d+) skipped=(\d+)",
+                             markers[0])
+        if not match or not output.rstrip().endswith("FT_UNITTEST_COUNTS " + markers[0]):
+            raise ReportError("Unavailable or invalid unittest method counts")
+        result = dict(zip(("total", "passed", "failed", "skipped"), map(int, match.groups())))
     elif kind == "node":
         fields = dict(re.findall(r"^# (tests|pass|fail|cancelled|skipped|todo) (\d+)\s*$", output, re.M))
         if fields.keys() != {"tests", "pass", "fail", "cancelled", "skipped", "todo"}:

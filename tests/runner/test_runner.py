@@ -18,6 +18,7 @@ from scripts.testing.progress import SuiteProgress
 from scripts.testing.runner import Runner, main, report_directory
 from scripts.testing.snapshot import SYNTHETIC, SnapshotError, copy_snapshot, test_inventory
 from scripts.testing.suites import PROFILES, SUITES, select
+from scripts.testing.unittest_report import MethodRunner
 
 
 class PlanTests(unittest.TestCase):
@@ -124,11 +125,11 @@ class ProgressTests(unittest.TestCase):
 
 class SummaryTests(unittest.TestCase):
     def test_unittest(self):
-        self.assertEqual(counts("unittest", "Ran 11 tests in 0.047s\n\nOK\n"),
+        self.assertEqual(counts("unittest", "Ran 11 tests in 0.047s\n\nOK\nFT_UNITTEST_COUNTS total=11 passed=11 failed=0 skipped=0\n"),
                          {"total": 11, "passed": 11, "failed": 0, "skipped": 0})
 
     def test_unittest_failure_and_skip(self):
-        self.assertEqual(counts("unittest", "Ran 12 tests in 1.0s\nFAILED (failures=1, errors=2, skipped=3)\n"),
+        self.assertEqual(counts("unittest", "Ran 12 tests in 1.0s\nFAILED (failures=1, errors=2, skipped=3)\nFT_UNITTEST_COUNTS total=12 passed=6 failed=3 skipped=3\n"),
                          {"total": 12, "passed": 6, "failed": 3, "skipped": 3})
 
     def test_node(self):
@@ -143,13 +144,145 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(counts("pytest", "2 passed, 1 skipped, 1 xfailed in 0.12s\n")["skipped"], 2)
 
     def test_missing_and_empty_results_fail(self):
-        for kind, data in (("unittest", "Ran 0 tests in 0.0s\nOK\n"), ("node", "# tests 0\n"), ("vitest", "No test files found"), ("pytest", "no tests ran in 0.01s")):
+        for kind, data in (("unittest", "Ran 0 tests in 0.0s\nOK\nFT_UNITTEST_COUNTS total=0 passed=0 failed=0 skipped=0\n"), ("node", "# tests 0\n"), ("vitest", "No test files found"), ("pytest", "no tests ran in 0.01s")):
             with self.subTest(kind=kind), self.assertRaises(ReportError):
                 counts(kind, data)
 
-    def test_unexpected_success_counter_fails(self):
+    def test_unittest_rejects_unstructured_failure_summary(self):
         with self.assertRaises(ReportError):
             counts("unittest", "Ran 1 test in 0.1s\nFAILED (unexpected successes=1)\n")
+
+
+    def test_unittest_rejects_duplicate_and_inconsistent_counts(self):
+        valid = "FT_UNITTEST_COUNTS total=2 passed=1 failed=1 skipped=0\n"
+        for output in (valid + valid, valid.replace("passed=1", "passed=2"),
+                       "FT_UNITTEST_COUNTS unavailable\n", valid + "extra output\n"):
+            with self.subTest(output=output), self.assertRaises(ReportError):
+                counts("unittest", output)
+
+
+class MethodResultTests(unittest.TestCase):
+    def run_fixture(self, case):
+        output = io.StringIO()
+        result = MethodRunner(stream=output, verbosity=2).run(
+            unittest.defaultTestLoader.loadTestsFromTestCase(case))
+        return result, output.getvalue()
+
+    def test_multiple_subtest_failures_count_once(self):
+        class Fixture(unittest.TestCase):
+            def test_many(self):
+                for i in range(9):
+                    with self.subTest(i=i):
+                        self.fail("synthetic failure")
+                with self.subTest(kind="error"):
+                    raise RuntimeError("synthetic error")
+
+            def test_pass(self):
+                pass
+
+        result, output = self.run_fixture(Fixture)
+        self.assertEqual(len(result.failures), 9)
+        self.assertEqual(len(result.errors), 1)
+        self.assertFalse(result.wasSuccessful())
+        self.assertEqual(counts("unittest", output),
+                         {"total": 2, "passed": 1, "failed": 1, "skipped": 0})
+
+    def test_skipped_subtests_count_once_and_failure_dominates(self):
+        class Fixture(unittest.TestCase):
+            def test_skips(self):
+                for i in range(3):
+                    with self.subTest(i=i):
+                        self.skipTest("synthetic skip")
+
+            def test_mixed(self):
+                with self.subTest(kind="skip"):
+                    self.skipTest("synthetic skip")
+                with self.subTest(kind="fail"):
+                    self.fail("synthetic failure")
+
+            @unittest.skip("synthetic skip")
+            def test_whole_skip(self):
+                pass
+
+        _, output = self.run_fixture(Fixture)
+        self.assertEqual(counts("unittest", output),
+                         {"total": 3, "passed": 0, "failed": 1, "skipped": 2})
+
+    def test_expected_failure_and_unexpected_success_remain_failures(self):
+        class Fixture(unittest.TestCase):
+            @unittest.expectedFailure
+            def test_expected(self):
+                self.fail("synthetic failure")
+
+            @unittest.expectedFailure
+            def test_unexpected(self):
+                pass
+
+        _, output = self.run_fixture(Fixture)
+        self.assertEqual(counts("unittest", output),
+                         {"total": 2, "passed": 0, "failed": 2, "skipped": 0})
+
+    def test_fixture_error_or_skip_refuses_method_counts(self):
+        for error in (RuntimeError, unittest.SkipTest):
+            class Fixture(unittest.TestCase):
+                @classmethod
+                def setUpClass(cls):
+                    raise error("synthetic fixture error")
+
+                def test_never_runs(self):
+                    pass
+
+            with self.subTest(error=error):
+                result, output = self.run_fixture(Fixture)
+                self.assertIsNone(result.method_counts())
+                self.assertIn("FT_UNITTEST_COUNTS unavailable", output)
+                with self.assertRaises(ReportError):
+                    counts("unittest", output)
+
+    def test_fixture_teardown_error_after_pass_refuses_counts(self):
+        class Fixture(unittest.TestCase):
+            def test_pass(self):
+                pass
+
+            @classmethod
+            def tearDownClass(cls):
+                raise RuntimeError("synthetic teardown error")
+
+        result, output = self.run_fixture(Fixture)
+        self.assertEqual(result.testsRun, 1)
+        self.assertFalse(result.wasSuccessful())
+        self.assertIsNone(result.method_counts())
+        with self.assertRaises(ReportError):
+            counts("unittest", output)
+
+    def test_cli_discovery_and_explicit_names_preserve_exit_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "test_fixture.py").write_text(
+                "import unittest\n"
+                "class Fixture(unittest.TestCase):\n"
+                "    def test_pass(self): pass\n"
+                "    def test_fail(self):\n"
+                "        for i in range(3):\n"
+                "            with self.subTest(i=i): self.fail('synthetic')\n"
+                "    def test_skip(self): self.skipTest('synthetic')\n"
+            )
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join((
+                str(Path(__file__).resolve().parents[2]), str(root))),
+                PYTHONDONTWRITEBYTECODE="1")
+            for args, code, expected in (
+                (["discover", "-s", directory, "-p", "test_*.py", "-v"], 1, (3, 1, 1, 1)),
+                (["-v", "test_fixture.Fixture.test_pass"], 0, (1, 1, 0, 0)),
+                (["-v", "test_fixture.Fixture.test_skip"], 1, (1, 0, 0, 1)),
+            ):
+                with self.subTest(args=args):
+                    proc = subprocess.run([sys.executable, "-u", "-m",
+                                           "scripts.testing.unittest_report", *args],
+                                          cwd=root, env=env, stdout=subprocess.PIPE,
+                                          stderr=subprocess.STDOUT, text=True, timeout=10)
+                    self.assertEqual(proc.returncode, code, proc.stdout)
+                    self.assertEqual(counts("unittest", proc.stdout),
+                                     dict(zip(("total", "passed", "failed", "skipped"), expected)))
 
 
 class SnapshotTests(unittest.TestCase):
@@ -345,11 +478,31 @@ class ExecutionTests(unittest.TestCase):
         temp = self.root / "temp"
         temp.mkdir()
         runner = Runner(self.root, "all", report, temp, "a" * 32)
-        with patch("scripts.testing.runner.execute", return_value=(0, "Ran 2 tests in 0.1s\nOK (skipped=1)\n")), contextlib.redirect_stdout(io.StringIO()):
+        with patch("scripts.testing.runner.execute", return_value=(0, "Ran 2 tests in 0.1s\nOK (skipped=1)\nFT_UNITTEST_COUNTS total=2 passed=1 failed=0 skipped=1\n")), contextlib.redirect_stdout(io.StringIO()):
             self.assertFalse(runner.step("sample", lambda: runner.cmd(["python"], kind="unittest"), 1, 1))
         data = json.loads((report / "report.json").read_text())
         self.assertEqual(data["results"][0]["status"], "FAIL")
         self.assertEqual(data["results"][0]["counts"]["skipped"], 1)
+
+    def test_non_counted_profile_omits_zero_over_zero(self):
+        report = self.root / "reports"
+        report.mkdir()
+        temp = self.root / "temp"
+        temp.mkdir()
+        runner = Runner(self.root, "acl", report, temp, "a" * 32)
+        runner.docker.preflight = Mock()
+        runner.docker.cleanup = Mock(return_value=[])
+        with patch("scripts.testing.runner.copy_snapshot", return_value={}), \
+             patch("scripts.testing.runner.test_inventory", return_value=[]), \
+             patch.object(runner, "dispatch"), \
+             contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(runner.run(), 0)
+        self.assertIn("RESULT: PASSED — 2/2 suites", output.getvalue())
+        self.assertIn("Individual test counts: not available for this run", output.getvalue())
+        self.assertNotIn("0/0 counted tests", output.getvalue())
+        data = json.loads((report / "report.json").read_text())
+        self.assertEqual(data["suites_with_counts"], 0)
+        self.assertTrue(all(r["counts"] is None for r in data["results"]))
 
     def test_progress_runner_continues_after_failure(self):
         report = self.root / "reports"

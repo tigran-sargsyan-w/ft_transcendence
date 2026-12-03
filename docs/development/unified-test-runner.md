@@ -125,9 +125,16 @@ order is recorded by `started_at` in the report). `started_at` and `finished_at`
 are ISO 8601 UTC timestamps; `finished_at` remains null while running or if the
 process is terminated before it can finalize. Existing reports retain their
 original paths; no automatic migration or deletion is performed.
-Test counts are parsed from the frameworks' summaries; non-counted checks
-(builds, syntax, Compose, ACL, WAF, promtool) have suite results, not invented
-assertion counts. Any failed command, missing summary, unexpected skip or cleanup
+Test counts are parsed from the frameworks' summaries. The unittest adapter
+uses a structured result per started test method: multiple failing subtests count
+as one failed method, and a failure dominates a skipped subtest. Expected failures
+and unexpected successes remain failures under the strict runner policy. Native
+unittest output retains every failure and traceback. Fixture errors or skips
+outside a started method make numeric counts unavailable and fail the suite.
+Non-counted checks (builds, syntax, Compose, ACL, WAF, promtool) have suite
+results, not invented assertion counts. The report retains `counted_tests` and
+adds `suites_with_counts`; when no counts are available the terminal omits 0/0.
+Any failed command, missing summary, unexpected skip or cleanup
 failure is nonzero. A failed preflight/interruption marks remaining suites
 `NOT RUN`. A failed dependency image preparation is not reported as a passed
 suite. Subsequent independent suites still run when possible. Inspect suite logs

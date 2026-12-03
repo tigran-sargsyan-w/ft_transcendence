@@ -116,7 +116,7 @@ class Runner:
         self.cmd([*args, image, *argv], kind=kind, timeout=timeout)
 
     def unittest(self, folder):
-        self.infra("python", "-m", "unittest", "discover", "-s", folder, "-p", "test_*.py", "-v", kind="unittest")
+        self.infra("python", "-m", "scripts.testing.unittest_report", "discover", "-s", folder, "-p", "test_*.py", "-v", kind="unittest")
 
     def e2e(self):
         # Prepare images before starting the private database; no published ports.
@@ -231,7 +231,7 @@ class Runner:
             files = sorted(p.stem for p in (self.source / "tests/dev").glob("test_*.py") if p.name != "test_windows_ca_trust.py")
             if not files:
                 raise ExecutionError("No legacy Linux tests discovered")
-            self.infra("python", "-m", "unittest", "-v", *files, kind="unittest", pythonpath="/repo:/repo/tests/dev")
+            self.infra("python", "-m", "scripts.testing.unittest_report", "-v", *files, kind="unittest", pythonpath="/repo:/repo/tests/dev")
         elif name == "benchmarks":
             self.unittest("tests/benchmarks")
         elif name == "vault":
@@ -351,10 +351,15 @@ class Runner:
             self.report["status"] = "interrupted" if interrupted else "passed" if success else "failed"
             sums = {k: sum(r["counts"][k] for r in self.report["results"] if r.get("counts")) for k in ("total", "passed", "failed", "skipped")}
             self.report["counted_tests"] = sums
+            self.report["suites_with_counts"] = sum(r.get("counts") is not None for r in self.report["results"])
             self.report["finished_at"] = datetime.now(timezone.utc).isoformat()
             self.save()
             passed_suites = sum(r["status"] == "PASS" for r in self.report["results"])
-            print(f"\nRESULT: {self.report['status'].upper()} — {passed_suites}/{len(planned)} suites; {sums['passed']}/{sums['total']} counted tests passed", flush=True)
+            suffix = (f"; {sums['passed']}/{sums['total']} counted tests passed"
+                      if self.report["suites_with_counts"] else "")
+            print(f"\nRESULT: {self.report['status'].upper()} — {passed_suites}/{len(planned)} suites{suffix}", flush=True)
+            if not self.report["suites_with_counts"]:
+                print("Individual test counts: not available for this run", flush=True)
             for exclusion in self.report["platform_exclusions"]:
                 print(f"EXCLUDED: {exclusion}")
             for error in self.report["cleanup_errors"]:
