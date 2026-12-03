@@ -26,6 +26,7 @@ def valid(*, running=True, health="healthy"):
             "Image": backend.EXPECTED_IMAGE,
             "User": "10001:20000",
             "Env": ["DATABASE_URL_FILE=" + backend.DATABASE_FILE,
+                    "TWO_FACTOR_ENCRYPTION_KEY_FILE=" + backend.TWO_FACTOR_KEY_FILE,
                     "GRAPH_ENGINE_URL=http://graph-engine:8000"],
             "Cmd": ["sh", "-ec", "sh scripts/wait-for-database-secret.sh; exec npm run start:prod"],
         },
@@ -47,6 +48,14 @@ def valid(*, running=True, health="healthy"):
 
 
 class BackendTests(unittest.TestCase):
+    def setUp(self):
+        # Offline fixtures must never depend on the operator's registered ID.
+        from dataclasses import replace
+        config = replace(backend.pg.configuration.load(), github_client_id="")
+        mock = patch.object(backend.pg.configuration, "load", return_value=config)
+        mock.start()
+        self.addCleanup(mock.stop)
+
     def test_valid_identity(self):
         self.assertIsNotNone(backend.verify_identity(valid()))
 
@@ -142,6 +151,21 @@ class BackendTests(unittest.TestCase):
 
     def test_no_environment_vault_token(self):
         item = valid(); item["Config"]["Env"].append("VAULT_TOKEN=supersecret")
+        with self.assertRaises(backend.BackendBootstrapError):
+            backend.verify_identity(item)
+
+    def test_2fa_key_path_and_legacy_upgrade(self):
+        item = valid()
+        entries = item["Config"]["Env"]
+        entries.remove("TWO_FACTOR_ENCRYPTION_KEY_FILE=" + backend.TWO_FACTOR_KEY_FILE)
+        with self.assertRaises(backend.BackendBootstrapError):
+            backend.verify_identity(item)
+        backend.verify_identity(item, allow_legacy_2fa=True)
+        entries.append("TWO_FACTOR_ENCRYPTION_KEY_FILE=/wrong")
+        with self.assertRaises(backend.BackendBootstrapError):
+            backend.verify_identity(item, allow_legacy_2fa=True)
+        item = valid()
+        item["Config"]["Env"].append("TWO_FACTOR_ENCRYPTION_KEY=secret")
         with self.assertRaises(backend.BackendBootstrapError):
             backend.verify_identity(item)
 

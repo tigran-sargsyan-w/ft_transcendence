@@ -3,8 +3,16 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from '../../shared/prisma/prisma.module.js';
 import { AuthController } from './auth.controller.js';
+import { GithubProvider } from './github-provider.js';
+import { OAuthController } from './oauth.controller.js';
+import { OAuthFlowStore } from './oauth-flow.js';
+import { OAuthService } from './oauth.service.js';
 import { AuthService } from './auth.service.js';
 import { SessionGuard } from './session.guard.js';
+
+import { TwoFactorChallengeStore } from './two-factor-challenges.js';
+import { TwoFactorController } from './two-factor.controller.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 @Module({
   imports: [
@@ -15,8 +23,12 @@ import { SessionGuard } from './session.guard.js';
     // `trust proxy` or every client shares the proxy's IP.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: SessionGuard }],
+  controllers: [AuthController, OAuthController, TwoFactorController],
+  providers: [
+    AuthService, GithubProvider, OAuthFlowStore, OAuthService, TwoFactorService,
+    { provide: TwoFactorChallengeStore, useFactory: () => new TwoFactorChallengeStore() },
+    { provide: APP_GUARD, useClass: SessionGuard },
+  ],
   // The realtime gateway checks the session cookie of a handshake with it.
   exports: [AuthService],
 })

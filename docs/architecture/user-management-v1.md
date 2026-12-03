@@ -101,6 +101,10 @@ session details nor online status of strangers is disclosed.
 No schema migration or dependency is required. Search is backed by the
 existing PostgreSQL `users` table and Prisma client.
 
+Issue #196 adds a separate [Advanced Search endpoint](./advanced-search.md)
+with relationship filtering, selectable sorting and server-side pagination.
+The original endpoint and its validation/array response are retained.
+
 ### Friendship behavior
 
 **Proposal requiring backend-owner agreement:** A friendship request requires acceptance (rather than silently adding an unrelated account). Store one canonical unordered user pair; reject self-friending, duplicates and unauthorized accept/cancel attempts. Use database constraints and transactions for concurrency, and do not expose private email addresses.

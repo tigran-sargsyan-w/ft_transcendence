@@ -70,6 +70,8 @@ services:
 
     environment:
       GF_PATHS_LOGS: /var/lib/grafana/log
+      GF_SERVER_DOMAIN: ${DEV_DOMAIN:?Validated development domain required}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:?Validated Grafana URL required}
 
     volumes:
       - ./infra/monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
@@ -131,8 +133,14 @@ services:
     environment:
       GRAPH_ENGINE_URL: http://graph-engine:8000
       COLLECTOR_URL: http://collector:3001
-      APP_ORIGIN: ${APP_ORIGIN:-https://transcendence.test:8443}
+      APP_ORIGIN: ${APP_ORIGIN:?Validated development origin required}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:?Validated session lifetime required}
+      # HTTPS-only deployment: never accept an insecure cookie override here.
+      COOKIE_SECURE: "true"
       DATABASE_URL_FILE: /run/secrets/backend/database_url
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET_FILE: /run/secrets/backend/github_client_secret
+      TWO_FACTOR_ENCRYPTION_KEY_FILE: /run/secrets/backend/two_factor_encryption_key
 
     volumes:
       - ./backend/prisma:/app/prisma:ro
@@ -168,6 +176,8 @@ services:
         - -e
         - |
           (async () => {
+            const { readTwoFactorKey } = await import("./dist/modules/auth/two-factor-crypto.js");
+            readTwoFactorKey();
             const response = await fetch(
               "http://127.0.0.1:3000/api/v1/health",
               { signal: AbortSignal.timeout(3000) }
@@ -205,6 +215,7 @@ services:
       context: ./frontend
     environment:
       BACKEND_URL: http://backend:3000
+      DEV_DOMAIN: ${DEV_DOMAIN:?Validated development domain required}
     depends_on:
       - backend
     develop:
@@ -233,11 +244,13 @@ services:
     group_add:
       - "43043"
     ports:
-      - "127.0.0.1:8080:8080"
-      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:${DEV_HTTP_PORT:?Validated HTTP port required}:8080"
+      - "127.0.0.1:${DEV_HTTPS_PORT:?Validated HTTPS port required}:8443"
     environment:
       PORT: "8080"
       SSL_PORT: "8443"
+      DEV_DOMAIN: ${DEV_DOMAIN:?Validated development domain required}
+      DEV_HTTPS_PORT: ${DEV_HTTPS_PORT:?Validated HTTPS port required}
       SSL_CERT_FILE: /etc/nginx/certs/cert.pem
       SSL_CERT_KEY_FILE: /etc/nginx/certs/key.pem
       MODSEC_RULE_ENGINE: "On"
@@ -274,13 +287,14 @@ services:
         chmod 0700 /vault/runtime/agent
 
         rm -f /vault/runtime/agent/token
-        rm -f /vault/rendered/database_url
+        rm -f /vault/rendered/database_url /vault/rendered/github_client_secret /vault/rendered/two_factor_encryption_key
 
         exec vault agent -config=/vault/config/backend.hcl
 
     environment:
       VAULT_ADDR: https://vault:8200
       VAULT_CACERT: /vault/tls/ca.crt
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
 
     volumes:
       - ./infra/vault/agent/backend.hcl:/vault/config/backend.hcl:ro
@@ -309,7 +323,21 @@ services:
           test -s /vault/runtime/agent/token &&
           expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=database_url -mount=kv ft-transcendence/dev/backend 2>/dev/null)" &&
           actual="$$(cat /vault/rendered/database_url)" &&
-          test "$$actual" = "$$expected"
+          test "$$actual" = "$$expected" &&
+          { test -z "$$GITHUB_CLIENT_ID" ||
+          { test -s /vault/rendered/github_client_secret &&
+          test -r /vault/rendered/github_client_secret &&
+          oauth_id="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=client_id -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          test "$$oauth_id" = "$$GITHUB_CLIENT_ID" &&
+          oauth_expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=client_secret -mount=kv ft-transcendence/dev/oauth/github 2>/dev/null)" &&
+          oauth_actual="$$(cat /vault/rendered/github_client_secret)" &&
+          test "$$oauth_actual" = "$$oauth_expected"; }; } &&
+          test -s /vault/rendered/two_factor_encryption_key &&
+          test -r /vault/rendered/two_factor_encryption_key &&
+          key_expected="$$(VAULT_TOKEN="$$(cat /vault/runtime/agent/token)" vault kv get -field=encryption_key -mount=kv ft-transcendence/dev/auth/2fa 2>/dev/null)" &&
+          key_actual="$$(cat /vault/rendered/two_factor_encryption_key)" &&
+          test "$$key_actual" = "$$key_expected" &&
+          printf '%s' "$$key_actual" | grep -Eq '^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$$'
       interval: 10s
       timeout: 5s
       retries: 3

@@ -41,6 +41,7 @@ function gatewayWithRelay() {
     { changes$: EMPTY, status$: EMPTY } as never,
     presence as never,
     { changes$: changes.asObservable() } as never,
+    { changes$: EMPTY } as never,
   );
 
   // Nest sets `server` (`@WebSocketServer()`) before `afterInit`.

@@ -2,7 +2,7 @@
 
 **Status:** Backend implemented and tested; frontend integration pending.  
 **Source branch:** `feat/standard-user-management`  
-**API prefix:** `/api/v1` (use the existing same-origin API proxy; local HTTPS: `https://transcendence.test:8443`)
+**API prefix:** `/api/v1` (use the existing same-origin API proxy; local HTTPS: `https://localhost:8443`)
 
 ## 1. Authentication and response conventions
 
@@ -25,6 +25,9 @@ The search is case-insensitive, excludes the signed-in user, and returns only `{
 ```json
 { "data": [{ "id": "<user-uuid>", "displayName": "Bob", "avatarUrl": null }] }
 ```
+
+The Advanced Search UI uses the separate [advanced search contract](./advanced-search.md)
+(`GET /users/search`). The legacy array response above remains unchanged.
 
 ## 3. Avatar
 

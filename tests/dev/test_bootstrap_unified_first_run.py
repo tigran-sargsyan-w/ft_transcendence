@@ -24,7 +24,7 @@ class FirstRunRetryTests(unittest.TestCase):
             self.assertEqual(command.call_count, 1)
             sleep.assert_not_called()
 
-    def test_existing_unhealthy_container_preserves_retries(self):
+    def test_existing_unhealthy_unrelated_container_preserves_retries(self):
         with (
             patch.object(bootstrap, "command", return_value=False) as command,
             patch.object(
@@ -34,7 +34,7 @@ class FirstRunRetryTests(unittest.TestCase):
             patch.object(bootstrap.time, "sleep") as sleep,
         ):
             self.assertFalse(
-                bootstrap.checked("prometheus", first_run=True)
+                bootstrap.checked("nginx", first_run=True)
             )
             self.assertEqual(command.call_count, 3)
             self.assertEqual(sleep.call_count, 2)
@@ -47,7 +47,7 @@ class FirstRunRetryTests(unittest.TestCase):
             ) as missing,
             patch.object(bootstrap.time, "sleep") as sleep,
         ):
-            self.assertFalse(bootstrap.checked("prometheus"))
+            self.assertFalse(bootstrap.checked("nginx"))
             self.assertEqual(command.call_count, 3)
             self.assertEqual(sleep.call_count, 2)
             missing.assert_not_called()

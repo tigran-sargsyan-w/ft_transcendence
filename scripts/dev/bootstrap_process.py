@@ -11,9 +11,11 @@ import time
 if __package__:
     from .bootstrap_progress import Status
     from .bootstrap_images import IMAGES
+    from .bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 else:
     from bootstrap_progress import Status
     from bootstrap_images import IMAGES
+    from bootstrap_prometheus_policy import DIAGNOSTICS as PROMETHEUS_DIAGNOSTICS
 
 
 class InitializationCancelled(Exception):
@@ -65,6 +67,12 @@ NOTICES = {
         'WARNING: Recovery material exists but Vault container is missing; inspect existing state.',
     b'ERROR: Unknown untrusted local CA; use explicit host preparation after review':
         'ERROR: Unknown untrusted local CA; review using --prepare-host.',
+    b'ERROR: Unknown unrecorded local CA; review and run ca_trust setup':
+        'ERROR: Unknown application CA; review and run python3 -m scripts.dev.ca_trust setup.',
+    b'ERROR: Vault CA authorization missing; review and run setup --apply':
+        'ERROR: Unknown Vault CA; review and run python3 -m scripts.dev.vault_ca_trust setup --apply.',
+    b'ERROR: Vault CA differs from its authorization record; manual review required':
+        'ERROR: Vault CA identity differs from the recorded fingerprint; manual review required.',
     b'ERROR: Local CA differs from its initialization record':
         'ERROR: Local CA identity differs from the recorded fingerprint.',
     b'ERROR: Incomplete local CA; refusing replacement':
@@ -96,11 +104,12 @@ EVENTS = {
     "INFO: Starting Docker service": ("Start Docker daemon", Status.RUNNING),
     "RESULT: REQUIRED DOCKER IMAGES READY": ("Verify required images", Status.DONE),
     "KEEP: All required Docker images already available.": ("Reuse existing Docker images", Status.CACHED),
-    "PASS: Local transcendence.test domain": ("Verify development hostname", Status.DONE),
+    "PASS: Local development domain": ("Verify development hostname", Status.DONE),
     "PASS: Browser-facing Nginx TLS certificate": ("Verify browser TLS certificate", Status.DONE),
     "PASS: Local CA trust": ("Verify local CA trust", Status.DONE),
     "PASS: Dedicated Nginx TLS group and ACL": ("Verify Nginx TLS permissions", Status.DONE),
     "PASS: Existing Vault TLS chain, hostname and expiry": ("Verify Vault TLS", Status.DONE),
+    "PASS: Vault CA authorization and user-level NSS trust": ("Verify Vault CA trust", Status.DONE),
     "RESULT: HOST PREPARATION READY": ("Verify host preparation", Status.DONE),
     "PASS: Compose resource inventory and external network contract": ("Verify Compose resource inventory", Status.DONE),
     "RESULT: DOCKER RESOURCES READY (read-only)": ("Verify Docker resources", Status.DONE),
@@ -120,6 +129,10 @@ EVENTS = {
     "PRESERVED: Vault migrator database credential": ("Preserve migrator database credential", Status.CACHED),
     "CREATED: Vault backend database credential": ("Create backend database credential", Status.DONE),
     "CREATED: Vault migrator database credential": ("Create migrator database credential", Status.DONE),
+    "PRESERVED: Vault 2FA encryption key": ("Preserve 2FA encryption key", Status.CACHED),
+    "CREATED: Vault 2FA encryption key": ("Create 2FA encryption key", Status.DONE),
+    "PRESERVED: GitHub OAuth Vault credential": ("Preserve GitHub OAuth credential", Status.CACHED),
+    "CREATED: GitHub OAuth Vault credential": ("Create GitHub OAuth credential", Status.DONE),
     "PASS: Vault database credentials check verified": ("Verify Vault database credentials", Status.DONE),
     "PASS: Vault database credentials apply verified": ("Prepare Vault database credentials", Status.DONE),
     "PASS: Fresh PostgreSQL cluster initialized without persistent bootstrap password": ("Initialize PostgreSQL cluster", Status.DONE),
@@ -133,6 +146,7 @@ EVENTS = {
     "KEEP: Prisma migrations and PostgreSQL grants": ("Reuse existing Prisma migrations", Status.CACHED),
     "RESULT: PRISMA MIGRATIONS READY (read-only)": ("Verify Prisma migration history and grants", Status.DONE),
     "PASS: Backend UID/GID can read Vault-rendered DSN (content not displayed)": ("Verify backend credential access", Status.DONE),
+    "PASS: Backend UID/GID can read Vault-rendered DSN and 2FA key (contents not displayed)": ("Verify backend credential access", Status.DONE),
     "PASS: Backend Vault Agent healthy": ("Verify backend Vault Agent", Status.DONE),
     "PASS: NestJS /api/v1/health confirms PostgreSQL and migrations": ("Verify NestJS health", Status.DONE),
     "PASS: Vault-backed NestJS backend healthy": ("Verify NestJS health", Status.DONE),
@@ -141,7 +155,7 @@ EVENTS = {
     "PASS: Backend can reach Collector and Graph Engine": ("Verify backend service connectivity", Status.DONE),
     "PASS: React/Vite HTML, entry module and backend API proxy": ("Verify React frontend", Status.DONE),
     "PASS: Nginx TLS verified, Vite HTML/module and NestJS API via HTTPS": ("Verify Nginx HTTPS application routing", Status.DONE),
-    "PASS: Loopback HTTP 8080 redirects to HTTPS 8443": ("Verify HTTP to HTTPS redirect", Status.DONE),
+    "PASS: Loopback HTTP redirects to HTTPS": ("Verify HTTP to HTTPS redirect", Status.DONE),
     "RESULT: PROMETHEUS READY (read-only)": ("Verify Prometheus metrics readiness", Status.DONE),
     "RETRY: Prometheus HTTP readiness": ("Retry Prometheus metrics readiness", Status.RUNNING),
     "PASS: Prometheus HTTP readiness retry": ("Retry Prometheus metrics readiness", Status.DONE),
@@ -179,6 +193,12 @@ EVENTS.update({
     "PASS: Docker daemon started": ("Start Docker daemon", Status.DONE),
 })
 EVENTS = {line.encode("ascii"): event for line, event in EVENTS.items()}
+for line, notice in PROMETHEUS_DIAGNOSTICS.items():
+    if notice.startswith("WAIT:"):
+        EVENTS[line] = ("Retry Prometheus metrics readiness", Status.RUNNING)
+        NOTICES[line] = notice
+    elif notice.startswith("ERROR:"):
+        NOTICES[line] = notice
 for package in ("git", "make", "python3", "openssl", "curl", "ca-certificates",
                 "util-linux", "acl", "mkcert", "libnss3-tools", "Docker CLI",
                 "Docker Compose plugin", "Docker Buildx plugin"):
@@ -214,6 +234,15 @@ for image in IMAGES:
     EVENTS[("PASS: " + image).encode("ascii")] = ("Pull " + image, Status.DONE)
 
 SAFE_ERRORS = {
+    "ERROR: GitHub OAuth requires a foreground terminal; rerun make initialize",
+    "ERROR: Cannot disable terminal echo for GitHub OAuth; input refused",
+    "ERROR: GitHub OAuth secret input ended; rerun make initialize",
+    "ERROR: Invalid OAuth bootstrap secret format",
+    "ERROR: GitHub OAuth Client Secret missing; use make initialize",
+    "ERROR: OAuth secret helper unavailable",
+    "ERROR: OAuth secret helper failed; output withheld",
+    "ERROR: OAuth secret provisioning not verified",
+    "ERROR: Trusted OAuth helper or Vault CA missing",
     "ERROR: Host preparation incomplete",
     "ERROR: Docker resources incomplete",
     "ERROR: Grafana Vault Agent incomplete",
@@ -398,7 +427,7 @@ class ChildRunner:
 
     def run(self, argv, *, cwd, env=None, pass_fds=(), foreground=False,
             critical=False, probe=False, operation="Execute reviewed operation",
-            pause_for_auth=True, probe_guard_codes=()):
+            pause_for_auth=True, probe_guard_codes=(), pause_message=None):
         self.cancellation.check()
         diagnostics = Diagnostics()
         self.last_diagnostics = diagnostics
@@ -410,8 +439,12 @@ class ChildRunner:
         # Stream Python's reviewed messages promptly instead of at process exit.
         env = {**(os.environ if env is None else env), "PYTHONUNBUFFERED": "1"}
         paused = foreground and pause_for_auth
+        defer_steps = paused and pause_message is not None
         if paused:
-            self.progress.pause()
+            if pause_message is None:
+                self.progress.pause()
+            else:
+                self.progress.pause(pause_message)
         try:
             with subprocess.Popen(argv, cwd=cwd, env=env, pass_fds=pass_fds,
                                   stdin=subprocess.DEVNULL,
@@ -452,13 +485,18 @@ class ChildRunner:
                                 sel.unregister(key.fileobj)
                         for label, status in diagnostics.events:
                             reported_steps[label] = status
-                            self.progress.substep(label, status)
+                            if not defer_steps:
+                                self.progress.substep(label, status)
                         diagnostics.events.clear()
                         self.progress.refresh()
                     self.last_returncode = child.wait()
         finally:
             if paused:
                 self.progress.resume()
+        if defer_steps:
+            # Even verbose progress must not write over the hidden prompt.
+            for label, status in reported_steps.items():
+                self.progress.substep(label, status)
         for notice in diagnostics.notices:
             if self.verbose or not probe or not notice.startswith('ERROR:'):
                 self.progress.notice(notice)

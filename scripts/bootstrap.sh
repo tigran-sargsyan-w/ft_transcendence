@@ -42,8 +42,8 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --check-vault-ui-optional  Verify intended enabled/disabled gateway state.
   --prepare-vault-config  Configure Vault KV v2, ACL policies and AppRoles (no DB secrets).
   --check-vault-config    Authenticated read-only validation of Vault configuration.
-  --prepare-vault-secrets  Create missing PostgreSQL DSNs in Vault KV v2 (no overwrite).
-  --check-vault-secrets    Verify both Vault database secrets (read-only).
+  --prepare-vault-secrets  Create missing PostgreSQL DSNs and 2FA key; prompt for missing OAuth secret (no overwrite).
+  --check-vault-secrets    Verify Vault database secrets, 2FA key and configured OAuth secret (read-only).
   --prepare-postgres  Initialize and start PostgreSQL 18, without retaining an admin password.
   --check-postgres    Read-only PostgreSQL container, auth and health verification.
   --prepare-postgres-roles  Initially provision backend/migrator roles from Vault DSNs.
@@ -58,7 +58,7 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --check-support-services    Check their networks, mounts and HTTP readiness.
   --prepare-frontend       Build/start ONLY React/Vite frontend, without Nginx.
   --check-frontend         Verify frontend Compose identity and local HTTP/API proxy.
-  --prepare-nginx          Start only trusted Nginx on loopback 8080/8443 (HTTPS).
+  --prepare-nginx          Start only trusted Nginx on configured loopback ports.
   --check-nginx            Verify Nginx identity, TLS, redirect and HTTPS routes.
   --prepare-prometheus     Explicitly create/start only trusted Prometheus.
   --check-prometheus       Read-only Prometheus identity and readiness verification.
@@ -73,8 +73,11 @@ Usage: ./scripts/bootstrap.sh [--initialize|--start|--recover|--check-all|--heal
   --upgrade-waf            One-time confirmed upgrade of ONLY legacy Nginx to WAF.
   --help          Show this message.
 
---initialize authorizes guarded development provisioning without prompts; --start
-never creates new Vault, database, credentials, or applies new migrations.
+--initialize authorizes guarded development provisioning without approval prompts.
+A missing configured GitHub Client Secret requires hidden input at the terminal.
+The 2FA encryption key is provisioned automatically on first installation.
+If an enrolled deployment loses its key, stop and restore the original; do not provision a replacement.
+--start never creates new Vault, database, credentials, or applies new migrations.
 After reboot use --recover in a terminal; shares are entered at hidden Vault
 CLI prompts, never as command arguments or Compose environment variables.
 Do not use raw Docker Compose `up` or `make up` to bypass these guards.
@@ -142,6 +145,11 @@ if [[ -n ${FT_DEV_TLS_DIR:-} && ${FT_DEV_TLS_DIR%/} != "${TLS_DIR%/}" ]]; then
 fi
 export FT_DEV_TLS_DIR="$TLS_DIR"
 
+# The new shared NSS adapter is native Linux only. Preserve legacy WSL trust.
+kernel_release=$(uname -r) || fail "Cannot determine kernel release"
+NATIVE_CA_TRUST=1
+if [[ ${kernel_release,,} == *microsoft* ]]; then NATIVE_CA_TRUST=0; fi
+
 # Never follow an unexpected symbolic link to host key material.
 for path in "$TLS_DIR" "$CA_DIR" \
   "$TLS_DIR/ca.crt" "$TLS_DIR/vault.crt" "$TLS_DIR/vault.key" \
@@ -163,7 +171,7 @@ vault_tls_status() {
     return 1
   fi
   (( present == 4 )) || fail "Incomplete Vault TLS state: refuse to overwrite or regenerate keys"
-  openssl verify -purpose sslserver -verify_hostname vault \
+  openssl verify -no-CApath -no-CAstore -purpose sslserver -verify_hostname vault \
     -CAfile "$TLS_DIR/ca.crt" "$TLS_DIR/vault.crt" >/dev/null 2>&1 \
     || fail "Vault TLS certificate validation failed"
   openssl x509 -in "$TLS_DIR/vault.crt" -noout -checkend 0 >/dev/null 2>&1 \
@@ -176,9 +184,9 @@ host_check() {
   local missing=0
   say "=== Local host setup ==="
   if python3 -m scripts.dev.domains check >/dev/null 2>&1; then
-    say "PASS: Local transcendence.test domain"
+    say "PASS: Local development domain"
   else
-    say "TODO: Local transcendence.test domain"
+    say "TODO: Local development domain"
     missing=1
   fi
   if python3 -m scripts.dev.certificates check >/dev/null 2>&1; then
@@ -199,7 +207,18 @@ host_check() {
     say "TODO: Dedicated Nginx TLS group and ACL"
     missing=1
   fi
-  if vault_tls_status; then :; else missing=1; fi
+  if vault_tls_status; then
+    if (( NATIVE_CA_TRUST )); then
+      if python3 -m scripts.dev.vault_ca_trust check-authorized >/dev/null 2>&1; then
+        say "PASS: Vault CA authorization and user-level NSS trust"
+      else
+        say "TODO: Vault CA trust; inspect python3 -m scripts.dev.vault_ca_trust check-authorized"
+        missing=1
+      fi
+    fi
+  else
+    missing=1
+  fi
   (( missing == 0 ))
 }
 
@@ -440,7 +459,7 @@ case "$MODE" in
     python3 scripts/dev/bootstrap_frontend.py check || fail "Frontend is not ready"
     python3 scripts/dev/bootstrap_nginx.py plan
     say ""
-    say "This stage starts ONLY Nginx on 127.0.0.1:8080/8443."
+    say "This stage starts ONLY Nginx on configured loopback ports."
     say "It verifies the existing mkcert TLS chain without generating/replacing keys."
     say "Existing trusted containers are preserved and NEVER recreated."
     say "No Vault, PostgreSQL, migrations or application services are changed."
@@ -563,12 +582,14 @@ case "$MODE" in
     python3 scripts/dev/bootstrap_vault_config.py check || fail "Vault configuration incomplete"
     python3 scripts/dev/bootstrap_vault_secrets.py plan
     say ""
-    say "This stage creates ONLY missing backend/migrator PostgreSQL DSNs in Vault KV v2."
+    say "This stage creates missing backend/migrator PostgreSQL DSNs and the 2FA encryption key in Vault KV v2."
     say "Credentials are generated inside a temporary private-network helper container."
-    say "Existing valid database secrets will never be rotated or replaced."
+    say "A missing configured GitHub Client Secret is requested with hidden terminal input."
+    say "Existing valid secrets will never be rotated or replaced."
+    say "If an enrolled deployment has lost its 2FA key, stop and restore the original instead."
     say "No PostgreSQL or application containers are started."
-    stage_confirm "Create missing PostgreSQL secrets in Vault on this VM?" || fail "Cancelled"
-    python3 scripts/dev/bootstrap_vault_secrets.py apply
+    stage_confirm "Prepare missing database, 2FA and configured OAuth secrets in Vault on this VM?" || fail "Cancelled"
+    exec python3 scripts/dev/bootstrap_vault_secrets.py apply
     ;;
   --check-vault-config)
     python3 scripts/dev/bootstrap_vault_config.py check
@@ -589,6 +610,9 @@ case "$MODE" in
     say "This stage can modify /etc/hosts, local CA trust and local TLS files."
     say "It does not create/start Docker containers, networks or volumes."
     stage_confirm "Prepare local domain and TLS on this VM?" || fail "Cancelled; no preparation started"
+    if (( NATIVE_CA_TRUST )); then
+      python3 -m scripts.dev.vault_ca_trust preflight
+    fi
     if (( INITIALIZE_STAGE )); then
       python3 -m scripts.dev.bootstrap_linux_ca
       python3 -m scripts.dev.nginx_tls_access apply
@@ -598,7 +622,9 @@ case "$MODE" in
       python3 -m scripts.dev.nginx_tls_access apply
       python3 -m scripts.dev.ca_trust setup
     fi
-    if vault_tls_status; then
+    if (( NATIVE_CA_TRUST )); then
+      python3 -m scripts.dev.vault_ca_trust prepare
+    elif vault_tls_status; then
       say "KEEP: Existing valid Vault TLS material"
     else
       say "=== Initialize new local Vault CA and certificate ==="

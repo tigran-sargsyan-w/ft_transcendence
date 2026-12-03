@@ -1,12 +1,13 @@
 .DEFAULT_GOAL := up
 
 PYTHON ?= python3
-COMPOSE := docker compose -f compose.yml
+COMPOSE := $(PYTHON) -m scripts.dev.configuration compose -f compose.yml
 BOOTSTRAP := ./scripts/bootstrap.sh
 
 .PHONY: up start initialize recover health check-all plan acceptance \
         setup check down clean domain-cleanup cert-cleanup trust-uninstall \
-        vault-ui-enable vault-ui-disable vault-ui-status
+        vault-ui-enable vault-ui-disable vault-ui-status \
+        prisma-ui-enable prisma-ui-disable prisma-ui-status
 
 # Default entry point: use the guarded Vault-only startup, never raw Compose up.
 up start:
@@ -43,6 +44,16 @@ vault-ui-disable:
 
 vault-ui-status:
 	$(PYTHON) scripts/dev/bootstrap_vault_ui.py status --progress
+
+# Optional development database UI; never provisions the database.
+prisma-ui-enable:
+	$(PYTHON) scripts/dev/bootstrap_prisma_ui.py enable
+
+prisma-ui-disable:
+	$(PYTHON) scripts/dev/bootstrap_prisma_ui.py disable
+
+prisma-ui-status:
+	$(PYTHON) scripts/dev/bootstrap_prisma_ui.py status
 
 # Legacy host-only helpers (not a substitute for --initialize).
 setup:
@@ -133,7 +144,9 @@ demo-down:
 # By default show real Graph Engine summaries; EMAIL skips the email prompt.
 # Passwords are still entered interactively and are never passed as arguments.
 demo-watch:
-	@if [ -n "$$EMAIL" ]; then \
+	@ca_root=$$(mkcert -CAROOT) && [ -n "$$ca_root" ] && [ -s "$$ca_root/rootCA.pem" ] || { echo "ERROR: Application CA unavailable" >&2; exit 1; }; \
+	export NODE_EXTRA_CA_CERTS="$$ca_root/rootCA.pem"; \
+	if [ -n "$$EMAIL" ]; then \
 		node $(DEMO_WATCH) --analyze --email "$$EMAIL"; \
 	else \
 		node $(DEMO_WATCH) --analyze; \
@@ -141,7 +154,9 @@ demo-watch:
 
 # Plain Socket.IO observation, useful when testing two independent sessions.
 demo-watch-plain:
-	@if [ -n "$$EMAIL" ]; then \
+	@ca_root=$$(mkcert -CAROOT) && [ -n "$$ca_root" ] && [ -s "$$ca_root/rootCA.pem" ] || { echo "ERROR: Application CA unavailable" >&2; exit 1; }; \
+	export NODE_EXTRA_CA_CERTS="$$ca_root/rootCA.pem"; \
+	if [ -n "$$EMAIL" ]; then \
 		node $(DEMO_WATCH) --email "$$EMAIL"; \
 	else \
 		node $(DEMO_WATCH); \
@@ -154,3 +169,11 @@ demo-test:
 	bash -n $(DEMO_SCRIPT)
 	node --check $(DEMO_WATCH)
 	node --check backend/scripts/demo-watch-format.mjs
+
+# Explicit local user-interaction demo data; independent of Demo Lab.
+.PHONY: demo-seed demo-seed-status
+demo-seed:
+	$(PYTHON) -m scripts.dev.demo_seed seed
+
+demo-seed-status:
+	$(PYTHON) -m scripts.dev.demo_seed status
