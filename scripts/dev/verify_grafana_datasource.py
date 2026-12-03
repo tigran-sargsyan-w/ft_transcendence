@@ -9,6 +9,7 @@ metric samples through the trusted HTTPS gateway.
 import argparse
 import copy
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -401,6 +402,9 @@ def isolated():
 
     name = "ft-waf-datasource-test-" + uuid.uuid4().hex[:10]
 
+    run_id = os.environ.get("FT_TEST_RUN_ID", uuid.uuid4().hex)
+    require(re.fullmatch(r"[a-f0-9]{32}", run_id) is not None, "Invalid test run ID.")
+
     def request(payload, path):
         return parse_response(docker(
             "exec", name,
@@ -433,6 +437,7 @@ def isolated():
                 "--no-healthcheck",
                 "--name", name,
                 "--label", f"{LABEL}={name}",
+                "--label", f"ft.testing.run={run_id}",
                 "--env", "PORT=8080",
                 *policy,
                 "--mount",

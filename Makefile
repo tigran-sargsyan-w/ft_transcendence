@@ -177,3 +177,31 @@ demo-seed:
 
 demo-seed-status:
 	$(PYTHON) -m scripts.dev.demo_seed status
+
+# Local regression runner; does not start/update the deployed application.
+# Keep the existing default goal and demo-test semantics unchanged.
+TEST_RUNNER := $(PYTHON) -m scripts.testing.runner
+.PHONY: test test-all test-quick test-frontend test-backend test-e2e \
+        test-collector test-graph-engine test-infra test-acl test-monitoring \
+        test-demo test-plan test-help test-live test-full
+
+test test-all:
+	$(TEST_RUNNER) all
+
+test-quick:
+	$(TEST_RUNNER) quick
+
+test-frontend test-backend test-e2e test-collector test-graph-engine test-infra test-acl test-monitoring test-demo:
+	$(TEST_RUNNER) $(@:test-%=%)
+
+test-plan:
+	$(TEST_RUNNER) all --plan
+
+test-help:
+	$(TEST_RUNNER) --help
+
+test-live:
+	$(TEST_RUNNER) live
+
+test-full:
+	$(TEST_RUNNER) full
