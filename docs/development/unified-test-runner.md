@@ -1,8 +1,10 @@
 # Unified Test Runner (issue #202)
 
 Native Linux is the supported development/evaluation platform. The runner is a
-local regression entry point, not a deployment mechanism. Existing GitHub
-Actions CI remains independent and unchanged.
+shared local and CI regression entry point, not a deployment mechanism.
+GitHub Actions uses the same component profiles through Unified CI (issue #204).
+See [CI pipeline](../architecture/ci-pipeline.md) for the matrix, normalized
+reports, mandatory quality gate and hosted acceptance results.
 
 ## Commands
 
@@ -30,6 +32,23 @@ Run from the root of the checkout as an ordinary user:
 `make test` does not mean `make up`. `make` with no arguments still starts the
 existing guarded application workflow. `make demo-test` retains its existing
 meaning; `make test-demo` is the isolated runner equivalent.
+
+## Local and CI relationship
+
+`make test` executes all source suites sequentially. Unified CI derives a
+component matrix from `scripts/testing/suites.py` using `scripts.testing.ci_plan`
+and executes each profile on its own hosted runner. Inspect the CI plan without
+starting Docker:
+
+```sh
+python3 -m scripts.testing.ci_plan | python3 -m json.tool
+```
+
+The ordinary CI workflow excludes live runtime profiles. Its successful aggregate
+quality gate requires all registered source suites and consistent reports for the
+same checkout. Local dirty-tree testing and hosted PR merge-revision testing
+are intentionally distinct. See the CI pipeline guide for report diagnostics and
+how to extend the registry.
 
 ## Prerequisites and first run
 
@@ -224,8 +243,10 @@ restart counters and states remained unchanged.
 
 ### Remaining verification boundaries
 
-- A separate clean-environment run with the application stopped and Vault
-  stopped or sealed has not yet been performed.
+- The local results above predate issue #204. Subsequent hosted clean-environment
+  acceptance verified the source regression without running application or Vault
+  containers; see [CI acceptance evidence](../architecture/ci-pipeline.md#verified-migration-acceptance-2026-12-03).
+  This does not certify local stopped/sealed runtime recovery.
 - GitHub Actions CI and peer review remain merge requirements.
 - Live checks validate the deployed runtime, not source/image revision
   equivalence.
