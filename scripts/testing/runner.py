@@ -151,15 +151,26 @@ class Runner:
                   image, "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], kind="pytest")
 
     def static(self):
-        self.infra("sh", "-ec", r'''
+        self.infra("bash", "-euo", "pipefail", "-c", r'''
             bash -n scripts/bootstrap.sh
             bash -n scripts/install-deps.sh
             for script in infra/vault/scripts/*.sh infra/vault/server/*.sh; do
                 if head -n 1 "$script" | grep -q bash; then bash -n "$script"; else sh -n "$script"; fi
             done
             python -c 'import ast,pathlib; paths=sorted(pathlib.Path("infra/postgres").glob("*.py")); assert paths; [ast.parse(p.read_text(encoding="utf-8"),filename=str(p)) for p in paths]'
+            # Preserve the former CI's explicit Vault bytecode compilation checks
+            # without writing __pycache__ into the read-only source snapshot.
+            python -c 'import sys; from pathlib import Path; [compile(p.read_bytes(), str(p), "exec", dont_inherit=True) for p in map(Path, sys.argv[1:])]' \
+                infra/vault/scripts/rotate-approle.py \
+                infra/vault/scripts/test_rotate_approle.py \
+                infra/vault/cleanroom/preflight.py \
+                infra/vault/scripts/check-readiness.py \
+                infra/vault/scripts/test_check_readiness.py \
+                infra/vault/scripts/dev-unseal.py \
+                infra/vault/scripts/dev_unseal_workflow.py
             for dashboard in infra/monitoring/grafana/dashboards/*.json; do python -m json.tool "$dashboard" >/dev/null; done
             export FT_DEV_TLS_DIR=/tmp/ft-test-tls POSTGRES_USER=transcendence_ci POSTGRES_DB=transcendence_ci POSTGRES_PASSWORD=placeholder_for_ci_only
+            python -m scripts.dev.configuration compose -f compose.yml config --quiet
             python -m scripts.dev.configuration compose --profile "*" -f compose.yml config --quiet
             python -m scripts.dev.configuration compose -f compose.yml config --services | grep -qx graph-engine
             docker compose --env-file /dev/null --profile "*" -f infra/vault/server/compose.yml config --quiet
