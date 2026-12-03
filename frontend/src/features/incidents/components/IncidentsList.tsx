@@ -89,7 +89,7 @@ export const IncidentsList = ({
                 <TableCell>
                   {formatElapsedSince(incident.startedAt, incident.resolvedAt)}
                 </TableCell>
-                <TableCell>{incident.commander?.displayName}</TableCell>
+                <TableCell>{incident.commander.displayName}</TableCell>
                 <TableCell>
                   {getServicesLabel(mockTopology, incident.seedNodeIds).map(
                     (service) => (

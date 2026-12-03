@@ -12,15 +12,8 @@ export interface IncidentSummary {
   environmentId: string;
   startedAt: string;
   resolvedAt: string | null;
-  commander: UserRef | null;
+  commander: UserRef; // always set: the creator by default
   seedNodeIds: string[]; // services at the origin of the incident
-}
-
-export type IncidentRole = "commander" | "responder" | "observer";
-
-export interface IncidentParticipant {
-  user: UserRef;
-  role: IncidentRole;
 }
 
 export interface IncidentStatusChange {
@@ -30,7 +23,7 @@ export interface IncidentStatusChange {
 
 export interface Incident extends IncidentSummary {
   version: number;
-  participants: IncidentParticipant[];
+  participants: UserRef[];
   statusHistory: IncidentStatusChange[];
-  myRole: IncidentRole | null;
+  myRole: null; // v1: no incident roles
 }

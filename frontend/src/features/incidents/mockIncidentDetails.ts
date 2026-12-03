@@ -20,34 +20,34 @@ export const mockIncidentDetails: Incident[] = [
     ...summaryOf("inc-0043"),
     version: 2,
     participants: [
-      { user: users.nathan, role: "commander" },
-      { user: users.pa, role: "responder" },
-      { user: users.camille, role: "observer" },
+      users.nathan,
+      users.pa,
+      users.camille,
     ],
     statusHistory: [{ status: "open", at: "2026-11-09T10:05:00Z" }],
-    myRole: "responder",
+    myRole: null,
   },
   {
     ...summaryOf("inc-0042"),
     version: 5,
     participants: [
-      { user: users.nathan, role: "commander" },
-      { user: users.tigran, role: "responder" },
-      { user: users.pa, role: "responder" },
-      { user: users.camille, role: "observer" },
+      users.nathan,
+      users.tigran,
+      users.pa,
+      users.camille,
     ],
     statusHistory: [
       { status: "open", at: "2026-11-09T08:12:00Z" },
       { status: "investigating", at: "2026-11-09T08:20:00Z" },
     ],
-    myRole: "responder",
+    myRole: null,
   },
   {
     ...summaryOf("inc-0041"),
     version: 3,
     participants: [
-      { user: users.camille, role: "commander" },
-      { user: users.nathan, role: "responder" },
+      users.camille,
+      users.nathan,
     ],
     statusHistory: [
       { status: "open", at: "2026-11-09T06:47:00Z" },
@@ -58,22 +58,22 @@ export const mockIncidentDetails: Incident[] = [
   {
     ...summaryOf("inc-0040"),
     version: 1,
-    participants: [{ user: users.pa, role: "commander" }],
+    participants: [users.pa],
     statusHistory: [{ status: "open", at: "2026-11-09T09:30:00Z" }],
-    myRole: "commander",
+    myRole: null,
   },
   {
     ...summaryOf("inc-0039"),
     version: 4,
     participants: [
-      { user: users.tigran, role: "commander" },
-      { user: users.pa, role: "observer" },
+      users.tigran,
+      users.pa,
     ],
     statusHistory: [
       { status: "open", at: "2026-11-08T14:05:00Z" },
       { status: "investigating", at: "2026-11-08T14:12:00Z" },
       { status: "resolved", at: "2026-11-08T15:20:00Z" },
     ],
-    myRole: "observer",
+    myRole: null,
   },
 ];

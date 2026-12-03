@@ -53,7 +53,10 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
           <IncidentTimeline />
         </div>
         <div className="flex flex-col flex-2/5 gap-4">
-          <IncidentParticipants participants={incident.participants} />
+          <IncidentParticipants
+            participants={incident.participants}
+            commander={incident.commander}
+          />
           <Runbook />
           <IncidentChat />
         </div>

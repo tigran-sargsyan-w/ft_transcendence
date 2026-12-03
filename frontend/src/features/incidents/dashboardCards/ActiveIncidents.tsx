@@ -54,7 +54,7 @@ export const ActiveIncidents = ({ incidents }: ActiveIncidentsProps) => {
                 {formatElapsedSince(i.startedAt, i.resolvedAt)}
               </TableCell>
               <TableCell className="hidden md:table-cell">
-                {i.commander?.displayName}
+                {i.commander.displayName}
               </TableCell>
             </TableRow>
           ))}

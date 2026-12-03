@@ -1,14 +1,18 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { IncidentParticipant } from "../type";
+import type { UserRef } from "@/types/user";
 import { ParticipantItemList } from "./ParticipantItemList";
 
 interface IncidentParticipantsProps {
-  participants: IncidentParticipant[];
+  participants: UserRef[];
+  commander: UserRef;
 }
 
 export const IncidentParticipants = ({
   participants,
+  commander,
 }: IncidentParticipantsProps) => {
+  const others = participants.filter((user) => user.id !== commander.id);
+
   return (
     <Card>
       <CardHeader>
@@ -16,11 +20,9 @@ export const IncidentParticipants = ({
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-2">
-          {participants.map((participant) => (
-            <ParticipantItemList
-              key={participant.user.id}
-              participant={participant}
-            />
+          <ParticipantItemList user={commander} isCommander />
+          {others.map((user) => (
+            <ParticipantItemList key={user.id} user={user} />
           ))}
         </div>
       </CardContent>

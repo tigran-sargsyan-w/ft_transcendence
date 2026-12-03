@@ -1,34 +1,31 @@
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import type { IncidentParticipant } from "../type";
+import type { UserRef } from "@/types/user";
 import { getInitial } from "@/lib/user";
 import { Badge } from "@/components/ui/badge";
 
 interface ParticipantItemListProps {
-  participant: IncidentParticipant;
+  user: UserRef;
+  isCommander?: boolean;
 }
 
 export const ParticipantItemList = ({
-  participant,
+  user,
+  isCommander,
 }: ParticipantItemListProps) => {
-  const avatar = participant.user.avatarUrl ?? undefined;
-  const displayName = participant.user.displayName;
-  const initial = getInitial(participant.user);
-  const role = participant.role;
+  const avatar = user.avatarUrl ?? undefined;
+  const displayName = user.displayName;
+  const initial = getInitial(user);
 
   return (
     <div className="flex justify-between items-center gap-2 w-full">
-      <div className="flex justify-between items-center gap-2">
+      <div className="flex items-center gap-2">
         <Avatar>
           <AvatarImage src={avatar} alt={displayName} />
           <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
-        <div className="flex flex-col">
-          <span>{displayName}</span>
-        </div>
+        <span>{displayName}</span>
       </div>
-      <div>
-        <Badge variant="outline">{role}</Badge>
-      </div>
+      {isCommander && <Badge variant="outline">Commander</Badge>}
     </div>
   );
 };
