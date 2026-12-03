@@ -5,6 +5,17 @@
 
 **First time with the new Vault workflow?** Read the short [team quick start](docs/dev-team-quickstart.md). For the full first-time setup and security contract, see [developer onboarding](docs/dev-getting-started.md).
 
+## Isolated regression and CI
+
+Use `make test-plan` to inspect registered suites, `make test` for the complete
+source regression, or a component target such as `make test-infra` or
+`make test-e2e` to reproduce a failing CI profile. These commands create
+isolated test resources; they do not initialize or deploy the development stack.
+`make test-live` separately checks the existing deployed runtime.
+See the [Unified Test Runner](docs/development/unified-test-runner.md) and
+[CI pipeline](docs/architecture/ci-pipeline.md) for all profiles, reports and
+required merge checks.
+
 ## Quick command reference
 
 | Command | What it does | Changes the environment? |

@@ -1,0 +1,152 @@
+name: Unified CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Unified / plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate component matrix from suite registry
+        id: plan
+        run: |
+          set -Eeuo pipefail
+          test "$(git --no-pager rev-parse HEAD)" = "$GITHUB_SHA"
+          matrix="$(python3 -m scripts.testing.ci_plan | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["matrix"], separators=(",", ":")))')"
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  regression:
+    name: Unified / ${{ matrix.profile }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      FT_TEST_PROGRESS: plain
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Verify clean hosted test environment
+        run: |
+          set -Eeuo pipefail
+          test "$(git --no-pager rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e .test-results
+          test ! -L .test-results
+          test "$(id -u)" -ne 0
+          running="$(docker --host unix:///var/run/docker.sock ps -q)"
+          if [[ -n "$running" ]]; then
+            echo 'ERROR: Expected a fresh runner without running containers' >&2
+            exit 1
+          fi
+          echo 'PASS: No running application or Vault containers'
+      - name: Run isolated component regression
+        # Same entry point as make test-<profile>, without a second profile list.
+        run: python3 -m scripts.testing.runner "$PROFILE"
+      - name: Collect normalized report
+        id: collect
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.python.outcome == 'success' }}
+        run: |
+          set -Eeuo pipefail
+          python3 -m scripts.testing.ci_report collect \
+            --reports .test-results \
+            --profile "$PROFILE" \
+            --head "$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/ft-ci-artifacts/ci-report-$PROFILE/report.json"
+      - name: Upload normalized profile report
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-report-${{ matrix.profile }}
+          path: ${{ runner.temp }}/ft-ci-artifacts/ci-report-${{ matrix.profile }}/report.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  gate:
+    name: Unified / quality gate
+    needs: [plan, regression]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Download per-profile reports
+        id: download
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ci-report-*
+          path: ${{ runner.temp }}/ft-ci-downloads
+          merge-multiple: false
+      - name: Validate complete regression and publish summary
+        id: aggregate
+        if: ${{ always() && steps.checkout.outcome == 'success' && steps.python.outcome == 'success' }}
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          MATRIX_RESULT: ${{ needs.regression.result }}
+          DOWNLOAD_RESULT: ${{ steps.download.outcome }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git --no-pager rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$PLAN_RESULT" != success || "$DOWNLOAD_RESULT" != success ]]; then
+            echo 'ERROR: CI plan or artifact download did not succeed' >&2
+            MATRIX_RESULT=failure
+          fi
+          python3 -m scripts.testing.ci_report aggregate \
+            --reports "$RUNNER_TEMP/ft-ci-downloads" \
+            --head "$GITHUB_SHA" \
+            --matrix-result "$MATRIX_RESULT" \
+            --output "$RUNNER_TEMP/ft-ci-summary/combined.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload combined regression report
+        if: ${{ always() && (steps.aggregate.outcome == 'success' || steps.aggregate.outcome == 'failure') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-combined-report
+          path: ${{ runner.temp }}/ft-ci-summary/combined.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true

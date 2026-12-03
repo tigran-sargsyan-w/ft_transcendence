@@ -24,6 +24,8 @@ Documents here should stay short and stable. Concrete stack and product decision
 - [Security baseline](./security-baseline.md)
 - [Vault secret delivery contract v1 — proposed](./vault-secret-delivery.md)
 - [Testing strategy](./testing-strategy.md)
+- [Unified CI pipeline](./ci-pipeline.md)
+- [Unified Test Runner](../development/unified-test-runner.md)
 - [Real-time conventions](./realtime-conventions.md)
 - [Realtime topology protocol](./realtime-topology.md) (Socket.IO: snapshot, deltas, revisions)
 - [Analyses API](./analysis-api.md) (HTTP: blast radius, attack paths, critical nodes on the live topology)
