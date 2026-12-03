@@ -176,5 +176,61 @@ when no longer needed.
 7. Verify `make test-live` on an intentionally deployed revision and perform
    required browser functional acceptance. CI, review and merge remain separate.
 
-This implementation does not claim that those VM/Docker acceptance checks have
-already been performed.
+## Verified acceptance results
+
+Local acceptance performed on the native Linux Ubuntu VM on 2026-12-03.
+The validated implementation revision was `f047a1f`.
+
+| Validation | Result |
+| --- | --- |
+| Runner regression | 43/43 tests passed |
+| Infrastructure regression | 8/8 suites, 1384/1384 tests |
+| Frontend regression | 3/3 suites, 37/37 tests |
+| Backend regression | 3/3 suites, 260/260 tests |
+| Backend E2E | 281/281 tests |
+| Collector | 64/64 tests, typecheck, coverage and build passed |
+| Graph Engine | 24/24 tests |
+| PostgreSQL ACL and provisioning | 2/2 suites passed |
+| Monitoring and WAF | 3/3 suites passed |
+| Demo Lab | 22/22 tests |
+| Quick profile | 11/11 suites, 428/428 tests |
+| Full source regression | 26/26 suites, 2072/2072 tests |
+| Live runtime | 2/2 suites passed |
+| Combined regression | 28/28 suites, 2072/2072 tests |
+| Combined execution duration | 5 minutes 44.6 seconds |
+| Cleanup after success | No remaining run-labelled resources |
+| Deliberate test failure | Nonzero exit, accurate counts, continued execution |
+| Untracked test discovery | Verified in an actual Docker regression |
+| Multiple failing subtests | Counted as one failed test method |
+| Cleanup after failure | No remaining run-labelled resources |
+| E2E interruption | SIGINT, exit code 130, interrupted report |
+| Cleanup after interruption | No remaining run-labelled resources |
+| Application container preservation | Lifecycle state unchanged during audited runs |
+
+The combined regression reported zero failed and zero skipped counted tests.
+The Windows/WSL-only integration test remains explicitly excluded from the
+native Linux profile.
+
+The negative acceptance run deliberately introduced two failing subtests in
+one untracked test method. The runner correctly reported 1384 passed and one
+failed test out of 1385, retained both failure diagnostics, continued the
+independent suites and cleaned up its resources. The temporary test was removed.
+
+The interruption acceptance run sent SIGINT while disposable PostgreSQL and
+backend integration containers were running. The runner finalized an interrupted
+report, returned exit code 130 and removed its run-labelled containers, networks,
+volumes and images. Existing application container identities, start timestamps,
+restart counters and states remained unchanged.
+
+### Remaining verification boundaries
+
+- A separate clean-environment run with the application stopped and Vault
+  stopped or sealed has not yet been performed.
+- GitHub Actions CI and peer review remain merge requirements.
+- Live checks validate the deployed runtime, not source/image revision
+  equivalence.
+- Container lifecycle preservation does not prove that every internal service
+  state or persistent data value remained unchanged.
+- Forced termination, daemon failure and host crashes are outside the verified
+  graceful interruption scenario.
+- Browser-based functional acceptance remains separate.
