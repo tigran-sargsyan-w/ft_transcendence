@@ -57,6 +57,7 @@ def build_plan():
         "matrix": {"profile": list(GROUPS)},
         "profiles": profiles,
         "suite_count": len(names),
+        "counted_suites": [suite.name for suite in SUITES if suite.counted],
     }
 
 

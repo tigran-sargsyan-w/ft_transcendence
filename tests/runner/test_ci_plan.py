@@ -18,6 +18,7 @@ class CIPlanTests(unittest.TestCase):
         self.assertEqual(plan["matrix"], {"profile": list(GROUPS)})
         self.assertEqual(tuple(plan["profiles"]), GROUPS)
         self.assertEqual(plan["suite_count"], len(SUITES))
+        self.assertEqual(plan["counted_suites"], [suite.name for suite in SUITES if suite.counted])
         expected = Counter(suite.name for suite in select("all"))
         actual = Counter(name for names in plan["profiles"].values() for name in names)
         self.assertEqual(actual, expected)
@@ -78,7 +79,7 @@ class CIPlanTests(unittest.TestCase):
                 ci_plan.build_plan()
 
     def test_new_component_enters_matrix_automatically(self):
-        extra = Suite("new-suite", "new-component", "Synthetic test")
+        extra = Suite("new-suite", "new-component", "Synthetic test", counted=True)
         suites = (*SUITES, extra)
         groups = (*GROUPS, extra.group)
 
@@ -94,3 +95,4 @@ class CIPlanTests(unittest.TestCase):
         self.assertEqual(plan["matrix"]["profile"], list(groups))
         self.assertEqual(plan["profiles"][extra.group], [extra.name])
         self.assertEqual(plan["suite_count"], len(suites))
+        self.assertIn(extra.name, plan["counted_suites"])
