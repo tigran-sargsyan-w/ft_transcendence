@@ -121,7 +121,7 @@ Run the existing repository test commands (from the repository root):
 
 ```sh
 (cd backend && npm ci && npm run prisma:generate && npm run lint && npm run test && npm run build)
-(cd frontend && npm ci && node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs tests/messaging-*.test.mjs && npm run lint && npm run build)
+(cd frontend && npm ci && node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs tests/messaging-*.test.mjs tests/auth-session.test.mjs && npm run lint && npm run build)
 ```
 
 Follow [Backend E2E testing](../development/backend-e2e.md) for a disposable
