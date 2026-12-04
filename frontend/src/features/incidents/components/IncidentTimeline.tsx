@@ -2,6 +2,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -10,6 +11,9 @@ import { TimelineItem } from "./TimelineItem";
 import { timelineKindLabels } from "../utils";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { addNote } from "../api";
 
 interface IncidentTimelineProps {
   timelineEvents: TimelineEntry[];
@@ -17,6 +21,7 @@ interface IncidentTimelineProps {
 
 export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
   const [filter, setFilter] = useState<string | null>(null);
+  const [note, setNote] = useState<string>("");
 
   const filterEvents = filter
     ? timelineEvents.filter((event) => event.kind === filter)
@@ -53,6 +58,15 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
           ))}
         </ol>
       </CardContent>
+      <CardFooter className="flex gap-2">
+        <Input
+          placeholder="Add a note to the timeline..."
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={2000}
+        />
+        <Button onClick={() => addNote}> Add note</Button>
+      </CardFooter>
     </Card>
   );
 };

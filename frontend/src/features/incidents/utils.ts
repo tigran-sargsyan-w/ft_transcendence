@@ -3,9 +3,12 @@ import type {
   IncidentSeverity,
   TimelineEntry,
   TimelineKind,
+  Incident,
+  IncidentStatus,
 } from "./type";
 import type { TopologySnapshot } from "../topology/types";
 import { mockTimeline } from "./mockTimeline";
+import { extractTime } from "@/lib/date";
 
 export function getRunningIncidents(
   nodesId: string,
@@ -60,3 +63,15 @@ export const timelineKindDotClasses: Record<TimelineKind, string> = {
   infra_event: "bg-red-500 ring-red-500",
   analysis: "bg-blue-500 ring-blue-500",
 };
+
+export function getStepTime(
+  incident: Incident,
+  stepStatus: IncidentStatus,
+): string | null {
+  const step = incident.statusHistory.find(
+    (item) => item.status === stepStatus,
+  );
+  if (!step) return null;
+  const formattedStepTime = extractTime(step.at);
+  return formattedStepTime;
+}

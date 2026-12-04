@@ -6,7 +6,7 @@ import { IncidentTimeline } from "./components/IncidentTimeline";
 import { IncidentParticipants } from "./components/IncidentParticipants";
 import { Runbook } from "./components/Runbook";
 import { IncidentChat } from "./components/IncidentChat";
-import { getTimelineEvents } from "./utils";
+import { getStepTime, getTimelineEvents } from "./utils";
 import { ImpactCard } from "./components/ImpactCard";
 import { mockBlastRadiusFor } from "./mockBlastRadius";
 import { mockTopology } from "../topology/mockTopology";
@@ -17,21 +17,25 @@ interface IncidentRoomProps {
 }
 
 export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
+  const openTime = getStepTime(incident, "open");
+  const investigatingTime = getStepTime(incident, "investigating");
+  const resolvedTime = getStepTime(incident, "resolved");
+
   const timeSteps = [
     {
       title: "1 - Open",
-      value: formateDate(incident.startedAt),
+      value: openTime ? openTime : "---",
       tone: incident.status === "open" ? "danger" : "default",
     },
     {
       title: "2 - Investigating",
-      value: "time investigating",
+      value: investigatingTime ? investigatingTime : "---",
       tone: incident.status === "investigating" ? "warning" : "default",
     },
     {
       title: "3 - Resolved",
-      value: incident.resolvedAt ? incident.resolvedAt : "---",
-      tone: "success",
+      value: resolvedTime ? resolvedTime : "---",
+      tone: incident.status === "resolved" ? "success" : "default",
     },
   ] as const;
 
