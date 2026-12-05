@@ -116,7 +116,21 @@ Limits: a container outside Compose has `compose: null` (Nest falls back to `nam
 
 The final mapping and edge direction belong to the topology module, with Camille (decision 0.4).
 
-`depends_on` is read from the label `com.docker.compose.depends_on`: on Compose 5.1.1 a comma-separated list of `service:condition:restart`, empty when there is none (`db:service_healthy:false,cache:service_started:true`). The collector keeps the names only (`["db", "cache"]`). Older Compose versions may lack the label: `dependsOn` is then `[]`, the same as "no dependency" (accepted for the POC).
+### Dependency metadata contract (#212)
+
+The following contract is the target of #212; runtime support and deployment are separate implementation steps. Docker Compose v5.7.1 was observed to clear `com.docker.compose.depends_on` when a service is created with `--no-deps`. This is a metadata limitation, not evidence that the service has no dependencies. The guarded startup must retain `--no-deps` and its existing identity and readiness checks.
+
+Repository Compose services with declared dependencies must provide the custom container label `io.transcendence.depends_on`. Its value is a comma-separated list of the declared dependency service names in the same Compose project, e.g. `"postgres,vault-backend-agent"`. It contains no conditions, restart flags, project prefixes, or inferred communication links. Automated configuration tests must ensure that the label's service-name set exactly matches the corresponding `depends_on` keys or list entries. Services with no declared dependencies may omit the custom label or use an explicit empty string.
+
+For containers with both Compose project and service identity, the Collector resolves `compose.dependsOn` as follows:
+
+1. If `io.transcendence.depends_on` is present, use it exclusively, even when its value is empty. Split on commas, trim whitespace, discard empty or invalid tokens (valid service names match `^[A-Za-z0-9._-]+$`), and remove duplicates while preserving first occurrence order. Never fall back to the standard label because the custom value is empty or malformed; never combine both lists.
+2. Otherwise use the existing `com.docker.compose.depends_on` parsing: a comma-separated list of `service:condition:restart` (e.g. `db:service_healthy:false,cache:service_started:true`), retaining the service names only. A missing or empty standard label produces `[]`; this does not prove that no dependencies exist.
+3. Containers lacking Compose project or service identity still have `compose: null`; a custom label alone does not create Compose identity.
+
+The wire format stays unchanged (`schemaVersion: 1`, `compose: { project, service, dependsOn }`). The custom label remains ordinary non-secret metadata under the existing generic-label rule. Both snapshots and container events use the same normalization. The Collector continues to read Docker through the existing read-only proxy; no Compose-file mount, extra Docker privileges, or traffic discovery is required.
+
+Existing containers do not acquire a new label just because their Compose file changes: affected containers must be recreated through a reviewed, scoped runtime upgrade. Already valid standard labels remain supported during migration and for external Compose projects. The label describes declared startup dependencies, not all runtime calls or observed traffic; it is descriptive metadata, not an authorization mechanism.
 
 ## Order, gaps and resynchronization
 
