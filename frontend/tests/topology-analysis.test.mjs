@@ -12,13 +12,13 @@ const graph = (revision = 1, epoch = "epoch-a", environmentId = "env_local_compo
   nodes: [node("api"), node("db"), node("host", "host")],
   edges: [{ id: "ab", source: "api", target: "db", kind: "depends_on" }, { id: "ah", source: "api", target: "host", kind: "runs_on" }],
 });
-const ready = (revision = 1, changes = {}) => ({ phase: "ready", graph: graph(revision), collectorStatus: { stale: false, since: null }, error: null, ...changes });
+const ready = (revision = 1, changes = {}) => ({ phase: "ready", generation: 1, graph: graph(revision), collectorStatus: { stale: false, since: null }, error: null, ...changes });
 const response = (kind, changes = {}) => ({ environmentId: "env_local_compose", topologyRevision: "epoch-a:1", analyzedAt: time, freshness: "current", results: {
   ...(kind === "critical_nodes" ? { criticalNodes: { nodes: [{ nodeId: "api", score: 0, reasons: [] }, { nodeId: "db", score: 0.4, reasons: ["future_reason"] }] } } : {}),
   ...(kind === "blast_radius" ? { blastRadius: { seedNodeIds: ["db"], affectedNodeIds: ["db", "api"], affectedEdgeIds: ["ab"], depthByNodeId: { db: 0, api: 1 } } } : {}),
   ...(kind === "attack_paths" ? { attackPaths: { seedNodeIds: ["api"], paths: [{ nodeIds: ["api", "db"], edgeIds: ["ab"], score: 0.5 }] } } : {}),
 }, ...changes });
-const resultSlot = (result, changes = {}) => ({ pending: false, result, obsolete: false, error: null, seeds: [], ...changes });
+const resultSlot = (result, changes = {}) => ({ pending: false, result, obsolete: false, generation: 1, error: null, seeds: [], ...changes });
 
 // Deterministic clock and deliberately non-cooperative requests: late resolves
 // after abort must not overwrite newer state even if the transport ignores abort.
@@ -233,4 +233,36 @@ test("cleanup aborts every pending request, clears timers and ignores later reje
   h.requests[0].resolve(response("blast_radius")); h.requests[1].reject(new Error("late"));
   assert.equal(await p, false); assert.equal(await q, false);
   h.advance(100000); assert.equal(h.states.length, count); assert.equal(h.errors.length, 0);
+});
+
+test("enforces the documented attack path response limits used by the UI", () => {
+  const base = response("attack_paths");
+  const valid = base.results.attackPaths.paths[0];
+  for (const paths of [Array.from({ length: 21 }, () => valid), [{ nodeIds: ["api", "b", "c", "d", "e", "f", "g"], edgeIds: ["1", "2", "3", "4", "5", "6"], score: 0.1 }]]) {
+    assert.equal(readAnalysisResponse("attack_paths", { ...base, results: { attackPaths: { seedNodeIds: ["api"], paths } } }, ["api"]), null);
+  }
+});
+
+test("a recovery at the same revision invalidates results even without observing the intermediate outage", async () => {
+  const h = harness(); h.setTopology(ready());
+  const p = h.run("blast_radius", ["db"]);
+  h.requests[0].resolve(response("blast_radius")); await p;
+  const recovered = ready(1, { generation: 2 });
+  assert.equal(analysisFreshness(h.state.slots.blast_radius, recovered), "stale");
+  assert.equal(currentImpactedServices(h.state.slots.blast_radius, recovered), null);
+  h.setTopology(recovered);
+  assert.equal(h.state.slots.blast_radius.obsolete, true);
+  h.advance(500);
+  assert.equal(h.requests.at(-1).kind, "critical_nodes");
+  h.dispose();
+});
+
+test("a same-revision resync cancels pending requests even if the intermediate state is batched away", async () => {
+  const h = harness(); h.setTopology(ready());
+  const old = h.run("attack_paths", ["api"]);
+  h.setTopology(ready(1, { generation: 2 }));
+  assert.equal(h.requests[0].signal.aborted, true);
+  h.requests[0].resolve(response("attack_paths"));
+  assert.equal(await old, false);
+  h.dispose();
 });

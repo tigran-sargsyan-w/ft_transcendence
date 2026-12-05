@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildServiceView, findSelectedService, topologyNotice } from "../src/features/topology/view-state.ts";
+import { buildServiceView, emptyServiceMessage, findSelectedService, topologyNotice } from "../src/features/topology/view-state.ts";
 import { adoptTopologySnapshot, applyTopologyDelta } from "../src/features/topology/state.ts";
 import { getDependances, getIsUsedBy, getDownServices, getServiceDetails } from "../src/features/topology/utils.ts";
 import { initialTopologySubscription } from "../src/features/topology/subscription.ts";
@@ -16,7 +16,7 @@ const snapshot = (changes = {}) => ({
   ...changes,
 });
 const graph = () => adoptTopologySnapshot(snapshot());
-const ready = (changes = {}) => ({ phase: "ready", graph: graph(), collectorStatus: { stale: false, since: null }, error: null, ...changes });
+const ready = (changes = {}) => ({ phase: "ready", generation: 1, graph: graph(), collectorStatus: { stale: false, since: null }, error: null, ...changes });
 
 test("distinguishes no snapshot from an authoritative empty topology", () => {
   assert.deepEqual(buildServiceView(null), { topology: null, services: [], counts: null });
@@ -112,4 +112,14 @@ test("labels only synchronized non-stale data as live, retaining last known warn
   assert.equal(topologyNotice(ready({ collectorStatus: null })).current, false);
   assert.equal(topologyNotice(initialTopologySubscription).current, false);
   assert.doesNotMatch(topologyNotice(initialTopologySubscription).message, /last known/);
+});
+
+test("empty view distinguishes loading, unavailable, current empty and last known empty", () => {
+  assert.match(emptyServiceMessage(initialTopologySubscription), /Waiting/);
+  assert.match(emptyServiceMessage({ ...initialTopologySubscription, phase: "syncing" }), /Waiting/);
+  assert.match(emptyServiceMessage({ ...initialTopologySubscription, phase: "unavailable" }), /unavailable/);
+  const empty = adoptTopologySnapshot(snapshot({ nodes: [], edges: [] }));
+  assert.match(emptyServiceMessage(ready({ graph: empty })), /current topology/);
+  assert.match(emptyServiceMessage(ready({ graph: empty, phase: "disconnected" })), /last known topology/);
+  assert.match(emptyServiceMessage(ready({ graph: empty, collectorStatus: { stale: true, since: time } })), /last known topology/);
 });

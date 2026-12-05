@@ -4,6 +4,7 @@ import type { TopologyGraph } from "../types";
 
 interface TopologyCardProps {
   topology: (TopologyGraph & { environmentId: string }) | null;
+  emptyMessage?: string;
   selectedId?: string;
   onNodeClick: (nodeId: string) => void;
   onPaneClick: () => void;
@@ -11,16 +12,15 @@ interface TopologyCardProps {
 
 export const TopologyCard = ({
   topology,
+  emptyMessage = "Topology data unavailable.",
   selectedId,
   onNodeClick,
   onPaneClick,
 }: TopologyCardProps) => {
   return (
     <MainCard title={topology?.environmentId ?? "Topology"} className="flex-3/5">
-      {!topology ? (
-        <p className="text-muted-foreground">Topology data unavailable.</p>
-      ) : topology.nodes.length === 0 ? (
-        <p className="text-muted-foreground">No services in the displayed topology.</p>
+      {!topology || topology.nodes.length === 0 ? (
+        <p className="text-muted-foreground">{emptyMessage}</p>
       ) : (
         <TopologyCanvas
           topology={topology}

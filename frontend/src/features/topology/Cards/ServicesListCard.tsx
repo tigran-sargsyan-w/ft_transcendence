@@ -18,6 +18,8 @@ import {
 interface ServicesListCardProps {
   services: GraphNode[];
   criticalNodes?: CriticalNodeRow[];
+  emptyMessage?: string;
+  selectedId?: string;
   onServiceClick: (service: GraphNode) => void;
   topology: (TopologyGraph & { environmentId: string }) | null;
 }
@@ -25,6 +27,8 @@ interface ServicesListCardProps {
 export const ServicesListCard = ({
   services,
   criticalNodes,
+  emptyMessage = "Service data unavailable.",
+  selectedId,
   onServiceClick,
   topology,
 }: ServicesListCardProps) => {
@@ -33,7 +37,7 @@ export const ServicesListCard = ({
   if (!topology || services.length === 0) {
     return (
       <MainCard title={title}>
-        <p className="text-muted-foreground">{topology ? "No services in the displayed topology." : "Service data unavailable."}</p>
+        <p className="text-muted-foreground">{emptyMessage}</p>
       </MainCard>
     );
   }
@@ -57,8 +61,14 @@ export const ServicesListCard = ({
               key={s.id}
               onClick={() => onServiceClick(s.node)}
               className="cursor-pointer"
+              data-state={selectedId === s.id ? "selected" : undefined}
             >
-              <TableCell>{s.name}</TableCell>
+              <TableCell>
+                <button type="button" className="text-left underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  aria-pressed={selectedId === s.id} onClick={(event) => { event.stopPropagation(); onServiceClick(s.node); }}>
+                  {s.name}
+                </button>
+              </TableCell>
               <TableCell>
                 <Badge variant={s.status} className="uppercase">
                   {s.status}

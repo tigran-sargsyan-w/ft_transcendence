@@ -298,3 +298,23 @@ test("connection errors leave socket reconnection ownership to RealtimeProvider"
   h.advance(30_000);
   assert.equal(h.commands.length, 0);
 });
+
+test("increments generation for resync/reconnect and collector outage, not ordinary deltas or snapshots", () => {
+  const h = harness(); h.synchronize();
+  const initial = h.state.generation;
+  h.message("topology:delta", delta());
+  h.message("topology:snapshot", snapshot({ revision: 12 }));
+  assert.equal(h.state.generation, initial);
+  h.message("topology:status", stale);
+  assert.equal(h.state.generation, initial + 1);
+  h.message("topology:status", stale);
+  h.message("topology:snapshot", snapshot({ revision: 13 }));
+  h.message("topology:status", current);
+  assert.equal(h.state.generation, initial + 1);
+  h.message("topology:delta", delta({ baseRevision: 15, revision: 16 }));
+  h.synchronize(snapshot({ revision: 16 }));
+  assert.equal(h.state.generation, initial + 2);
+  h.disconnect(); h.connect(); h.synchronize(snapshot({ revision: 16 }));
+  assert.equal(h.state.generation, initial + 3);
+  h.stop();
+});

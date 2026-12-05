@@ -17,6 +17,14 @@ export function findSelectedService(services: GraphNode[], selectedId: string | 
   return services.find((service) => service.id === selectedId && service.kind === "service");
 }
 
+export function emptyServiceMessage(state: TopologySubscriptionState): string {
+  if (state.graph) {
+    return isTopologyCurrent(state) ? "No services in the current topology." : "No services in the last known topology.";
+  }
+  if (state.phase === "connecting" || state.phase === "syncing") return "Waiting for live topology…";
+  return "Topology data unavailable.";
+}
+
 export function topologyNotice(state: TopologySubscriptionState) {
   const previous = state.graph ? " Showing last known topology." : "";
   if (isTopologyCurrent(state)) {

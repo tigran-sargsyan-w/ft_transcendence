@@ -8,6 +8,7 @@ export type AnalysisSlot = {
   pending: boolean;
   result: AnalysisResponse | null;
   obsolete: boolean;
+  generation: number | null;
   error: string | null;
   seeds: readonly string[];
 };
@@ -16,7 +17,7 @@ export type AnalysisState = {
   rateLimited: boolean;
 };
 const kinds: AnalysisKind[] = ["critical_nodes", "blast_radius", "attack_paths"];
-const emptySlot = (): AnalysisSlot => ({ pending: false, result: null, obsolete: false, error: null, seeds: [] });
+const emptySlot = (): AnalysisSlot => ({ pending: false, result: null, obsolete: false, generation: null, error: null, seeds: [] });
 export const initialAnalysisState: AnalysisState = {
   slots: { critical_nodes: emptySlot(), blast_radius: emptySlot(), attack_paths: emptySlot() },
   rateLimited: false,
@@ -27,7 +28,7 @@ export function analysisFreshness(slot: AnalysisSlot, topology: TopologySubscrip
   if (!result) return null;
   if (result.freshness === "unverifiable") return "unverifiable";
   const graph = topology.graph;
-  if (slot.obsolete || result.freshness === "stale" || !graph || !isTopologyCurrent(topology)
+  if (slot.obsolete || slot.generation !== topology.generation || result.freshness === "stale" || !graph || !isTopologyCurrent(topology)
       || result.environmentId !== graph.environmentId || result.topologyRevision !== topologyRevisionOf(graph)) return "stale";
   return "current";
 }
@@ -97,6 +98,7 @@ export function createAnalysisController(request: Request, publish: (state: Anal
   let stopped = false;
   let graph: LiveTopologyState | null = null;
   let key: string | null = null;
+  let generation = 0;
   let autoAttempted = false;
   let lastCriticalStart = -Infinity;
   let cancelAuto: (() => void) | null = null;
@@ -123,8 +125,9 @@ export function createAnalysisController(request: Request, publish: (state: Anal
   function setTopology(topology: TopologySubscriptionState) {
     if (stopped) return;
     const next = isTopologyCurrent(topology) ? topology.graph : null;
-    const nextKey = next ? JSON.stringify([next.environmentId, topologyRevisionOf(next)]) : null;
+    const nextKey = next ? JSON.stringify([next.environmentId, topologyRevisionOf(next), topology.generation]) : null;
     graph = next;
+    generation = topology.generation;
     if (key === nextKey) return;
     key = nextKey;
     autoAttempted = false;
@@ -161,10 +164,11 @@ export function createAnalysisController(request: Request, publish: (state: Anal
     }
     const target = graph;
     const selected = [...seeds];
+    const requestGeneration = generation;
     const controller = new AbortController();
     pending.set(kind, controller);
     // Do not show the previous result as an answer to a new seed/request.
-    slot(kind, { pending: true, result: null, obsolete: false, error: null, seeds: selected });
+    slot(kind, { pending: true, result: null, obsolete: false, generation: requestGeneration, error: null, seeds: selected });
     const valid = () => !stopped && pending.get(kind) === controller && !controller.signal.aborted;
     try {
       const result = await request(target.environmentId, kind, selected, controller.signal);
@@ -173,12 +177,12 @@ export function createAnalysisController(request: Request, publish: (state: Anal
       if (!obsolete && result.freshness === "current" && !analysisMatchesGraph(result, target)) {
         throw new ApiError("INVALID_ANALYSIS_RESPONSE", "Result references unknown topology data", 200);
       }
-      slot(kind, { pending: false, result, obsolete, error: null, seeds: selected });
+      slot(kind, { pending: false, result, obsolete, generation: requestGeneration, error: null, seeds: selected });
       return true;
     } catch (error) {
       if (!valid()) return false;
       if (error instanceof ApiError && error.status === 429) rateLimit();
-      slot(kind, { pending: false, result: null, obsolete: false,
+      slot(kind, { pending: false, result: null, obsolete: false, generation: requestGeneration,
         error: error instanceof ApiError ? error.code : "ANALYSIS_FAILED", seeds: selected });
       handleError(error);
       return false;

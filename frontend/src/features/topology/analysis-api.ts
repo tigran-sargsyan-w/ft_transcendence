@@ -78,7 +78,8 @@ export function readAnalysisResponse(kind: AnalysisKind, value: unknown, seeds: 
   } else {
     const result = value.results.attackPaths;
     if (!record(result) || !sameSeeds(result.seedNodeIds, seeds) || !Array.isArray(result.paths)
-        || !result.paths.every(attackPath) || !result.paths.every((path) => seeds.includes(path.nodeIds[0]))) return null;
+        || result.paths.length > 20 || !result.paths.every(attackPath)
+        || !result.paths.every((path) => path.edgeIds.length <= 5 && seeds.includes(path.nodeIds[0]))) return null;
     results.attackPaths = { seedNodeIds: result.seedNodeIds, paths: result.paths };
   }
   return {

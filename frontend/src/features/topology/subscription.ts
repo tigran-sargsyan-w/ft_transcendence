@@ -6,13 +6,15 @@ export type TopologyPhase = "connecting" | "syncing" | "ready" | "disconnected" 
 
 export type TopologySubscriptionState = {
   phase: TopologyPhase;
+  // Invalidate analyses even if React batches a loss and recovery at the same revision.
+  generation: number;
   graph: LiveTopologyState | null;
   collectorStatus: TopologyStatus | null;
   error: string | null;
 };
 
 export const initialTopologySubscription: TopologySubscriptionState = {
-  phase: "connecting", graph: null, collectorStatus: null, error: null,
+  phase: "connecting", generation: 0, graph: null, collectorStatus: null, error: null,
 };
 
 export function isTopologyCurrent(state: TopologySubscriptionState): boolean {
@@ -97,7 +99,7 @@ export function startTopologySubscription(
     cancelPending();
     const request: Pending = { stage: "ack" };
     pending = request;
-    update({ phase: "syncing", collectorStatus: null, error: null });
+    update({ phase: "syncing", generation: state.generation + 1, collectorStatus: null, error: null });
     cancelTimer = schedule(() => {
       if (pending === request) fail("TOPOLOGY_RESPONSE_TIMEOUT");
     }, RESPONSE_TIMEOUT_MS);
@@ -169,7 +171,9 @@ export function startTopologySubscription(
       return;
     }
     cancelPending();
-    update({ phase: "ready", collectorStatus, error: null });
+    const generation = collectorStatus.stale && state.collectorStatus?.stale !== true
+      ? state.generation + 1 : state.generation;
+    update({ phase: "ready", generation, collectorStatus, error: null });
   }
 
   const listeners: [string, Listener][] = [

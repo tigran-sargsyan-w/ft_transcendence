@@ -8,7 +8,7 @@ import { ServicesListCard } from "@/features/topology/Cards/ServicesListCard";
 import { TopologyCard } from "@/features/topology/Cards/TopologyCard";
 import { useTopology } from "@/features/topology/TopologyContext";
 import { getCriticality, getDependances, getIsUsedBy } from "@/features/topology/utils";
-import { buildServiceView, findSelectedService, topologyNotice } from "@/features/topology/view-state";
+import { buildServiceView, emptyServiceMessage, findSelectedService, topologyNotice } from "@/features/topology/view-state";
 import { useEffect, useMemo, useState } from "react";
 import { AnalysisCard } from "@/features/topology/Cards/AnalysisCard";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
@@ -19,6 +19,7 @@ export default function Topology() {
   const { graph } = state;
   const { topology: serviceGraph, services, counts } = useMemo(() => buildServiceView(graph), [graph]);
   const notice = topologyNotice(state);
+  const emptyMessage = emptyServiceMessage(state);
   const [selectedServiceId, setSelectedServiceId] = useState<string>();
   const selectedService = findSelectedService(services, selectedServiceId);
   const { analysis, run } = useTopologyAnalysis(state);
@@ -97,6 +98,7 @@ export default function Topology() {
       <div className="flex flex-col md:flex-row gap-4">
         <TopologyCard
           topology={serviceGraph}
+          emptyMessage={emptyMessage}
           selectedId={selectedService?.id}
           onNodeClick={handleNodeClick}
           onPaneClick={() => setSelectedServiceId(undefined)}
@@ -114,6 +116,8 @@ export default function Topology() {
       <ServicesListCard
         services={services}
         topology={serviceGraph}
+        emptyMessage={emptyMessage}
+        selectedId={selectedService?.id}
         criticalNodes={criticalNodes}
         onServiceClick={(service) => handleNodeClick(service.id)}
       />

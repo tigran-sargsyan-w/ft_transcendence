@@ -5,15 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { getServiceDetails } from "../utils";
 import { Progress } from "@/components/ui/progress";
 import { getCriticalityLevel, criticalityStyles } from "../criticaly";
-import type { IncidentSummary } from "@/features/incidents/type";
-import { IncidentBannerTopology } from "@/features/incidents/components/IncidentBannerTopology";
 
 interface SelectedServiceCardProps {
   service: GraphNode | undefined;
   criticality: number | undefined;
   dependances: string[] | undefined;
   usedBy: string[] | undefined;
-  runningIncidents?: IncidentSummary[];
   environmentId?: string;
   onRunBlastRadius?: () => void;
 }
@@ -23,7 +20,6 @@ export const SelectedServiceCard = ({
   criticality,
   dependances,
   usedBy,
-  runningIncidents,
   environmentId,
   onRunBlastRadius,
 }: SelectedServiceCardProps) => {
@@ -46,13 +42,6 @@ export const SelectedServiceCard = ({
           <Badge variant={details.status} className="uppercase">
             {details.status}
           </Badge>
-        </div>
-        <div className="flex flex-col gap-2">
-          {runningIncidents
-            ? runningIncidents.map((i) => (
-                <IncidentBannerTopology key={i.id} incident={i} />
-              ))
-            : null}
         </div>
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
           <span className="text-muted-foreground">Compose project</span>
