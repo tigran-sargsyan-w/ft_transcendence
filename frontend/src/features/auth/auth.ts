@@ -22,6 +22,26 @@ export const logoutUser = () => api<void>("/auth/logout", { method: "POST" });
 
 export const getMe = () => api<User>("/auth/me");
 
+export type SessionCheck =
+  | { status: "authenticated"; user: User }
+  | { status: "anonymous" }
+  | { status: "unavailable" };
+
+let pendingCheck: Promise<SessionCheck> | null = null;
+
+// The startup check. /auth/session answers 200 even without a session, so an
+// anonymous visit logs no error. Any failure (network, 5xx) means "unknown",
+// not "logged out". Calls made while one is pending share it: StrictMode runs
+// the startup effect twice in development.
+export function checkSession(): Promise<SessionCheck> {
+  pendingCheck ??= api<{ user: User | null }>("/auth/session")
+    .then(({ user }): SessionCheck =>
+      user ? { status: "authenticated", user } : { status: "anonymous" })
+    .catch((): SessionCheck => ({ status: "unavailable" }))
+    .finally(() => { pendingCheck = null; });
+  return pendingCheck;
+}
+
 export interface AuthProviders {
   github: boolean;
 }

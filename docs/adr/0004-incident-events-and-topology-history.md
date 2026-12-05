@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-05
 
+> **Implementation (2026-12-04):** `incidents` and `incident_events` are implemented ([Incidents API](../architecture/incidents-api.md)). `topology_history` is decided here but **not implemented**: there is no table or writer yet, and topology history and replay are out of scope for now (issue #208). The topology history and replay sections below describe the decision, not the current code.
+
 ## Context
 
 The incident response room v1 lets users open incidents by hand, follow them on a timeline and see changes live. Incident replay will come later, but what it needs must be stored from the start. The subject requires that several users can act at the same time without race conditions or corrupted data.

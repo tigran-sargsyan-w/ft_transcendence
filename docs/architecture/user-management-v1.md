@@ -15,7 +15,7 @@ The existing secure registration/login and session handling are retained; advanc
 
 ## Existing interfaces (do not duplicate)
 
-- `POST /api/v1/auth/register`; `POST /api/v1/auth/login`; `POST /api/v1/auth/logout`; `GET /api/v1/auth/me`.
+- `POST /api/v1/auth/register`; `POST /api/v1/auth/login`; `POST /api/v1/auth/logout`; `GET /api/v1/auth/me`; `GET /api/v1/auth/session` (public startup check, see `auth-and-users.md`).
 - `PATCH /api/v1/users/me`: update own `displayName` (1–64 chars).
 - `GET /api/v1/users/:id`: `{ id, displayName, avatarUrl }` with no email.
 - `User.avatarUrl` is nullable and defaults to `null`.

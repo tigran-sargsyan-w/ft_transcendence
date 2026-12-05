@@ -82,4 +82,20 @@ export class AuthController {
   me(@CurrentUser() user: PublicUser) {
     return user;
   }
+
+  // Public: the frontend asks it at startup. An anonymous visitor is a normal
+  // state, so it gets 200 with no user, not a 401 in the browser console.
+  // Protected routes, /me included, still answer 401 without a session.
+  @Public()
+  @Get('session')
+  async session(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const user = await this.authService.findSessionUser(
+      request.cookies?.[SESSION_COOKIE],
+    );
+    return { user };
+  }
 }

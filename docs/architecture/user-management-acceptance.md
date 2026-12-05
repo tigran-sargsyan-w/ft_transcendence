@@ -11,7 +11,7 @@ The authenticated tree owns one Socket.IO connection; other frontend features sh
 ## Automated checks
 
 ```sh
-(cd frontend && npm ci && node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs && npm run lint && npm run build)
+(cd frontend && npm ci && node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs tests/auth-session.test.mjs && npm run lint && npm run build)
 make health
 python3 scripts/dev/verify_user_management_gateway.py --ca "$(mkcert -CAROOT)/rootCA.pem"
 ```
