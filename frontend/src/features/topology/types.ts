@@ -39,6 +39,9 @@ export type TopologySnapshot = {
   edges: GraphEdge[];
 };
 
+// Rendering and selectors need graph data, not a fabricated capturedAt.
+export type TopologyGraph = Pick<TopologySnapshot, "nodes" | "edges">;
+
 export interface CriticalNodeRow {
   id: string;
   label: string;

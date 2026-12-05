@@ -2,7 +2,7 @@ import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
 import type { GraphNode } from "../types";
 import { Badge } from "@/components/ui/badge";
-import { formatLastEvent, getServiceDetails } from "../utils";
+import { getServiceDetails } from "../utils";
 import { Progress } from "@/components/ui/progress";
 import { getCriticalityLevel, criticalityStyles } from "../criticaly";
 import type { IncidentSummary } from "@/features/incidents/type";
@@ -13,7 +13,9 @@ interface SelectedServiceCardProps {
   criticality: number | undefined;
   dependances: string[] | undefined;
   usedBy: string[] | undefined;
-  runningIncidents: IncidentSummary[] | undefined;
+  runningIncidents?: IncidentSummary[];
+  environmentId?: string;
+  onRunBlastRadius?: () => void;
 }
 
 export const SelectedServiceCard = ({
@@ -22,6 +24,8 @@ export const SelectedServiceCard = ({
   dependances,
   usedBy,
   runningIncidents,
+  environmentId,
+  onRunBlastRadius,
 }: SelectedServiceCardProps) => {
   if (!service) {
     return (
@@ -32,8 +36,7 @@ export const SelectedServiceCard = ({
   }
 
   const details = getServiceDetails(service);
-  const level = criticality && getCriticalityLevel(criticality);
-  const style = level ? criticalityStyles[level] : 0;
+  const style = criticality === undefined ? undefined : criticalityStyles[getCriticalityLevel(criticality)];
 
   return (
     <MainCard title="Selected service" className="flex-2/5">
@@ -52,30 +55,28 @@ export const SelectedServiceCard = ({
             : null}
         </div>
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          <span className="text-muted-foreground">Role</span>
-          <span>{details.role ? details.role : "Unknown"}</span>
+          <span className="text-muted-foreground">Compose project</span>
+          <span className="break-all">{details.composeProject ?? "Unavailable"}</span>
           <span className="text-muted-foreground">Image</span>
-          <span>{details.image}</span>
+          <span className="break-all">{details.image ?? "Unavailable"}</span>
           <span className="text-muted-foreground">Environment</span>
-          <span>environement_name</span>
+          <span className="break-all">{environmentId ?? "Unavailable"}</span>
           <span className="text-muted-foreground">Last event</span>
-          <span>
-            {formatLastEvent(details.lastEvent)}
-          </span>
+          <span>Unavailable</span>
         </div>
         <div className="flex flex-col">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Criticality</span>
-            <span>{criticality?.toFixed(2)}</span>
+            <span>{criticality?.toFixed(2) ?? "Unavailable"}</span>
           </div>
-          <Progress
-            value={criticality ? criticality * 100 : undefined}
-            className={style ? `${style.bar}` : undefined}
-          />
+          {criticality !== undefined && (
+            <Progress value={criticality * 100} className={style?.bar} />
+          )}
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold">Depends on</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {dependances?.length === 0 && <span className="text-muted-foreground">None</span>}
             {dependances?.map((d, index) => (
               <Badge variant="outline" key={index}>
                 {d}
@@ -85,7 +86,8 @@ export const SelectedServiceCard = ({
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="font-semibold">Used by</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {usedBy?.length === 0 && <span className="text-muted-foreground">None</span>}
             {usedBy?.map((d, index) => (
               <Badge variant="outline" key={index}>
                 {d}
@@ -93,9 +95,12 @@ export const SelectedServiceCard = ({
             ))}
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline">View logs</Button>
-          <Button>Run blast radius</Button>
+        <div className="flex flex-wrap gap-2 items-start">
+          <div className="flex flex-col gap-1 items-center">
+            <Button variant="outline" disabled aria-describedby="log-viewing-note">View logs</Button>
+            <span id="log-viewing-note" className="text-xs text-muted-foreground">Coming soon</span>
+          </div>
+          <Button disabled={!onRunBlastRadius} onClick={onRunBlastRadius}>Run blast radius</Button>
         </div>
       </div>
     </MainCard>

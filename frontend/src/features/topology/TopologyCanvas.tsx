@@ -12,7 +12,7 @@ import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { ServiceNode } from "./ServiceNode";
 import { topologyToFlowElements } from "./topologyToFlowElements";
-import type { TopologySnapshot } from "./types";
+import type { TopologyGraph } from "./types";
 
 const nodeTypes = {
   service: ServiceNode,
@@ -30,7 +30,7 @@ function getIsTouch() {
 }
 
 type TopologyCanvasProps = {
-  topology: TopologySnapshot;
+  topology: TopologyGraph;
   selectedId?: string;
   onNodeClick?: (nodeId: string) => void;
   onPaneClick?: () => void;
