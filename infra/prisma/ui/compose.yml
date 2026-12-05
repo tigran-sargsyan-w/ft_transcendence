@@ -54,6 +54,8 @@ services:
     # Prisma Studio 7.10 binds to loopback. Share only the gateway's network
     # namespace, not its filesystem, TLS keys or process namespace.
     network_mode: service:gateway
+    labels:
+      io.transcendence.depends_on: "gateway"
     depends_on:
       - gateway
     read_only: true

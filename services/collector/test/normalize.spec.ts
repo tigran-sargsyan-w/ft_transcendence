@@ -107,6 +107,128 @@ describe('normalizeContainer', () => {
     ).toBe(false);
   });
 
+  const dependencyCases: Array<{
+    name: string;
+    labels: Record<string, string>;
+    expected: string[];
+  }> = [
+    {
+      name: 'restores guarded startup dependencies with an empty standard label',
+      labels: {
+        'io.transcendence.depends_on': 'postgres,vault-backend-agent',
+        'com.docker.compose.depends_on': '',
+      },
+      expected: ['postgres', 'vault-backend-agent'],
+    },
+    {
+      name: 'uses the custom label even without a standard label',
+      labels: { 'io.transcendence.depends_on': 'backend' },
+      expected: ['backend'],
+    },
+    {
+      name: 'uses only custom metadata when both sources disagree',
+      labels: {
+        'io.transcendence.depends_on': 'postgres',
+        'com.docker.compose.depends_on': 'redis:service_started:false',
+      },
+      expected: ['postgres'],
+    },
+    {
+      name: 'treats an explicit empty custom label as authoritative',
+      labels: {
+        'io.transcendence.depends_on': '',
+        'com.docker.compose.depends_on': 'postgres:service_healthy:false',
+      },
+      expected: [],
+    },
+    {
+      name: 'trims, removes empty tokens and deduplicates in first occurrence order',
+      labels: {
+        'io.transcendence.depends_on': ' redis, ,postgres,redis, vault_agent.v2,API-1, ',
+      },
+      expected: ['redis', 'postgres', 'vault_agent.v2', 'API-1'],
+    },
+    {
+      name: 'rejects malformed custom tokens without interpreting standard suffixes',
+      labels: {
+        'io.transcendence.depends_on': 'postgres,db:service_healthy:false,other/project,with space,net>db',
+        'com.docker.compose.depends_on': 'redis:service_started:false',
+      },
+      expected: ['postgres'],
+    },
+    {
+      name: 'does not fall back when every custom token is invalid',
+      labels: {
+        'io.transcendence.depends_on': ' , invalid:name, other/project',
+        'com.docker.compose.depends_on': 'redis:service_started:false',
+      },
+      expected: [],
+    },
+    {
+      name: 'falls back to standard metadata when the custom label is absent',
+      labels: {
+        'com.docker.compose.depends_on': 'db:service_healthy:false,cache:service_started:true',
+      },
+      expected: ['db', 'cache'],
+    },
+    {
+      name: 'returns an empty list when both dependency labels are absent',
+      labels: {},
+      expected: [],
+    },
+    {
+      name: 'preserves an empty standard label for older containers',
+      labels: { 'com.docker.compose.depends_on': '' },
+      expected: [],
+    },
+  ];
+
+  it.each(dependencyCases)('$name', ({ labels, expected }) => {
+    const container = makeContainer();
+    container.Config.Labels = {
+      'com.docker.compose.project': 'transcendence',
+      'com.docker.compose.service': 'collector',
+      ...labels,
+    };
+
+    const result = normalizeContainer(container);
+
+    expect(result.compose).toEqual({
+      project: 'transcendence',
+      service: 'collector',
+      dependsOn: expected,
+    });
+    // The custom label remains ordinary non-secret metadata.
+    if ('io.transcendence.depends_on' in labels) {
+      expect(result.labels).toEqual({
+        'io.transcendence.depends_on': labels['io.transcendence.depends_on'],
+      });
+    }
+  });
+
+  it.each([
+    'com.docker.compose.project',
+    'com.docker.compose.service',
+  ])('does not create Compose identity when %s is missing', (missing) => {
+    const container = makeContainer();
+    const labels: Record<string, string> = {
+      'com.docker.compose.project': 'transcendence',
+      'com.docker.compose.service': 'collector',
+      'io.transcendence.depends_on': 'backend',
+    };
+    delete labels[missing];
+    container.Config.Labels = labels;
+
+    expect(normalizeContainer(container).compose).toBeNull();
+  });
+
+  it('keeps a standalone container standalone even with custom metadata', () => {
+    const container = makeContainer();
+    container.Config.Labels = { 'io.transcendence.depends_on': 'backend' };
+
+    expect(normalizeContainer(container).compose).toBeNull();
+  });
+
   it('redacts bind-mount host paths but preserves volume names', () => {
     const container = makeContainer();
 
