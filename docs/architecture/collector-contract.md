@@ -118,7 +118,7 @@ The final mapping and edge direction belong to the topology module, with Camille
 
 ### Dependency metadata contract (#212)
 
-The following contract is the target of #212; runtime support and deployment are separate implementation steps. Docker Compose v5.7.1 was observed to clear `com.docker.compose.depends_on` when a service is created with `--no-deps`. This is a metadata limitation, not evidence that the service has no dependencies. The guarded startup must retain `--no-deps` and its existing identity and readiness checks.
+The Collector implements the following dependency metadata contract as of #212. Docker Compose v5.7.1 was observed to clear `com.docker.compose.depends_on` when a service is created with `--no-deps`. This is a metadata limitation, not evidence that the service has no dependencies. The guarded startup must retain `--no-deps` and its existing identity and readiness checks.
 
 Repository Compose services with declared dependencies must provide the custom container label `io.transcendence.depends_on`. Its value is a comma-separated list of the declared dependency service names in the same Compose project, e.g. `"postgres,vault-backend-agent"`. It contains no conditions, restart flags, project prefixes, or inferred communication links. Automated configuration tests must ensure that the label's service-name set exactly matches the corresponding `depends_on` keys or list entries. Services with no declared dependencies may omit the custom label or use an explicit empty string.
 
