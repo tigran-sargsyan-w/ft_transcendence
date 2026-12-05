@@ -123,6 +123,47 @@ function streamChunks(
 }
 
 describe('EventWatcher', () => {
+  it('reports declared dependencies in container lifecycle events', async () => {
+    const store = new EventStore('env-test');
+    const docker = makeDockerMock({
+      inspectContainer: async (id) => {
+        const container = makeContainer(id);
+        container.Config.Labels = {
+          'com.docker.compose.project': 'transcendence-app-dev',
+          'com.docker.compose.service': 'frontend',
+          'com.docker.compose.depends_on': '',
+          'io.transcendence.depends_on': 'backend',
+        };
+        return container;
+      },
+      eventStream: async () => streamEvents([
+        dockerEvent({ Action: 'create' }),
+        dockerEvent({ Action: 'start' }),
+        dockerEvent({ Action: 'health_status: healthy' }),
+      ]),
+    });
+
+    await consume(new EventWatcher(docker, store));
+    const result = await store.waitForEvents(0, 10);
+
+    expect(result.events.map((event) => event.type)).toEqual([
+      'container.created',
+      'container.started',
+      'container.health_changed',
+    ]);
+    for (const event of result.events) {
+      expect(event.data).toMatchObject({
+        container: {
+          compose: {
+            project: 'transcendence-app-dev',
+            service: 'frontend',
+            dependsOn: ['backend'],
+          },
+        },
+      });
+    }
+  });
+
   it('maps container lifecycle events in stream order', async () => {
     const store = new EventStore('env-test');
 
