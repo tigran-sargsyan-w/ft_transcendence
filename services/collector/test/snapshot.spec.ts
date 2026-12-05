@@ -24,6 +24,43 @@ function makeDockerMock(
 }
 
 describe('SnapshotService', () => {
+  it('reports declared dependencies in guarded startup snapshots', async () => {
+    const docker = makeDockerMock({
+      listContainers: async () => [{ Id: 'container-1' }],
+      inspectContainer: async () => ({
+        Id: 'container-1',
+        Name: '/backend',
+        Config: {
+          Image: 'backend:latest',
+          Labels: {
+            'com.docker.compose.project': 'transcendence-app-dev',
+            'com.docker.compose.service': 'backend',
+            'com.docker.compose.depends_on': '',
+            'io.transcendence.depends_on': 'postgres,vault-backend-agent',
+          },
+        },
+        State: { Status: 'running' },
+        NetworkSettings: { Ports: null, Networks: null },
+        Mounts: [],
+      }),
+    });
+    const service = new SnapshotService(
+      docker,
+      new EventStore('env-test'),
+      'env-test',
+    );
+
+    const snapshot = await service.create();
+
+    expect(snapshot.schemaVersion).toBe(1);
+    expect(snapshot.containers).toHaveLength(1);
+    expect(snapshot.containers[0].compose).toEqual({
+      project: 'transcendence-app-dev',
+      service: 'backend',
+      dependsOn: ['postgres', 'vault-backend-agent'],
+    });
+  });
+
   it('creates a snapshot with the current stream checkpoint', async () => {
     const events = new EventStore(
       'env-test',

@@ -15,6 +15,7 @@ import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import { UserManagementProvider } from "./features/users/UserManagementProvider";
+import { TopologyProvider } from "./features/topology/TopologyProvider";
 
 function App() {
   return (
@@ -27,7 +28,9 @@ function App() {
           <Route
             element={
               <UserManagementProvider>
-                <DashboardLayout />
+                <TopologyProvider>
+                  <DashboardLayout />
+                </TopologyProvider>
               </UserManagementProvider>
             }
           >

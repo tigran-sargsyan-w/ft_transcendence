@@ -34,6 +34,8 @@ services:
 
   api:
     <<: *demo-common
+    labels:
+      io.transcendence.depends_on: "db"
     depends_on:
       db:
         condition: service_healthy
@@ -44,6 +46,8 @@ services:
 
   web:
     <<: *demo-common
+    labels:
+      io.transcendence.depends_on: "api"
     depends_on:
       api:
         condition: service_healthy
@@ -57,6 +61,8 @@ services:
     <<: *demo-common
     profiles:
       - discovery
+    labels:
+      io.transcendence.depends_on: "api"
     depends_on:
       api:
         condition: service_healthy

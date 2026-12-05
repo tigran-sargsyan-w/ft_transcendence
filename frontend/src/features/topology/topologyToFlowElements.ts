@@ -1,7 +1,7 @@
 import dagre from "@dagrejs/dagre";
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { ServiceNodeData } from "./ServiceNode";
-import type { TopologySnapshot } from "./types";
+import type { TopologyGraph } from "./types";
 
 const NODE_WIDTH = 160;
 const NODE_HEIGHT = 50;
@@ -9,7 +9,7 @@ const ISOLATED_GAP = 24;
 const ISOLATED_COLUMNS = 4;
 const ISOLATED_TOP_MARGIN = 60;
 
-function layout(topology: TopologySnapshot) {
+function layout(topology: TopologyGraph) {
   const graph = new dagre.graphlib.Graph();
   graph.setDefaultEdgeLabel(() => ({}));
   graph.setGraph({ rankdir: "TB", nodesep: 24, ranksep: 60 });
@@ -24,7 +24,7 @@ function layout(topology: TopologySnapshot) {
 }
 
 // Map contract topology ids to React Flow elements (stable backend ids)
-export function topologyToFlowElements(topology: TopologySnapshot): {
+export function topologyToFlowElements(topology: TopologyGraph): {
   nodes: Node<ServiceNodeData, "service">[];
   edges: Edge[];
 } {
