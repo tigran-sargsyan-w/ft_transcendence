@@ -66,6 +66,8 @@ services:
       - "8200"
 
 
+    labels:
+      io.transcendence.depends_on: "vault-storage-permissions"
     depends_on:
       vault-storage-permissions:
         condition: service_completed_successfully
@@ -192,6 +194,8 @@ services:
     networks:
       - vault_private
 
+    labels:
+      io.transcendence.depends_on: "vault"
     depends_on:
       vault:
         condition: service_started

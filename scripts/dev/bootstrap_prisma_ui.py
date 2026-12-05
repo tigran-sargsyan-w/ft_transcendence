@@ -148,7 +148,7 @@ def verify_source():
     # Keep the reviewed two-file contract from Phase 1. Changes to either
     # source require reviewing the lifecycle guard as well.
     expected = {
-        COMPOSE: "0513ac16b85346249a74e9817d5954ed702a876fe6a8840ff2f47bc7dbb890f3",
+        COMPOSE: "9205003a9af106cad05bef541f51f1f51654f0ac62117f57fb7a8eb548967f28",
         GATEWAY_CONFIG: "0f94f2b3cf8c679f94a4bb97ee99bd36690640d16c006bb1d1388b2b10822344",
     }
     for file, digest in expected.items():
