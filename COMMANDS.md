@@ -28,6 +28,7 @@ required merge checks.
 | `make health` | Read-only health report, with failing dependency | No |
 | `make check-all` | Read-only application readiness | No |
 | `make plan` | Read-only inventory and pending setup | No |
+| `make update-plan` | Read-only development update planning against an explicitly reviewed baseline | No |
 | `make check` | Check **host-side** hostname/Nginx TLS/CA only | No |
 | `make setup` | Configure host-side hostname/Nginx TLS/CA only | Yes: host; **not** a Vault initializer |
 | `make trust-uninstall` | Remove only project-managed application and Vault CA NSS entries on native Ubuntu (explicit confirmations) | Yes: user trust only; preserves CA/key files and system trust |
@@ -104,6 +105,41 @@ The gateway is bound to the VM loopback interface. A successful health probe is 
 ## D. After pulling changes / migrations
 
 **`make up` intentionally does not:** rebuild existing backend/frontend/Graph Engine images, recreate containers, apply new Prisma migrations or rotate credentials. If the incoming code changes the database schema, coordinate with Backend/DevOps. A green health result can still describe a previously built image.
+
+### Development update planning
+
+`make update-plan` inspects existing application images, source fingerprints,
+configuration evidence, resource identities, database migration history and
+readiness. It blocks globally when any required evidence is missing or unsafe.
+It neither pulls nor builds images, creates containers, migrates the database,
+nor automatically records a baseline. `make update` is not available yet.
+
+For an already initialized, healthy runtime with no update baseline, the
+infrastructure operator can inspect the initial enrollment candidate:
+
+```bash
+python3 -B -m scripts.dev.bootstrap_update_plan review-baseline
+```
+
+This produces a hypothetical plan and a review digest, not permission to deploy.
+Independently review the deployed configuration and Prisma schema, including
+protected bind-mounted configuration and the running services. Current files,
+a green health check and migration history do not prove which bind contents
+were historically loaded or that the schema is compatible. Do not enroll an
+unverified runtime. After that independent review, explicitly record the exact
+review digest in an interactive terminal:
+
+```bash
+python3 -B -m scripts.dev.bootstrap_update_plan record-baseline --expect <review-digest>
+```
+
+The command requires the `REVIEWED-UPDATE-BASELINE` confirmation, rechecks all
+evidence and writes only the initial private baseline in the existing development
+state directory. It does not overwrite an existing baseline. A changed digest,
+changed runtime lifecycle or unverified configuration requires manual review;
+never delete or edit the baseline merely to bypass a blocker. Re-run
+`make update-plan` after enrollment. Baseline renewal and actual deployment
+remain separate, not-yet-implemented operations.
 
 A **reviewed, operator-approved** Prisma migration is performed separately, after a verified database backup:
 

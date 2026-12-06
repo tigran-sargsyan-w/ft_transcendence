@@ -4,7 +4,7 @@ PYTHON ?= python3
 COMPOSE := $(PYTHON) -m scripts.dev.configuration compose -f compose.yml
 BOOTSTRAP := ./scripts/bootstrap.sh
 
-.PHONY: up start initialize recover health check-all plan acceptance \
+.PHONY: up start initialize recover health check-all plan update-plan acceptance \
         setup check down clean domain-cleanup cert-cleanup trust-uninstall \
         vault-ui-enable vault-ui-disable vault-ui-status \
         prisma-ui-enable prisma-ui-disable prisma-ui-status
@@ -30,6 +30,10 @@ check-all:
 
 plan:
 	$(BOOTSTRAP) --plan
+
+# Read-only update evidence; never enroll a baseline or deploy implicitly.
+update-plan:
+	$(PYTHON) -B -m scripts.dev.bootstrap_update_plan plan
 
 # Operator-initiated, non-destructive repeated-start acceptance on a healthy VM.
 acceptance:
