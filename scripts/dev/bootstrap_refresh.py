@@ -22,10 +22,10 @@ REVIEWED = {
     "infra/vault/server/vault.hcl": "a3ad21db71b6eed69375ecfa5f0c35cfa1d6e500b754f66d1517c9f379068252",
     "infra/docker/postgres/Dockerfile": "d50ab677d1746adf3e9949b438ac48cfa1135fdf9a5e628230f98f1e12981bc5",
 }
-BUILD = ("postgres", "backend", "collector", "graph-engine", "frontend")
+BUILD = ("backend", "collector", "graph-engine", "frontend")
 ORDER = ("vault-backend-agent", "backend", "docker-proxy", "collector", "graph-engine",
          "frontend", "nginx", "prometheus", "vault-grafana-agent", "grafana")
-CONTEXTS = ("backend", "frontend", "services/collector", "services/graph-engine", "infra/docker/postgres")
+CONTEXTS = ("backend", "frontend", "services/collector", "services/graph-engine")
 
 
 class RefreshError(Exception):
@@ -82,19 +82,6 @@ def container_state(item):
             item["State"].get("StartedAt"), item["State"].get("Status"))
 
 
-def check_postgres_image(before, after):
-    # The reviewed Dockerfile only defines a healthcheck. No engine/package
-    # upgrade is permitted through an incidental change of a local base tag.
-    for key in ("Os", "Architecture", "RootFS"):
-        if not before.get(key) or before[key] != after.get(key):
-            raise RefreshError("PostgreSQL image contents changed; separate reviewed database maintenance required")
-    a, b = before.get("Config"), after.get("Config")
-    if (not isinstance(a, dict) or not isinstance(b, dict)
-            or "PG_MAJOR=18" not in (a.get("Env") or [])
-            or {k: v for k, v in a.items() if k != "Labels"} != {k: v for k, v in b.items() if k != "Labels"}):
-        raise RefreshError("PostgreSQL image configuration changed; separate reviewed database maintenance required")
-
-
 def quiet(callback, message):
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -139,7 +126,7 @@ class Refresh:
             **{name: lambda item, name=name: support.verify_identity(name, item) for name in support.SERVICES},
         }
         self.waits = {
-            "postgres": pg.wait_for_runtime, "vault-backend-agent": agent.wait_agent,
+            "vault-backend-agent": agent.wait_agent,
             "backend": backend.wait_backend, "frontend": frontend.wait_frontend,
             "nginx": nginx.wait_nginx, "prometheus": prometheus.wait_ready,
             "vault-grafana-agent": grafana_agent.wait_agent, "grafana": grafana.wait_ready,
@@ -194,6 +181,11 @@ class Refresh:
             raise RefreshError("Vault is stopped; run make recover before refresh")
         if result["postgres"]["State"]["Status"] != "running":
             raise RefreshError("PostgreSQL is stopped; run make start or make recover first")
+        postgres = result["postgres"]
+        image_id(postgres["Image"])
+        reference = f"{self.pg.PROJECT}-postgres"
+        if postgres["Config"].get("Image") not in (reference, reference + ":latest"):
+            raise RefreshError("Unexpected PostgreSQL image reference; reviewed maintenance required")
         self.verify_replica(self.vault.PROJECT, "vault", vault)
         self.verify_running_inventory(self.vault.PROJECT, (vault,))
         self.verify_running_inventory(self.pg.PROJECT, result.values())
@@ -201,7 +193,8 @@ class Refresh:
             raise RefreshError("Vault server image contract changed; reviewed Vault maintenance required")
         result["vault"] = vault
         for name, item in result.items():
-            if name not in BUILD:
+            # PostgreSQL is preserved, not deployed from its mutable local tag.
+            if name not in BUILD and name != "postgres":
                 self.check_external_image(item)
         return result
 
@@ -281,14 +274,22 @@ class Refresh:
             raise RefreshError("Existing Agent credentials incomplete; reviewed recovery required")
         return current, self.persistent_resources(), self.optional()
 
-    def build(self, current):
+    def build(self):
         self.prisma.local_docker()
-        old_postgres = self.inspect_image(current["postgres"]["Image"])
         quiet(lambda: self.compose("build", *BUILD, timeout=1800),
               "Project image build failed; existing containers were not replaced (image tags or cache may have changed)")
-        targets = {name: self.image_for(name) for name in BUILD}
-        check_postgres_image(old_postgres, self.inspect_image(targets["postgres"]))
-        return targets
+        return {name: self.image_for(name) for name in BUILD}
+
+    def verify_postgres(self, expected):
+        # Trust the guarded existing runtime, not a local tag or stale OCI index.
+        def verify_identity():
+            if container_state(self.item("postgres")) != container_state(expected):
+                raise RefreshError("PostgreSQL runtime changed; reviewed maintenance required")
+
+        verify_identity()
+        quiet(self.pg.wait_for_runtime, "PostgreSQL not healthy; inspect its trusted health check")
+        quiet(lambda: self.pg.verify_database(self.pg.NAME), "PostgreSQL database verification failed")
+        verify_identity()
 
     def check_schema(self):
         # Use the just-built image, current bind-mounted schema and restricted
@@ -300,6 +301,8 @@ class Refresh:
               "Prisma schema comparison failed or differs; review schema and migrations before refresh")
 
     def recreate(self, name, old, target, verify_lock):
+        if name not in ORDER:
+            raise RefreshError("Service is not a refresh recreation target")
         verify_lock()
         self.prisma.local_docker()
         reviewed_sources(self.pg.ROOT)
@@ -378,10 +381,10 @@ class Refresh:
 
 
 LABELS = ("Startup lock", "Validate existing runtime", "Build project images", "Verify schema and runtime",
-          "Refresh PostgreSQL", "Refresh application and infrastructure", "Refresh optional UI", "Verify development health")
+          "Verify PostgreSQL", "Refresh application and infrastructure", "Refresh optional UI", "Verify development health")
 
 
-def refresh(runtime, cli, phase, status):
+def refresh(runtime, cli, phase):
     with ExitStack() as stack:
         with cli.stage(LABELS[0]):
             stack.enter_context(runtime.unified.exclusive_orchestrator_lock())
@@ -389,16 +392,12 @@ def refresh(runtime, cli, phase, status):
         with cli.stage(LABELS[1]):
             current, resources, optional = runtime.preflight()
         with cli.stage(LABELS[2], phase.PREPARE):
-            targets = runtime.build(current)
+            targets = runtime.build()
         with cli.stage(LABELS[3], phase.VERIFY):
             runtime.check_schema()
             runtime.verify_before_apply(current, resources, optional)
-        with cli.stage(LABELS[4], phase.PREPARE) as outcome:
-            if targets["postgres"] == current["postgres"]["Image"]:
-                outcome.status = status.CACHED
-            else:
-                current["postgres"] = runtime.recreate("postgres", current["postgres"], targets["postgres"], verify_lock)
-                quiet(lambda: runtime.pg.verify_database(runtime.pg.NAME), "PostgreSQL database verification failed")
+        with cli.stage(LABELS[4], phase.VERIFY):
+            runtime.verify_postgres(current["postgres"])
         with cli.stage(LABELS[5], phase.PREPARE):
             for name in ORDER:
                 with cli.step("Recreate " + name):
@@ -419,7 +418,7 @@ def main():
     try:
         runtime = Refresh()
         with cli.presentation(LABELS, "Refreshing ft_transcendence"):
-            refresh(runtime, cli, Phase, Status)
+            refresh(runtime, cli, Phase)
         return 0
     except KeyboardInterrupt:
         emit_result("REFRESH STOPPED (interrupted; inspect runtime before retrying)", Status.CANCELLED, stream=sys.stderr)

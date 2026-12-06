@@ -121,8 +121,8 @@ before refreshing a shared VM. It does not execute Git commands. Expect downtime
 during sequential container recreation. Keep verified backups of important data.
 
 The workflow uses the existing startup and migration locks, V3 progress, Compose
-build cache and service guards. It builds PostgreSQL, backend, collector, graph
-engine and frontend before replacing any runtime container. It checks the current
+build cache and service guards. It builds backend, collector, graph engine and
+frontend before replacing any runtime container. It checks the current
 migration state and runs a restricted read-only Prisma schema comparison using
 the new backend image. Prisma diff covers Prisma-supported schema features, not
 every database object. Pending migrations or an unsuccessful comparison block
@@ -132,9 +132,10 @@ Refresh recreates the backend and Grafana Vault Agents, backend, Docker proxy,
 collector, graph engine, frontend, Nginx/WAF, Prometheus and Grafana with the
 reviewed Compose configuration. Enabled optional UIs are refreshed; disabled
 UIs remain disabled. An obsolete stopped Prisma UI pair may be removed by its
-verified container IDs, without removing volumes. PostgreSQL is retained if
-its image is unchanged, and recreated only for an equivalent reviewed image
-with the same engine layers and process configuration. Vault server is retained.
+verified container IDs, without removing volumes. PostgreSQL and Vault server
+are retained without building, restarting or recreating them. PostgreSQL health,
+database identity and exact container lifecycle are verified; the current local
+PostgreSQL tag or availability of its old image index is not a deployment condition.
 Existing persistent volumes and required networks are verified before and after;
 there is no volume removal, prune, Vault reinitialization or credential rotation.
 
@@ -150,8 +151,9 @@ there is no volume removal, prune, Vault reinitialization or credential rotation
   do not change a digest merely to bypass a rejection.
 - Vault policy/configuration changes require the reviewed Vault configuration
   workflow (`./scripts/bootstrap.sh --check-vault-config` and approved
-  `--prepare-vault-config`). Vault server changes, database engine upgrades and
-  changed external service image tags require separate reviewed maintenance.
+  `--prepare-vault-config`). Vault server changes, PostgreSQL image changes and
+  database engine upgrades require separate reviewed maintenance, as do changed
+  external service image tags.
 - A stopped/sealed Vault requires `make recover`; a stopped PostgreSQL requires
   `make start` or `make recover` first. Missing or foreign containers require
   manual review. There is no automatic initialization or rollback.
@@ -168,8 +170,9 @@ already refreshed. Inspect `make health` and the failing service's existing
 the managed identities are trusted. Never use `make clean`, `make initialize`,
 volume removal or a global prune as a refresh recovery shortcut.
 
-For live acceptance, verify new container/image identities and retained network
-and volume identities, then run `make health`. In addition to code changes,
+For live acceptance, verify new application container/image identities, unchanged
+PostgreSQL and Vault server identities, and retained network and volume identities,
+then run `make health`. In addition to code changes,
 exercise a harmless Nginx/WAF configuration marker and a reversible Prometheus
 setting or existing Grafana panel title change; verify the loaded configuration
 or visible dashboard, not only a green health report. Restore only your test

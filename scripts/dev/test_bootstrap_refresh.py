@@ -1,6 +1,5 @@
 """Offline Full Refresh contract tests; no Docker, Vault or host mutation."""
 from contextlib import contextmanager, nullcontext
-from copy import deepcopy
 import fcntl
 import hashlib
 from pathlib import Path
@@ -124,27 +123,6 @@ class ReviewedRepositoryTests(unittest.TestCase):
 
 
 class ImageTests(unittest.TestCase):
-    def postgres(self):
-        return {"Os": "linux", "Architecture": "amd64", "RootFS": {"Type": "layers", "Layers": [OLD]},
-                "Config": {"Env": ["PG_MAJOR=18", "PG_VERSION=18.4"], "Cmd": ["postgres"], "Labels": {}}}
-
-    def test_postgres_metadata_only_changes_allowed(self):
-        old = self.postgres()
-        new = deepcopy(old)
-        new["Config"]["Labels"] = {"com.docker.compose.version": "new"}
-        update.check_postgres_image(old, new)
-
-    def test_postgres_engine_platform_and_process_changes_block(self):
-        for field, value in (("Architecture", "arm64"), ("RootFS", {"Type": "layers", "Layers": [NEW]}),
-                             ("Config", {"Env": ["PG_MAJOR=19"]})):
-            with self.subTest(field=field):
-                old, new = self.postgres(), self.postgres()
-                new[field] = value
-                with self.assertRaises(update.RefreshError):
-                    update.check_postgres_image(old, new)
-        with self.assertRaises(update.RefreshError):
-            update.check_postgres_image({}, {})
-
     def test_manifest_based_image_id_is_not_reinterpreted(self):
         self.assertEqual(update.image_id(NEW), NEW)
         for value in (None, "latest", "b" * 64, "sha256:abcd"):
@@ -165,14 +143,79 @@ class AdapterTests(unittest.TestCase):
         runtime.waits = {"frontend": Mock()}
         return runtime
 
-    def test_build_uses_one_compose_build_of_all_project_images(self):
+    def test_build_uses_only_four_application_images(self):
         runtime = self.runtime()
-        pg_image = ImageTests().postgres()
-        runtime.inspect_image.return_value = pg_image
         runtime.image_for = Mock(return_value=NEW)
-        result = runtime.build({"postgres": container()})
-        runtime.compose.assert_called_once_with("build", *update.BUILD, timeout=1800)
-        self.assertEqual(result, dict.fromkeys(update.BUILD, NEW))
+        expected = ("backend", "collector", "graph-engine", "frontend")
+        result = runtime.build()
+        runtime.compose.assert_called_once_with("build", *expected, timeout=1800)
+        self.assertEqual(result, dict.fromkeys(expected, NEW))
+        self.assertEqual([x.args[0] for x in runtime.image_for.call_args_list], list(expected))
+        runtime.inspect_image.assert_not_called()
+
+    def core_runtime(self, postgres_status="running"):
+        runtime = self.runtime()
+        items = {name: container(i + 1) for i, name in enumerate(("postgres", *update.ORDER))}
+        items["postgres"] = container(1, status=postgres_status)
+        items["postgres"]["Config"]["Image"] = "transcendence-app-dev-postgres"
+        runtime.item = Mock(side_effect=items.__getitem__)
+        runtime.vault = Mock(PROJECT="transcendence-vault-dev")
+        runtime.agent = Mock(VAULT_IMAGE="reviewed:latest")
+        runtime.vault.inspect_container.return_value = container(99)
+        runtime.unified = Mock()
+        runtime.unified.verify_stopped_container.return_value = "running"
+        runtime.verify_replica = Mock()
+        runtime.verify_running_inventory = Mock()
+        runtime.check_external_image = Mock()
+        return runtime, items
+
+    def test_core_preserves_postgres_without_inspecting_old_image_or_tag(self):
+        runtime, items = self.core_runtime()
+        result = runtime.core()
+        self.assertEqual(result["postgres"], items["postgres"])
+        checked = [x.args[0] for x in runtime.check_external_image.call_args_list]
+        self.assertNotIn(items["postgres"], checked)
+        self.assertIn(result["vault"], checked)
+        self.assertEqual(checked, [result[name] for name in (*update.ORDER, "vault") if name not in update.BUILD])
+        runtime.inspect_image.assert_not_called()
+
+    def test_core_blocks_stopped_or_unexpected_postgres(self):
+        runtime, _ = self.core_runtime("exited")
+        with self.assertRaisesRegex(update.RefreshError, "PostgreSQL is stopped"):
+            runtime.core()
+        runtime, items = self.core_runtime()
+        items["postgres"]["Config"]["Image"] = "foreign:latest"
+        with self.assertRaisesRegex(update.RefreshError, "Unexpected PostgreSQL image reference"):
+            runtime.core()
+
+    def test_verify_postgres_checks_health_database_and_exact_runtime(self):
+        runtime = self.runtime()
+        expected = container()
+        runtime.item = Mock(return_value=expected)
+        runtime.verify_postgres(expected)
+        runtime.pg.wait_for_runtime.assert_called_once_with()
+        runtime.pg.verify_database.assert_called_once_with(runtime.pg.NAME)
+        self.assertEqual([x.args for x in runtime.item.call_args_list], [("postgres",), ("postgres",)])
+        runtime.inspect_image.assert_not_called()
+        runtime.compose.assert_not_called()
+
+    def test_verify_postgres_blocks_replacement_or_database_failure(self):
+        runtime = self.runtime()
+        runtime.item = Mock(side_effect=[container(), container(2)])
+        with self.assertRaisesRegex(update.RefreshError, "PostgreSQL runtime changed"):
+            runtime.verify_postgres(container())
+        runtime.item = Mock(return_value=container())
+        runtime.pg.verify_database.side_effect = RuntimeError("PRIVATE")
+        with self.assertRaisesRegex(update.RefreshError, "^PostgreSQL database verification failed$"):
+            runtime.verify_postgres(container())
+        runtime.compose.assert_not_called()
+
+    def test_stateful_services_cannot_be_recreated(self):
+        runtime = self.runtime()
+        for name in ("postgres", "vault"):
+            with self.subTest(name=name), self.assertRaisesRegex(update.RefreshError, "not a refresh recreation target"):
+                runtime.recreate(name, container(), NEW, Mock())
+        runtime.compose.assert_not_called()
 
     def test_schema_check_uses_restricted_one_off_diff_never_migrate_deploy(self):
         runtime = self.runtime()
@@ -330,11 +373,10 @@ class WorkflowTests(unittest.TestCase):
         self.runtime.pg.LOCK = self.path
         self.runtime.unified.exclusive_orchestrator_lock.side_effect = nullcontext
         self.runtime.preflight.return_value = (self.current, {"volume": "kept"}, "optional")
-        self.runtime.build.return_value = dict.fromkeys(update.BUILD, NEW) | {"postgres": OLD}
+        self.runtime.build.return_value = dict.fromkeys(update.BUILD, NEW)
         self.runtime.recreate.side_effect = self.recreate
         self.cli = StrictPresentation()
         self.phase = SimpleNamespace(PREPARE="prepare", VERIFY="verify")
-        self.status = SimpleNamespace(CACHED="cached")
 
     def recreate(self, name, old, target, verify):
         verify()
@@ -344,7 +386,7 @@ class WorkflowTests(unittest.TestCase):
         return container(100 + update.ORDER.index(name) if name in update.ORDER else 99, target)
 
     def run_refresh(self):
-        update.refresh(self.runtime, self.cli, self.phase, self.status)
+        update.refresh(self.runtime, self.cli, self.phase)
 
     def test_full_refresh_order_and_stateful_keep(self):
         self.run_refresh()
@@ -353,16 +395,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([x.args[0] for x in self.runtime.recreate.call_args_list], list(update.ORDER))
         calls = [x[0] for x in self.runtime.method_calls]
         self.assertLess(calls.index("build"), calls.index("check_schema"))
-        self.assertLess(calls.index("verify_before_apply"), calls.index("recreate"))
+        self.assertLess(calls.index("verify_before_apply"), calls.index("verify_postgres"))
+        self.assertLess(calls.index("verify_postgres"), calls.index("recreate"))
+        self.runtime.verify_postgres.assert_called_once_with(container())
         self.assertLess(calls.index("refresh_optional"), calls.index("verify_final"))
         self.assertEqual(self.current["vault"]["Id"], container(len(update.ORDER) + 2)["Id"])
         self.assertEqual(self.current["postgres"]["Id"], container()["Id"])
 
-    def test_equivalent_new_postgres_image_is_refreshed_first(self):
-        self.runtime.build.return_value["postgres"] = NEW
-        self.run_refresh()
-        self.assertEqual(self.runtime.recreate.call_args_list[0].args[0], "postgres")
-        self.runtime.pg.verify_database.assert_called_once_with(self.runtime.pg.NAME)
+    def test_postgres_verification_failure_never_recreates(self):
+        self.runtime.verify_postgres.side_effect = update.RefreshError("PostgreSQL not healthy")
+        with self.assertRaises(update.RefreshError):
+            self.run_refresh()
+        self.runtime.recreate.assert_not_called()
+        self.runtime.refresh_optional.assert_not_called()
+        self.assertEqual(self.cli.results, [])
 
     def test_failed_build_never_recreates_any_service(self):
         self.runtime.build.side_effect = update.RefreshError("failed build")
