@@ -3,3 +3,21 @@ dist
 coverage
 *.log
 *.tsbuildinfo
+
+# Never include local credentials in development build contexts.
+**/.env
+**/.env.*
+**/.git
+**/.ssh
+**/.npmrc
+**/.netrc
+**/.docker
+**/.aws
+**/.gnupg
+**/id_rsa
+**/id_ed25519
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/vault-init.json

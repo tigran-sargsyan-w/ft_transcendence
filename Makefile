@@ -4,7 +4,7 @@ PYTHON ?= python3
 COMPOSE := $(PYTHON) -m scripts.dev.configuration compose -f compose.yml
 BOOTSTRAP := ./scripts/bootstrap.sh
 
-.PHONY: up start initialize recover health check-all plan acceptance \
+.PHONY: up start initialize recover health check-all plan refresh acceptance \
         setup check down clean domain-cleanup cert-cleanup trust-uninstall \
         vault-ui-enable vault-ui-disable vault-ui-status \
         prisma-ui-enable prisma-ui-disable prisma-ui-status
@@ -20,6 +20,10 @@ initialize:
 # Trusted restoration after reboot; prompts for Shamir shares when Vault is sealed.
 recover:
 	$(BOOTSTRAP) --recover
+
+# Explicit refresh of the existing trusted development runtime.
+refresh:
+	$(PYTHON) -B scripts/dev/bootstrap_refresh.py
 
 # Read-only end-to-end readiness and failure localization.
 health:
