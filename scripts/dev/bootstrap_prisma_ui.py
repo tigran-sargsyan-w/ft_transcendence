@@ -156,13 +156,14 @@ def verify_source():
             raise StudioError("Prisma UI source differs from the reviewed configuration")
 
 
-def compose_up(port, image):
+def compose_up(port, image, *, recreate=False):
     verify_source()
     env = {k: v for k, v in os.environ.items()
            if k in ("PATH", "HOME", "USER", "DOCKER_CONFIG", "XDG_RUNTIME_DIR")}
     env.update(DEV_PRISMA_UI_PORT=str(port), FT_PRISMA_BACKEND_IMAGE=image)
+    lifecycle = ("--no-deps", "--force-recreate") if recreate else ("--no-recreate",)
     run("docker", "compose", "--env-file", "/dev/null", "-p", PROJECT,
-        "-f", str(COMPOSE), "up", "-d", "--no-build", "--pull", "never", "--no-recreate",
+        "-f", str(COMPOSE), "up", "-d", "--no-build", "--pull", "never", *lifecycle,
         "gateway", "studio", env=env, timeout=90)
 
 

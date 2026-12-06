@@ -25,6 +25,7 @@ required merge checks.
 | `make initialize` | **First-time only** install prerequisites/images and initialize the complete trusted stack | **Yes**: OS/Docker preparation, host, Vault, database, app and monitoring; OS authentication may be required, no CA confirmation |
 | `make up` / `make start` | Start/check **existing** trusted containers | Starts stopped containers only |
 | `make recover` | Resume existing sealed Vault using **manual** unseal prompts | Unseals Vault; resumes existing containers |
+| `make refresh` | Apply supported working-tree code and configuration to the initialized stack | Yes: build and recreate runtime; downtime |
 | `make health` | Read-only health report, with failing dependency | No |
 | `make check-all` | Read-only application readiness | No |
 | `make plan` | Read-only inventory and pending setup | No |
@@ -105,6 +106,75 @@ The gateway is bound to the VM loopback interface. A successful health probe is 
 
 **`make up` intentionally does not:** rebuild existing backend/frontend/Graph Engine images, recreate containers, apply new Prisma migrations or rotate credentials. If the incoming code changes the database schema, coordinate with Backend/DevOps. A green health result can still describe a previously built image.
 
+### Full development refresh
+
+After pulling changes or editing supported local sources, use:
+
+```sh
+make refresh
+make health
+```
+
+Refresh is explicit maintenance of an already initialized, trusted local Docker
+runtime. Stop editing the checkout while it runs, and coordinate with the team
+before refreshing a shared VM. It does not execute Git commands. Expect downtime
+during sequential container recreation. Keep verified backups of important data.
+
+The workflow uses the existing startup and migration locks, V3 progress, Compose
+build cache and service guards. It builds PostgreSQL, backend, collector, graph
+engine and frontend before replacing any runtime container. It checks the current
+migration state and runs a restricted read-only Prisma schema comparison using
+the new backend image. Prisma diff covers Prisma-supported schema features, not
+every database object. Pending migrations or an unsuccessful comparison block
+refresh before recreation; use the approved migration workflow below.
+
+Refresh recreates the backend and Grafana Vault Agents, backend, Docker proxy,
+collector, graph engine, frontend, Nginx/WAF, Prometheus and Grafana with the
+reviewed Compose configuration. Enabled optional UIs are refreshed; disabled
+UIs remain disabled. An obsolete stopped Prisma UI pair may be removed by its
+verified container IDs, without removing volumes. PostgreSQL is retained if
+its image is unchanged, and recreated only for an equivalent reviewed image
+with the same engine layers and process configuration. Vault server is retained.
+Existing persistent volumes and required networks are verified before and after;
+there is no volume removal, prune, Vault reinitialization or credential rotation.
+
+**Limits and separate maintenance:**
+
+- Supported application source/Dockerfile changes and the existing mounted
+  Nginx/WAF, monitoring and Agent configuration are refreshed. Existing guards
+  still apply. Arbitrary topology, privilege, network, mount and service-image
+  changes are not an automatic refresh contract.
+- The reviewed main and Vault Compose manifests, Vault server configuration and
+  PostgreSQL Dockerfile have explicit security/stateful contract checks. Changes
+  require review of the affected contract and appropriate maintenance first;
+  do not change a digest merely to bypass a rejection.
+- Vault policy/configuration changes require the reviewed Vault configuration
+  workflow (`./scripts/bootstrap.sh --check-vault-config` and approved
+  `--prepare-vault-config`). Vault server changes, database engine upgrades and
+  changed external service image tags require separate reviewed maintenance.
+- A stopped/sealed Vault requires `make recover`; a stopped PostgreSQL requires
+  `make start` or `make recover` first. Missing or foreign containers require
+  manual review. There is no automatic initialization or rollback.
+- Builds use local Compose tags and cache. Build base resolution and dependency
+  downloads may access the network; refresh does not request external runtime
+  image upgrades. Private build exclusions must remain in each build context.
+
+A failed build does not replace existing runtime containers, although local
+image tags/cache may have changed. A later failure may leave some services
+already refreshed. Inspect `make health` and the failing service's existing
+`--check-*` command, correct the source or runtime problem, and retry only after
+the managed identities are trusted. Never use `make clean`, `make initialize`,
+volume removal or a global prune as a refresh recovery shortcut.
+
+For live acceptance, verify new container/image identities and retained network
+and volume identities, then run `make health`. In addition to code changes,
+exercise a harmless Nginx/WAF configuration marker and a reversible Prometheus
+setting or existing Grafana panel title change; verify the loaded configuration
+or visible dashboard, not only a green health report. Restore only your test
+edits and refresh again. Test both enabled and disabled optional UI states
+on a suitable development VM.
+
+
 A **reviewed, operator-approved** Prisma migration is performed separately, after a verified database backup:
 
 ```bash
@@ -115,7 +185,7 @@ python3 scripts/dev/bootstrap_migrations.py plan  # Read-only: detect pending mi
 
 For the issue #198 upgrade from a pre-2FA deployment, use the reviewed order in the [2FA upgrade procedure](docs/architecture/two-factor-authentication.md#existing-deployment-upgrade); the generic prepare command can reject the legacy Agent until its configuration is updated.
 
-The migration workflow uses the Vault-backed migrator and reconciles restricted database grants. It refuses unexpected checksums/history. **Do not auto-retry a failed migration.** Image upgrades for already running containers also require a separately reviewed maintenance procedure; `--prepare-backend` is not an automatic in-place upgrade mechanism.
+The migration workflow uses the Vault-backed migrator and reconciles restricted database grants. It refuses unexpected checksums/history. **Do not auto-retry a failed migration.** Use `make refresh` for supported project-built image changes. External runtime image upgrades and stateful engine changes require separately reviewed maintenance; `--prepare-backend` is not an automatic in-place upgrade mechanism.
 
 ## E. Inspect and troubleshoot safely
 
@@ -213,4 +283,4 @@ Work on feature branches and follow the team's PR/review/merge rules. Coordinate
 - [Vault server runbook](infra/vault/server/vault-server-README.md) — detailed operations, including historical commands; prefer this guide's guarded entry points for Issue #115.
 - [AppRole maintenance](infra/vault/scripts/APPROLE-ROTATION.md) — credential lifecycle for operators.
 
-**Rule of thumb:** `make initialize` is for a trusted first install; `make up` is daily startup; `make recover` is for a sealed existing Vault; migrations and image upgrades are separate, approved maintenance tasks.
+**Rule of thumb:** `make initialize` is for a trusted first install; `make up` is daily startup; `make recover` is for a sealed existing Vault; `make refresh` applies supported working-tree changes; migrations and external/stateful image upgrades are separate, approved maintenance tasks.
