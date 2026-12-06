@@ -1,7 +1,10 @@
 """Mock Docker inventory without starting containers or pulling images."""
 import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import bootstrap_update_identity as identity
 import bootstrap_update_inventory as update
@@ -50,6 +53,16 @@ class InventoryTests(unittest.TestCase):
     def capture(self):
         return update.capture_service(SERVICE, base_reference=BASE_REF, read=self.read,
                                       get_container=self.get_container, verify_container=self.verify)
+
+    def test_legacy_path_restored_on_success_and_failure(self):
+        original = sys.path[:]
+        with update.legacy_module_path():
+            self.assertEqual(sys.path[0], str(Path(update.__file__).resolve().parent))
+        self.assertEqual(sys.path, original)
+        with patch.object(update, "_capture_local", side_effect=RuntimeError("blocked")):
+            with self.assertRaisesRegex(RuntimeError, "blocked"):
+                update.capture_local(SERVICE)
+        self.assertEqual(sys.path, original)
 
     def test_running_image_and_canonical_tag_are_independent(self):
         result = self.capture()
@@ -103,6 +116,29 @@ class InventoryTests(unittest.TestCase):
         self.verify.side_effect = RuntimeError("guard rejected runtime")
         with self.assertRaisesRegex(RuntimeError, "guard rejected"):
             self.capture()
+
+
+class PackageIntegrationTests(unittest.TestCase):
+    def test_package_capture_imports_real_legacy_helpers_without_docker(self):
+        root = Path(__file__).resolve().parents[2]
+        code = """
+import sys
+from unittest.mock import patch
+sys.path.insert(0, sys.argv[1])
+from scripts.dev import bootstrap_update_inventory as update
+before = sys.path[:]
+with patch.object(update.os, 'geteuid', return_value=0):
+    try:
+        update.capture_local('frontend')
+    except update.InventoryError as exc:
+        assert 'ordinary user' in str(exc)
+    else:
+        raise AssertionError('Expected root guard')
+assert sys.path == before
+"""
+        result = subprocess.run([sys.executable, "-I", "-c", code, str(root)],
+                                cwd=root, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

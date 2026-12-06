@@ -3,9 +3,12 @@
 This captures evidence, not permission to deploy. Configuration drift, service
 readiness and protected infrastructure must be checked independently.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
+import sys
 
 if __package__:
     from . import bootstrap_update_identity as identity
@@ -113,18 +116,33 @@ def capture_service(service, *, base_reference, read, get_container, verify_cont
     return ServiceInventory(service, base, platform, container, running, tagged)
 
 
+@contextmanager
+def legacy_module_path():
+    """Use the existing script-style bootstrap imports in package callers too.
+
+    These helpers import each other by top-level name. Keep the trusted script
+    directory first for the complete synchronous call, then restore sys.path.
+    """
+    original = sys.path[:]
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        yield
+    finally:
+        sys.path[:] = original
+
+
 def capture_local(service):
     """Use the project's existing guards; never run temporary containers."""
-    if __package__:
-        from . import bootstrap_backend as backend, bootstrap_frontend as frontend
-        from . import bootstrap_postgres as pg, bootstrap_support_services as support
-        from . import bootstrap_update_fingerprint as fingerprints
-    else:
-        import bootstrap_backend as backend
-        import bootstrap_frontend as frontend
-        import bootstrap_postgres as pg
-        import bootstrap_support_services as support
-        import bootstrap_update_fingerprint as fingerprints
+    with legacy_module_path():
+        return _capture_local(service)
+
+
+def _capture_local(service):
+    import bootstrap_backend as backend
+    import bootstrap_frontend as frontend
+    import bootstrap_postgres as pg
+    import bootstrap_support_services as support
+    import bootstrap_update_fingerprint as fingerprints
 
     if os.geteuid() == 0 or any(os.environ.get(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT")):
         raise InventoryError("Use the ordinary user and local Docker context without overrides")
