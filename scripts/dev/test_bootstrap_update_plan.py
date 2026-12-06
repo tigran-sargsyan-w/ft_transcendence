@@ -1,5 +1,7 @@
 """Offline global planner, runtime evidence and read-only lock tests."""
+from contextlib import redirect_stdout, redirect_stderr
 from dataclasses import replace
+import io
 import fcntl
 from pathlib import Path
 import tempfile
@@ -223,6 +225,56 @@ class GlobalPlannerTests(unittest.TestCase):
         self.inventories["backend"] = replace(inv, container=replace(inv.container, id="f" * 64))
         with self.assertRaises(update.PlanError):
             self.plan()
+
+
+    def review(self, **overrides):
+        options = dict(current=self.current, reviewed=None, inventories=self.inventories,
+                       builds=self.builds, readiness=self.readiness, database_ready=True, optional=self.optional)
+        return update.initial_review(**(options | overrides))
+
+    def test_initial_review_is_read_only_and_binds_build_inputs(self):
+        with patch.object(update.baseline, "record_initial") as record:
+            review = self.review()
+            self.assertTrue(review.plan.allowed)
+            self.assertFalse(review.recorded)
+            self.assertEqual(review, self.review())
+            self.builds["frontend"] = replace(self.builds["frontend"], digest="e" * 64)
+            self.assertNotEqual(review.digest, self.review().digest)
+            record.assert_not_called()
+
+    def test_initial_review_rejects_existing_baseline_or_unsafe_runtime(self):
+        for changes in ({"reviewed": self.current}, {"database_ready": False},
+                        {"readiness": self.readiness | {"backend": False}}):
+            with self.assertRaises(update.PlanError):
+                self.review(**changes)
+
+    def test_record_requires_exact_digest_and_never_overwrites(self):
+        review = self.review()
+        with tempfile.TemporaryDirectory() as work:
+            state = Path(work)
+            with self.assertRaises(update.PlanError):
+                update.record_review(state, self.current, review, "0" * 64)
+            self.assertEqual(list(state.iterdir()), [])
+            self.assertTrue(update.record_review(state, self.current, review, review.digest).recorded)
+            self.assertEqual(update.baseline.load(state), self.current)
+            with self.assertRaises(update.baseline.BaselineError):
+                update.record_review(state, self.current, review, review.digest)
+
+    def test_record_cli_refuses_noninteractive_enrollment(self):
+        with patch.object(update.sys.stdin, "isatty", return_value=False), \
+                patch.object(update, "local_plan") as local, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(update.main(["record-baseline", "--expect", "a" * 64]), 1)
+            local.assert_not_called()
+
+    def test_review_cli_does_not_record_and_prints_hypothetical_plan(self):
+        review = self.review()
+        with patch.object(update, "local_plan", return_value=review) as local, \
+                redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(update.main(["review-baseline"]), 0)
+        local.assert_called_once_with("review-baseline", None)
+        self.assertIn(review.digest, output.getvalue())
+        self.assertIn("Hypothetical plan only", output.getvalue())
 
 
 class ReadOnlyLockTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Conservative, read-only global update planner for the existing healthy stack."""
+import argparse
 from contextlib import contextmanager, redirect_stdout, redirect_stderr
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import fcntl
 import io
 import os
@@ -78,6 +79,36 @@ def plan(current, reviewed, *, inventories, builds, readiness, database_ready, o
     return Plan(tuple(decisions), tuple(blockers), tuple(notices))
 
 
+@dataclass(frozen=True)
+class BaselineReview:
+    plan: Plan
+    digest: str
+    recorded: bool = False
+
+
+def initial_review(current, reviewed, *, inventories, builds, readiness, database_ready, optional):
+    """Produce a review token, never silently enroll the observed runtime."""
+    if reviewed is not None:
+        raise PlanError("Existing baseline retained; reviewed replacement is not supported")
+    proposed = plan(current, current, inventories=inventories, builds=builds,
+                    readiness=readiness, database_ready=database_ready, optional=optional)
+    if not proposed.allowed:
+        raise PlanError("Initial baseline safety checks blocked: " + "; ".join(proposed.blockers))
+    token = runtime.digest({"baseline": asdict(current), "optional": asdict(optional),
+                            "inventories": {s: asdict(inventories[s]) for s in identity.SERVICES},
+                            "builds": {s: asdict(builds[s]) for s in identity.SERVICES}})
+    return BaselineReview(proposed, token)
+
+
+def record_review(state, current, review, expected):
+    if not identity.digest(expected) or review.digest != expected:
+        raise PlanError("Reviewed evidence changed; run baseline review again")
+    baseline.record_initial(state, current, attestation=baseline.ATTESTATION)
+    if baseline.load(state) != current:
+        raise PlanError("Baseline write not verified; inspect local state before retrying")
+    return BaselineReview(review.plan, review.digest, recorded=True)
+
+
 @contextmanager
 def planning_locks(state, migration):
     """Acquire existing lock inodes without creating or changing any files."""
@@ -120,14 +151,14 @@ def step(label, callback):
         raise PlanError(f"{label}: existing guard failed ({type(exc).__name__}); inspect locally") from None
 
 
-def local_plan():
+def local_plan(mode="plan", expected=None):
     if os.geteuid() == 0 or any(os.environ.get(key) for key in ("DOCKER_HOST", "DOCKER_CONTEXT")):
         raise PlanError("Use the ordinary user and local Docker context without overrides")
     with inventory.legacy_module_path():
-        return _local_plan()
+        return _local_plan(mode, expected)
 
 
-def _local_plan():
+def _local_plan(mode="plan", expected=None):
     # Existing helpers deliberately use script-style imports. Do not call their
     # transitive check/main/apply modes: some use temporary Docker containers.
     import bootstrap_postgres as pg
@@ -247,14 +278,51 @@ def _local_plan():
         if first != second or reviewed != baseline.load(state):
             raise PlanError("Runtime, build inputs or baseline changed during planning")
         current, inv, builds, optional = second
-        return plan(current, reviewed, inventories=inv, builds=builds,
-                    readiness={s: True for s in identity.SERVICES}, database_ready=database, optional=optional)
+        options = dict(inventories=inv, builds=builds, readiness={s: True for s in identity.SERVICES},
+                       database_ready=database, optional=optional)
+        if mode == "plan":
+            return plan(current, reviewed, **options)
+        review = initial_review(current, reviewed, **options)
+        if mode == "review-baseline":
+            return review
+        if mode == "record-baseline":
+            return record_review(state, current, review, expected)
+        raise PlanError("Unsupported update planning mode")
 
 
-def main():
-    print("=== Unified development update plan (read-only) ===", flush=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", nargs="?", default="plan",
+                        choices=("plan", "review-baseline", "record-baseline"))
+    parser.add_argument("--expect", help="Exact digest from a separately reviewed baseline")
+    args = parser.parse_args(argv)
+    if args.mode == "record-baseline":
+        if not identity.digest(args.expect):
+            parser.error("record-baseline requires --expect with the reviewed digest")
+    elif args.expect is not None:
+        parser.error("--expect is only valid for record-baseline")
+    print("=== Unified development update plan ===", flush=True)
     try:
-        result = step("Update planning", local_plan)
+        if args.mode == "record-baseline":
+            if not sys.stdin.isatty() or not sys.stdout.isatty():
+                raise PlanError("Interactive operator review required to record a baseline")
+            print("Only record after independently reviewing the deployed configuration and Prisma schema.")
+            print("A healthy runtime and matching current files do not prove which bind contents were loaded.")
+            if input("Type REVIEWED-UPDATE-BASELINE to record the initial baseline: ").strip() != baseline.ATTESTATION:
+                raise PlanError("Baseline review cancelled")
+        result = step("Update planning", lambda: local_plan(args.mode, args.expect))
+        if isinstance(result, BaselineReview):
+            print("NOTICE: Current evidence is not proof of historically loaded bind contents or schema compatibility.")
+            print("NOTICE: Independently review protected configuration and database schema before enrollment.")
+            print("Review digest: " + result.digest)
+            if result.recorded:
+                print("RESULT: INITIAL BASELINE RECORDED (no deployment applied)")
+                return 0
+            print("NOTICE: Hypothetical plan only; baseline has not been recorded.")
+            for decision in result.plan.decisions:
+                print(f"{decision.action.value}: {decision.service} — {decision.reason}")
+            print("RESULT: BASELINE REVIEW READY (no changes applied)")
+            return 0
         for decision in result.decisions:
             print(f"{decision.action.value}: {decision.service} — {decision.reason}")
         for reason in result.notices:
@@ -264,9 +332,10 @@ def main():
         print("RESULT: UPDATE PLAN READY (no changes applied)" if result.allowed else
               "RESULT: UPDATE BLOCKED (no changes applied)")
         return 0 if result.allowed else 1
-    except PlanError as exc:
-        print(f"BLOCK: {exc}", file=sys.stderr)
-        print("RESULT: UPDATE BLOCKED (no changes applied)", file=sys.stderr)
+    except (PlanError, EOFError, KeyboardInterrupt) as exc:
+        reason = str(exc) if isinstance(exc, PlanError) else "Operator review cancelled"
+        print(f"BLOCK: {reason}", file=sys.stderr)
+        print("RESULT: UPDATE BLOCKED (no deployment applied)", file=sys.stderr)
         return 1
 
 
