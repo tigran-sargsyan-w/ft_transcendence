@@ -157,7 +157,9 @@ there is no volume removal, prune, Vault reinitialization or credential rotation
   manual review. There is no automatic initialization or rollback.
 - Builds use local Compose tags and cache. Build base resolution and dependency
   downloads may access the network; refresh does not request external runtime
-  image upgrades. Private build exclusions must remain in each build context.
+  image upgrades. Keep credentials excluded in each context's `.dockerignore`.
+  Refresh checks that these files exist and rejects Dockerfile-specific ignore
+  overrides, but does not validate exclusion rules or their order.
 
 A failed build does not replace existing runtime containers, although local
 image tags/cache may have changed. A later failure may leave some services

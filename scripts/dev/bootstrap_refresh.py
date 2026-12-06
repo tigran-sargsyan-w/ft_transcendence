@@ -26,9 +26,6 @@ BUILD = ("postgres", "backend", "collector", "graph-engine", "frontend")
 ORDER = ("vault-backend-agent", "backend", "docker-proxy", "collector", "graph-engine",
          "frontend", "nginx", "prometheus", "vault-grafana-agent", "grafana")
 CONTEXTS = ("backend", "frontend", "services/collector", "services/graph-engine", "infra/docker/postgres")
-PRIVATE_EXCLUDES = ("**/.env", "**/.env.*", "**/.git", "**/.ssh", "**/.npmrc", "**/.netrc",
-                    "**/.docker", "**/.aws", "**/.gnupg", "**/id_rsa", "**/id_ed25519",
-                    "**/*.key", "**/*.pem", "**/*.p12", "**/*.pfx", "**/vault-init.json")
 
 
 class RefreshError(Exception):
@@ -40,6 +37,7 @@ def reviewed_sources(root):
         path = root / relative
         if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise RefreshError(f"Unreviewed security or stateful configuration: {relative}; reviewed maintenance required")
+    # Build exclusions are owned by each Docker context, not this workflow.
     for relative in CONTEXTS:
         context = root / relative
         ignore = context / ".dockerignore"
@@ -47,11 +45,6 @@ def reviewed_sources(root):
         if (context.is_symlink() or ignore.is_symlink() or not ignore.is_file()
                 or override.exists() or override.is_symlink()):
             raise RefreshError(f"Unsafe or unreviewed Docker build exclusions: {relative}")
-        # Require the final exclusion block, so a later negation cannot undo it.
-        lines = [line.strip() for line in ignore.read_text().splitlines()
-                 if line.strip() and not line.lstrip().startswith("#")]
-        if tuple(lines[-len(PRIVATE_EXCLUDES):]) != PRIVATE_EXCLUDES:
-            raise RefreshError(f"Required private build exclusions missing: {relative}")
 
 
 @contextmanager

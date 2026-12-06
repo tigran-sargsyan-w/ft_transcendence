@@ -33,20 +33,43 @@ class SourceAndLockTests(unittest.TestCase):
         self.context = self.root / "backend"
         self.context.mkdir()
         self.ignore = self.context / ".dockerignore"
-        self.ignore.write_text("dist\n" + "\n".join(update.PRIVATE_EXCLUDES) + "\n")
+        self.ignore.write_text("dist\n**/.env\n**/*.pem\n")
         self.addCleanup(patch.stopall)
         patch.object(update, "REVIEWED", {"compose.yml": hashlib.sha256(self.source.read_bytes()).hexdigest()}).start()
         patch.object(update, "CONTEXTS", ("backend",)).start()
 
-    def test_reviewed_contract_and_private_exclusions(self):
+    def test_reviewed_contract(self):
         update.reviewed_sources(self.root)
         self.source.write_text("changed\n")
         with self.assertRaisesRegex(update.RefreshError, "Unreviewed security"):
             update.reviewed_sources(self.root)
 
-    def test_private_exclusions_cannot_be_overridden(self):
-        self.ignore.write_text(self.ignore.read_text() + "!**/.env\n")
-        with self.assertRaisesRegex(update.RefreshError, "private build exclusions"):
+    def test_dockerignore_rules_are_not_a_refresh_contract(self):
+        for rules in ("dist\n**/.env\n**/*.pem\ncoverage\n",
+                      "**/*.pem\n**/.env\ndist\n",
+                      "dist\n**/.env.*\n!**/.env.example\n",
+                      "dist\n"):
+            with self.subTest(rules=rules):
+                self.ignore.write_text(rules)
+                update.reviewed_sources(self.root)
+
+    def test_missing_dockerignore_is_not_accepted(self):
+        self.ignore.unlink()
+        with self.assertRaisesRegex(update.RefreshError, "Unsafe or unreviewed"):
+            update.reviewed_sources(self.root)
+
+    def test_symlink_dockerignore_is_not_accepted(self):
+        target = self.root / "other.ignore"
+        self.ignore.rename(target)
+        self.ignore.symlink_to(target)
+        with self.assertRaisesRegex(update.RefreshError, "Unsafe or unreviewed"):
+            update.reviewed_sources(self.root)
+
+    def test_symlink_context_is_not_accepted(self):
+        target = self.root / "other-context"
+        self.context.rename(target)
+        self.context.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(update.RefreshError, "Unsafe or unreviewed"):
             update.reviewed_sources(self.root)
 
     def test_dockerfile_specific_ignore_is_not_accepted(self):
