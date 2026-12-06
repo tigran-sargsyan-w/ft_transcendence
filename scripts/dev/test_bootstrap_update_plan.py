@@ -1,8 +1,9 @@
 """Offline global planner, runtime evidence and read-only lock tests."""
 from contextlib import redirect_stdout, redirect_stderr
 from dataclasses import replace
-import io
 import fcntl
+import io
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -287,7 +288,9 @@ class ReadOnlyLockTests(unittest.TestCase):
                     self.fail("missing locks accepted")
             self.assertEqual(list(root.iterdir()), [])
             startup.touch(mode=0o600)
+            startup.chmod(0o600)
             migration.write_text("#!/bin/sh\n")
+            migration.chmod(0o644)
             before = [(p.stat().st_ino, p.read_bytes(), p.stat().st_mtime_ns) for p in (startup, migration)]
             with update.planning_locks(root, migration):
                 with startup.open("rb") as lock:
@@ -297,6 +300,84 @@ class ReadOnlyLockTests(unittest.TestCase):
                     with update.planning_locks(root, migration):
                         self.fail("concurrent planner accepted")
             self.assertEqual(before, [(p.stat().st_ino, p.read_bytes(), p.stat().st_mtime_ns) for p in (startup, migration)])
+
+    def test_lock_fixtures_are_independent_of_umask(self):
+        for mask in (0o002, 0o022, 0o077):
+            with self.subTest(mask=oct(mask)):
+                previous = os.umask(mask)
+                try:
+                    self.test_existing_locks_only_and_concurrency()
+                finally:
+                    os.umask(previous)
+
+    def test_migration_permissions_and_specific_diagnostic(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            startup, migration = root / "unified-startup.lock", root / "migration.sh"
+            startup.touch()
+            startup.chmod(0o600)
+            migration.touch()
+            for mode in (0o600, 0o644, 0o755):
+                with self.subTest(mode=oct(mode)):
+                    migration.chmod(mode)
+                    with update.planning_locks(root, migration):
+                        pass
+                    self.assertEqual(migration.stat().st_mode & 0o777, mode)
+            for mode in (0o664, 0o775, 0o646, 0o757):
+                with self.subTest(mode=oct(mode)):
+                    migration.chmod(mode)
+                    with self.assertRaisesRegex(update.PlanError, r"Migration lock .*" + f"{mode:04o}"):
+                        with update.planning_locks(root, migration):
+                            self.fail("writable migration lock accepted")
+                    self.assertEqual(migration.stat().st_mode & 0o777, mode)
+
+    def test_startup_permissions_remain_private(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            startup, migration = root / "unified-startup.lock", root / "migration.sh"
+            startup.touch()
+            migration.touch()
+            migration.chmod(0o644)
+            for mode in (0o640, 0o644, 0o660, 0o606):
+                with self.subTest(mode=oct(mode)):
+                    startup.chmod(mode)
+                    with self.assertRaisesRegex(update.PlanError, "Unified startup lock:.*no group/other access"):
+                        with update.planning_locks(root, migration):
+                            self.fail("non-private startup lock accepted")
+
+    def test_lock_rejects_symlink_and_hardlink(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            startup, migration = root / "unified-startup.lock", root / "migration.sh"
+            startup.touch()
+            startup.chmod(0o600)
+            target = root / "other.sh"
+            target.touch()
+            target.chmod(0o644)
+            migration.symlink_to(target)
+            with self.assertRaisesRegex(update.PlanError, "Migration lock .*cannot safely open"):
+                with update.planning_locks(root, migration):
+                    self.fail("symlink accepted")
+            migration.unlink()
+            migration.hardlink_to(target)
+            with self.assertRaisesRegex(update.PlanError, "Migration lock .*exactly one hardlink"):
+                with update.planning_locks(root, migration):
+                    self.fail("hardlink accepted")
+
+    def test_lock_permission_drift_during_planning_blocks(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            startup, migration = root / "unified-startup.lock", root / "migration.sh"
+            startup.touch()
+            startup.chmod(0o600)
+            migration.touch()
+            migration.chmod(0o644)
+            with self.assertRaisesRegex(update.PlanError, "Migration lock .*0664"):
+                with update.planning_locks(root, migration):
+                    migration.chmod(0o664)
+            migration.chmod(0o644)
+            with update.planning_locks(root, migration):
+                pass
 
     def test_diagnostics_withhold_unexpected_error_output(self):
         def fail():

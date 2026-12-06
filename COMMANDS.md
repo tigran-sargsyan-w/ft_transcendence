@@ -114,6 +114,23 @@ readiness. It blocks globally when any required evidence is missing or unsafe.
 It neither pulls nor builds images, creates containers, migrates the database,
 nor automatically records a baseline. `make update` is not available yet.
 
+The planner uses the existing startup lock and migration script inode. Both
+must be regular files owned by the current user, with exactly one hardlink.
+The startup lock must remain private (normally mode `0600`); the migration
+script must not be group- or world-writable (normally `0755`). A checkout
+created with umask `002` can have a migration script with mode `0775`.
+Inspect the reported lock before correcting permissions. For your own trusted
+checkout, with no lifecycle operation running:
+
+```bash
+stat -c '%a %U %h %n' infra/vault/scripts/run-migrations.sh
+chmod go-w infra/vault/scripts/run-migrations.sh
+```
+
+This preserves the executable bit and does not change script contents. No
+system-wide umask change is necessary. The planner never changes lock
+permissions itself; do not use sudo or replace a lock file to bypass a blocker.
+
 For an already initialized, healthy runtime with no update baseline, the
 infrastructure operator can inspect the initial enrollment candidate:
 

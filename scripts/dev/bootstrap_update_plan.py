@@ -109,32 +109,49 @@ def record_review(state, current, review, expected):
     return BaselineReview(review.plan, review.digest, recorded=True)
 
 
+def verify_lock(meta, label, *, private):
+    if not stat.S_ISREG(meta.st_mode):
+        raise PlanError(f"{label}: expected a regular lifecycle lock file")
+    if meta.st_uid != os.getuid():
+        raise PlanError(f"{label}: lifecycle lock must be owned by the current user")
+    if meta.st_nlink != 1:
+        raise PlanError(f"{label}: lifecycle lock must have exactly one hardlink")
+    mode = stat.S_IMODE(meta.st_mode)
+    if mode & (0o077 if private else 0o022):
+        required = "no group/other access" if private else "no group/other write access"
+        raise PlanError(f"{label}: unsafe lifecycle lock permissions ({mode:04o}); require {required}")
+
+
 @contextmanager
 def planning_locks(state, migration):
     """Acquire existing lock inodes without creating or changing any files."""
     directory = baseline.directory_fd(state)
     handles = []
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    locks = (("unified-startup.lock", directory, True, "Unified startup lock"),
+             (str(migration), None, False, "Migration lock (run-migrations.sh)"))
     try:
-        for path, parent, private in (("unified-startup.lock", directory, True), (str(migration), None, False)):
-            fd = os.open(path, flags, dir_fd=parent)
-            handles.append((fd, path, parent))
-            meta = os.fstat(fd)
-            if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_nlink != 1
-                    or meta.st_mode & (0o077 if private else 0o022)):
-                raise PlanError("Unsafe existing lifecycle lock")
+        for path, parent, private, label in locks:
+            try:
+                fd = os.open(path, flags, dir_fd=parent)
+            except OSError:
+                raise PlanError(f"{label}: cannot safely open existing lifecycle lock") from None
+            handles.append((fd, path, parent, private, label))
+            verify_lock(os.fstat(fd), label, private=private)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise PlanError("Another startup, update or migration workflow is running") from None
+                raise PlanError(f"{label}: another startup, update or migration workflow is running") from None
         yield
-        for fd, path, parent in handles:
-            if not os.path.samestat(os.fstat(fd), os.stat(path, dir_fd=parent, follow_symlinks=False)):
-                raise PlanError("Lifecycle lock identity changed during planning")
+        for fd, path, parent, private, label in handles:
+            meta = os.fstat(fd)
+            if not os.path.samestat(meta, os.stat(path, dir_fd=parent, follow_symlinks=False)):
+                raise PlanError(f"{label}: lifecycle lock identity changed during planning")
+            verify_lock(meta, label, private=private)
     except OSError:
         raise PlanError("Existing lifecycle locks unavailable or changed; review initialized runtime") from None
     finally:
-        for fd, _, _ in reversed(handles):
+        for fd, _, _, _, _ in reversed(handles):
             os.close(fd)
         os.close(directory)
 
