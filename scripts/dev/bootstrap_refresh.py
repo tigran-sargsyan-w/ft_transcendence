@@ -411,11 +411,13 @@ def refresh(runtime, cli, phase):
 
 def main():
     import bootstrap_cli_progress as cli
+    import configuration
     from bootstrap_progress import Phase, Status, emit_result
     if os.geteuid() == 0 or any(os.environ.get(key) for key in ("DOCKER_HOST", "DOCKER_CONTEXT")):
         print("ERROR: Use the ordinary user and local Docker context without overrides", file=sys.stderr)
         return 1
     try:
+        configuration.load()
         runtime = Refresh()
         with cli.presentation(LABELS, "Refreshing ft_transcendence"):
             refresh(runtime, cli, Phase)
@@ -424,7 +426,7 @@ def main():
         emit_result("REFRESH STOPPED (interrupted; inspect runtime before retrying)", Status.CANCELLED, stream=sys.stderr)
         return 130
     except Exception as exc:
-        message = str(exc) if isinstance(exc, RefreshError) else "Trusted bootstrap or Docker check failed; inspect the active stage locally"
+        message = str(exc) if isinstance(exc, (RefreshError, configuration.ConfigurationError)) else "Trusted bootstrap or Docker check failed; inspect the active stage locally"
         print("ERROR: " + message, file=sys.stderr, flush=True)
         emit_result("REFRESH STOPPED (no automatic rollback; inspect runtime before retrying)", Status.FAILED, stream=sys.stderr)
         return 1
