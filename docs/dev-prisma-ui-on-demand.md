@@ -51,7 +51,7 @@ Enable it only when needed and disable it when finished.
 
 ## Configuration and reviewed UI recreation
 
-`DEV_PRISMA_UI_PORT` in `config/development.env` defaults to `5555`. It must
+`DEV_PRISMA_UI_PORT` in `config/.env` defaults to `5555`. It must
 be a valid, distinct development host port. The internal Studio port remains
 `5555`; HAProxy terminates HTTPS internally on `5556`.
 

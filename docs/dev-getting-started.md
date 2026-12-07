@@ -25,6 +25,9 @@ recovery and health checks; use `make prisma-ui-status` to inspect its state.
    and downloads required container images without approval prompts. There is
    no mandatory separate `install-deps.sh`, `make setup` or manual
    `docker pull` step. Existing local image tags are preserved.
+   Fresh initialization prepares the ignored `config/.env` from the tracked
+   `config/.env.example` when absent; existing local settings are retained.
+   For upgrades, see the [configuration migration guide](development/env-configuration.md).
 
    If Docker group membership changes, log out and back in before
    rerunning initialization. This is an operator-approved, resumable

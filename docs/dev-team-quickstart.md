@@ -4,14 +4,17 @@
 
 ## 1. My Vault environment is already initialized
 
-Keep using the **same repository directory and Docker environment** as before. After updating your branch:
+Keep using the **same repository directory and Docker environment** as before.
+If upgrading from the old public configuration layout, follow the
+[configuration migration guide](development/env-configuration.md) **before**
+updating your branch. After updating and preserving the local configuration:
 
 ```bash
 make up
 make health
 ```
 
-Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured on that host. The public settings are in `config/development.env`; do not create a root `.env` for this workflow.
+Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured on that host. The public settings are in `config/.env`; do not create a root `.env` for this workflow.
 
 If Vault is **sealed** (typically after a reboot), use `make recover` in an interactive terminal and enter **two different Shamir shares** into the hidden Vault CLI prompts. Then run `make health` again. Do **not** run `make initialize` to recover a sealed Vault.
 
@@ -23,12 +26,17 @@ make health      # Read-only verification
 ```
 
 Git and Make must be present to obtain the repository and invoke this
-command. Package installation, image downloads and initial Vault
-provisioning require explicit operator approval. If Docker group access
-changes, log out and back in before retrying. Do not run the initializer
-with sudo.
+command. Invocation authorizes the guarded provisioning stages; normal sudo
+authentication may still be required. If Docker group access changes, log out
+and back in before retrying. Do not run the initializer with sudo.
 
-`make initialize` sets up the local host, Vault, PostgreSQL, roles, migrations and application through an operator-approved flow. It is **not** routine startup, and its full first-install path has **not yet been independently accepted on another clean VM**. Ask the infrastructure owner if a step fails; do not retry by deleting Docker volumes.
+`make initialize` creates `config/.env` from the tracked `config/.env.example`
+only for a new installation when the local file is absent. It keeps existing
+settings and refuses automatic defaults when prior installation state is detected.
+It then sets up the local host, Vault, PostgreSQL, roles, migrations and application.
+The prior first-install workflow was verified in issue #198; the new configuration
+layout requires its own fresh-VM acceptance. It is **not** routine startup.
+Ask the infrastructure owner if a step fails; do not retry by deleting Docker volumes.
 
 Vault uses **Shamir 2-of-3**. Initialization stores sensitive recovery material under `~/.local/state/transcendence/dev/private/`. Securely back up the shares **outside the VM** and never share the root token or shares in Git, Discord, screenshots or logs. Each independent installation creates its **own** Vault material; a Git clone does not contain recovery keys.
 

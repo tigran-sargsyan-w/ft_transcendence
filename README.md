@@ -38,7 +38,7 @@ make up
 
 The guarded entry point verifies the existing Vault-backed stack and starts only known, trusted stopped containers. It does not initialize Vault, create database credentials, run Prisma migrations or recreate persistent volumes. Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured for that VM.
 
-Public development settings are tracked in [`config/development.env`](config/development.env). No root `.env` is required by guarded startup; secrets remain in Vault and protected bootstrap state. Configuration changes require a reviewed runtime cutover; `make up` does not recreate existing containers.
+Public defaults are tracked in [`config/.env.example`](config/.env.example); the active public configuration is the Git-ignored `config/.env`. No root `.env` is required. Runtime secrets remain in Vault and protected bootstrap state. On a new installation, `make initialize` creates the missing local file from the validated template. Existing settings are never overwritten automatically. **Upgrading from the old configuration layout?** Follow the [configuration migration guide](docs/development/env-configuration.md) before updating the checkout. Configuration changes require a reviewed runtime cutover; `make up` does not recreate existing containers.
 
 For a new Ubuntu development VM, clone the repository, ensure Git and
 GNU Make are available, then run **one guarded first-install command**:

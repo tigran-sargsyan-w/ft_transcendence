@@ -77,9 +77,13 @@ of the copied inputs; neither implies deployment provenance. Generated artifacts
 ignored local state, and TLS directories are not copied. Suspicious credential
 filenames and symlinks are refused rather than followed. The checkout must be
 trusted; arbitrary secret contents in otherwise ordinary source filenames cannot
-be detected. Do not place credentials in the source tree. Public config is copied
-separately for offline schema validation and replaced by synthetic values in the
-execution snapshot (not a validation of actual host-file ownership/permissions).
+be detected. Do not place credentials in the source tree. The tracked public
+`config/.env.example` is validated and copied separately for offline schema
+validation; the execution snapshot receives synthetic `config/.env.example`
+and `config/.env`. The developer's local `config/.env` is not read or copied.
+An accidentally tracked private dotenv is rejected. Offline regression therefore
+requires no local configuration and does not validate the live operator's file;
+use `python3 -m scripts.dev.configuration` and the live checks for that purpose.
 
 Offline infrastructure tests use a tools-only Python 3.12/Node 22 image with
 NSS, OpenSSL, Make, Bash, Git and Docker CLI/Compose. It has a non-root identity,

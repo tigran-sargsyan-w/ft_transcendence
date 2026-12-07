@@ -41,12 +41,13 @@ until a separate reviewed cleanup. Existing browser sessions on the original
 hostname do not transfer; sign in again at the new origin.
 
 If the original configuration is already `localhost`, this one-time helper
-refuses to run. A fresh installation uses the tracked `config/development.env`
-with `DEV_DOMAIN=localhost` and ordinary guarded initialization. Changing a
-hostname or port again on an existing installation requires a reviewed runtime
-update; editing the config alone is not a live reload.
+refuses to run. A fresh installation uses the tracked `config/.env.example`
+with `DEV_DOMAIN=localhost` to prepare `config/.env` during guarded initialization.
+The helper reads and updates the local configuration, not the tracked template.
+Changing a hostname or port again on an existing installation requires a reviewed
+runtime update; editing the config alone is not a live reload.
 
-If apply stops after the hostname is written, inspect `config/development.env`
+If apply stops after the hostname is written, inspect `config/.env`
 and the four target containers before retrying or deciding on rollback. There
 is no automatic rollback or resource deletion. Do not run `make clean`,
 `docker compose down -v`, `vault operator init`, or reset the database. Contact

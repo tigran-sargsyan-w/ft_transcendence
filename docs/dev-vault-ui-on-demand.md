@@ -4,7 +4,7 @@ The Vault application, its Raft storage, Vault Agents, Backend, Grafana and Post
 are independent of the browser-facing HAProxy TCP gateway. By default the gateway
 is **disabled**. The operator explicitly enables it only when administering Vault.
 The HAProxy configuration continues to use TLS passthrough to Vault and publishes
-`127.0.0.1:8200` only (published port configured in `config/development.env`).
+`127.0.0.1:8200` only (published port configured in `config/.env`).
 Use the localhost URL printed by the lifecycle command. The canonical URL
 does not change the loopback-only port binding or Vault authentication.
 Browser cookies are scoped by hostname, not port, so application cookies may

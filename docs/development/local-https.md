@@ -6,7 +6,7 @@ ft_transcendence uses Nginx as the local HTTPS entry point for the React fronten
 
 The development environment provides:
 
-- A local domain configured in `config/development.env`
+- A local domain configured in `config/.env`
 - Trusted development TLS certificates generated with `mkcert`
 - HTTPS termination at Nginx
 - Automatic HTTP-to-HTTPS redirection
@@ -78,11 +78,20 @@ Use the actual repository URL supplied by the project team.
 
 ### 3.2 Validate public configuration
 
+The tracked `config/.env.example` defines public defaults. On a new installation,
+`make initialize` creates the ignored `config/.env` if it is absent. Once the
+local file exists, validate it with:
+
 ```bash
 python3 -m scripts.dev.configuration
 ```
 
-The tracked `config/development.env` is the single source for the public development domain, published ports and session policy. No `.env` creation is needed for the guarded deployment. Database credentials are provisioned through the protected bootstrap and Vault. The root `.env.example` was retired; do not delete existing private files blindly. Standalone component runs and CI use their own explicit environment (see [backend E2E tests](backend-e2e.md)).
+`config/.env` is the sole active public configuration source. Existing operators
+must preserve their previous settings before upgrading; see the
+[configuration migration guide](env-configuration.md). No root `.env` is needed.
+Runtime credentials remain in Vault and protected bootstrap state; neither dotenv
+file accepts secret keys. Standalone component runs and CI use isolated settings
+(see [backend E2E tests](backend-e2e.md)).
 
 On POSIX hosts, the public configuration must be a regular file (not a symlink), with no other-user write permission. Standard `644` and Ubuntu `664` checkouts are accepted; group-write permission requires a user-private primary group as reported by the local account database. The loader does not change permissions. The optional cutover helper additionally requires operator ownership before writing. This is a file-mode check, not an audit of checkout ownership, directory permissions or extended ACLs. Keep the checkout trusted. Private keys and Vault secrets retain their separate, stricter permission requirements.
 
