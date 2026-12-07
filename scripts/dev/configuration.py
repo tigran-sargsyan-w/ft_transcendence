@@ -1,4 +1,4 @@
-"""Read-only, strict loader for the public development configuration.
+"""Strict loader and explicit local-file preparation for the public development configuration.
 
 This file is not a shell script or a general-purpose dotenv loader. Only the
 explicit schema is accepted; values never come from ambient environment variables.
@@ -10,9 +10,11 @@ import os
 import re
 import stat
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG_FILE = ROOT / "config" / "development.env"
+CONFIG_FILE = ROOT / "config" / ".env"
+TEMPLATE_FILE = ROOT / "config" / ".env.example"
 KEYS = frozenset({
     "DEV_DOMAIN", "DEV_HTTP_PORT", "DEV_HTTPS_PORT", "DEV_VAULT_UI_PORT",
     "DEV_PRISMA_UI_PORT",
@@ -24,6 +26,10 @@ LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 
 class ConfigurationError(ValueError):
     """Public diagnostic; never includes unvalidated configuration values."""
+
+
+class ConfigurationMissing(ConfigurationError):
+    """A required configuration file is absent."""
 
 
 def parse(text: str) -> dict[str, str]:
@@ -135,6 +141,8 @@ def read_source(path: Path) -> tuple[str, os.stat_result]:
     verify ownership. This is a file-mode check, not a full checkout/ACL audit.
     """
     try:
+        if path.parent.is_symlink():
+            raise ConfigurationError("Unsafe public configuration directory")
         before = path.lstat()
         if not stat.S_ISREG(before.st_mode):
             raise ConfigurationError("Unsafe public configuration file type")
@@ -148,13 +156,69 @@ def read_source(path: Path) -> tuple[str, os.stat_result]:
                     info.st_mode & 0o020 and not private_primary_group(info.st_uid, info.st_gid))):
                 raise ConfigurationError("Unsafe public configuration permissions")
             return stream.read(), info
+    except FileNotFoundError:
+        raise ConfigurationMissing("Public configuration file is missing") from None
     except (OSError, UnicodeError):
         raise ConfigurationError("Cannot read public development configuration") from None
 
 
-def load(path: Path = CONFIG_FILE) -> DevelopmentConfiguration:
-    text, _ = read_source(path)
+def load(path: Path | None = None) -> DevelopmentConfiguration:
+    path = CONFIG_FILE if path is None else path
+    try:
+        text, _ = read_source(path)
+    except ConfigurationMissing:
+        if path == CONFIG_FILE:
+            raise ConfigurationMissing(
+                "Missing config/.env; restore the existing local configuration "
+                "or run make initialize for a new installation"
+            ) from None
+        raise
     return from_text(text)
+
+
+def prepare_local(*, source: Path | None = None,
+                  target: Path | None = None) -> DevelopmentConfiguration:
+    """Explicitly create a local public config; never overwrite existing settings.
+
+    The lifecycle caller owns the fresh-install/migration decision. This helper
+    neither detects runtime state nor performs Docker, Git or Vault operations.
+    """
+    source = TEMPLATE_FILE if source is None else source
+    target = CONFIG_FILE if target is None else target
+    try:
+        # An existing file (including a broken symlink) must be validated,
+        # not replaced with the template. Missing parent directories are errors.
+        try:
+            target.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            return load(target)
+        parent = target.parent.lstat()
+        if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid()
+                or parent.st_mode & 0o002 or (parent.st_mode & 0o020
+                    and not private_primary_group(parent.st_uid, parent.st_gid))):
+            raise ConfigurationError("Unsafe local configuration directory")
+        text, _ = read_source(source)
+        config = from_text(text)
+        # Publish a complete, validated 0600 file atomically without replacing
+        # a target created by another operator/process during preparation.
+        fd, name = tempfile.mkstemp(prefix=".env.", dir=target.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(name, target, follow_symlinks=False)
+            except FileExistsError:
+                raise ConfigurationError("Local configuration appeared during preparation; inspect it") from None
+        finally:
+            os.unlink(name)
+        return config
+    except OSError:
+        raise ConfigurationError("Cannot safely prepare local development configuration") from None
 
 
 def from_text(text: str) -> DevelopmentConfiguration:

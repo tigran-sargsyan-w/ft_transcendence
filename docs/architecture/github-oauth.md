@@ -67,7 +67,7 @@ https://github.com/settings/developers
 - Disable wildcard redirect matching and device authorization; enable token expiry
   when the provider offers these controls.
 
-Set the public GITHUB_CLIENT_ID in config/development.env. Never put the Client
+Set the public GITHUB_CLIENT_ID in config/.env. Never put the Client
 Secret in that file, Git, an environment variable or an argument. The callback
 uses the validated APP_ORIGIN. A changed origin requires matching registration
 at GitHub.

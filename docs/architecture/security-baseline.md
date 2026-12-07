@@ -6,7 +6,7 @@ These rules apply regardless of the final product concept or technology stack.
 
 - Never store passwords in plaintext.
 - Never commit real secrets, tokens, API keys, private keys, or credentials.
-- Development runtime secrets are delivered through Vault and protected local bootstrap state. Never put credentials in the tracked `config/development.env`.
+- Development runtime secrets are delivered through Vault and protected local bootstrap state. Neither the tracked `config/.env.example` nor the ignored `config/.env` accepts secret settings. See [configuration workflow](../development/env-configuration.md).
 - Keep isolated test credentials and any standalone local configuration separate from the guarded deployment.
 - Secret rotation must not require changing business logic.
 

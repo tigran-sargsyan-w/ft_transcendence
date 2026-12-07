@@ -31,7 +31,7 @@ class Runner:
         self.root, self.profile, self.report_dir = root, profile, report_dir
         self.temp, self.run_id = temp, run_id
         self.source = temp / "source"
-        self.actual_config = temp / "actual-development.env"
+        self.template_config = temp / "public-template.env"
         home = temp / "home"
         home.mkdir(mode=0o700)
         self.env = clean_environment(home, run_id)
@@ -112,7 +112,7 @@ class Runner:
                 "--env", f"PYTHONPATH={pythonpath}", "--env", "DOCKER_HOST=unix:///nonexistent-test-daemon.sock",
                 "--mount", f"type=bind,src={self.source},dst=/repo,readonly"]
         if config:
-            args.extend(["--mount", f"type=bind,src={self.actual_config},dst=/actual-development.env,readonly"])
+            args.extend(["--mount", f"type=bind,src={self.template_config},dst=/public-template.env,readonly"])
         self.cmd([*args, image, *argv], kind=kind, timeout=timeout)
 
     def unittest(self, folder):
@@ -233,7 +233,7 @@ class Runner:
         elif name == "graph-engine":
             self.graph()
         elif name == "public-config":
-            self.infra("python", "-c", "from pathlib import Path; from scripts.dev.configuration import load; load(Path('/actual-development.env')); print('PASS: public configuration schema')", config=True)
+            self.infra("python", "-c", "from pathlib import Path; from scripts.dev.configuration import load; load(Path('/public-template.env')); print('PASS: public configuration template schema')", config=True)
         elif name == "infra-static":
             self.static()
         elif name == "dev":
@@ -313,7 +313,7 @@ class Runner:
             if chosen:
                 self.log.touch(mode=0o600)
                 print("Preparing private snapshot of the current working tree ...", flush=True)
-                self.report["provenance"] = copy_snapshot(self.root, self.source, self.actual_config)
+                self.report["provenance"] = copy_snapshot(self.root, self.source, self.template_config)
                 self.report["test_files"] = test_inventory(self.source)
                 self.docker.preflight()
                 self.ready = True

@@ -67,9 +67,12 @@ make check-all
 
 Git and GNU Make must already be available to clone the repository and
 invoke this entry point. Missing remaining OS/Docker prerequisites and
-required container images are prepared by `make initialize`, with operator
-confirmation. If Docker group access requires a new login, sign out and
-back in before resuming. Do not use sudo to run Make or bootstrap.
+required container images are prepared by `make initialize`. If Docker group
+access requires a new login, sign out and back in before resuming. Do not use
+sudo to run Make or bootstrap. On a new installation, the missing local
+`config/.env` is created from `config/.env.example`; an existing file is kept.
+For configuration and upgrade instructions, see the
+[configuration guide](docs/development/env-configuration.md).
 
 The complete initial flow creates/validates Vault Raft with Shamir 2-of-3, TLS, AppRoles, PostgreSQL, restricted roles and Prisma migrations, and the application. It stores initial recovery material under `~/.local/state/transcendence/dev/private/` and requires secure **off-VM** custody of the necessary shares. Issue #198 verified this flow on a separate clean Ubuntu 26.04 VM, including 2FA and reboot recovery. The 2FA encryption key is generated automatically; a missing configured GitHub Client Secret is requested via hidden input. See [2FA deployment and acceptance](docs/architecture/two-factor-authentication.md). Stop on unexpected errors and contact the infrastructure owner.
 
@@ -103,6 +106,10 @@ curl -q --cacert "$(mkcert -CAROOT)/rootCA.pem" "$APP_ORIGIN/api/v1/health"
 The gateway is bound to the VM loopback interface. A successful health probe is not proof that the login/WebSocket flow works.
 
 ## D. After pulling changes / migrations
+
+For the one-time configuration layout upgrade, preserve the old public settings
+**before** pulling changes; follow the [migration guide](docs/development/env-configuration.md).
+A template update never changes an existing local `.env` automatically.
 
 **`make up` intentionally does not:** rebuild existing backend/frontend/Graph Engine images, recreate containers, apply new Prisma migrations or rotate credentials. If the incoming code changes the database schema, coordinate with Backend/DevOps. A green health result can still describe a previously built image.
 

@@ -69,6 +69,10 @@ jobs:
           test ! -e .test-results
           test ! -L .test-results
           test "$(id -u)" -ne 0
+          git ls-files --error-unmatch config/.env.example >/dev/null
+          git check-ignore -q config/.env
+          test ! -e config/.env
+          test ! -L config/.env
           running="$(docker --host unix:///var/run/docker.sock ps -q)"
           if [[ -n "$running" ]]; then
             echo 'ERROR: Expected a fresh runner without running containers' >&2
