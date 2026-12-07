@@ -296,8 +296,8 @@ class SnapshotTests(unittest.TestCase):
         self.git("config", "user.name", "Runner test")
         self.git("config", "user.email", "runner@example.invalid")
         (self.root / "config").mkdir()
-        (self.root / "config/development.env").write_text(SYNTHETIC.replace("GITHUB_CLIENT_ID=", "GITHUB_CLIENT_ID=Synthetic123"))
-        (self.root / ".gitignore").write_text(".env\nnode_modules/\n.test-results/\n")
+        (self.root / "config/.env.example").write_text(SYNTHETIC.replace("GITHUB_CLIENT_ID=", "GITHUB_CLIENT_ID=Synthetic123"))
+        (self.root / ".gitignore").write_text(".env\n/config/.env.*\n!/config/.env.example\nnode_modules/\n.test-results/\n")
         (self.root / "source.txt").write_text("old")
         (self.root / "deleted.txt").write_text("old")
         self.git("add", ".")
@@ -308,13 +308,16 @@ class SnapshotTests(unittest.TestCase):
         return subprocess.check_output(["git", *args], cwd=self.root, env=env, stderr=subprocess.PIPE)
 
     def copy(self):
-        return copy_snapshot(self.root, self.base / "snapshot", self.base / "actual.env")
+        return copy_snapshot(self.root, self.base / "snapshot", self.base / "public-template.env")
 
     def test_snapshot_uses_dirty_and_untracked_source_not_head(self):
         (self.root / "source.txt").write_text("changed")
         (self.root / "deleted.txt").unlink()
         (self.root / "new.txt").write_text("untracked")
         (self.root / ".env").write_text("PRIVATE_CANARY")
+        local = self.root / "config/.env"
+        local.write_text("PRIVATE_CANARY")
+        (self.root / "config/.env.backup").write_text("PRIVATE_CANARY")
         (self.root / "node_modules").mkdir()
         (self.root / "node_modules/private").write_text("PRIVATE_CANARY")
         before = self.git("status", "--porcelain")
@@ -326,10 +329,44 @@ class SnapshotTests(unittest.TestCase):
         self.assertFalse((dest / ".env").exists())
         self.assertFalse((dest / "node_modules").exists())
         self.assertFalse((dest / ".git").exists())
-        self.assertEqual((dest / "config/development.env").read_text(), SYNTHETIC)
-        self.assertIn("Synthetic123", (self.base / "actual.env").read_text())
+        self.assertFalse((dest / "config/.env.backup").exists())
+        self.assertEqual((dest / "config/.env").read_text(), SYNTHETIC)
+        self.assertEqual((dest / "config/.env.example").read_text(), SYNTHETIC)
+        self.assertIn("Synthetic123", (self.base / "public-template.env").read_text())
+        self.assertEqual(local.read_text(), "PRIVATE_CANARY")
         self.assertEqual(result["head"], self.git("rev-parse", "HEAD").decode().strip())
         self.assertEqual(before, self.git("status", "--porcelain"))
+
+    def test_clean_checkout_needs_no_local_configuration(self):
+        local = self.root / "config/.env"
+        self.assertFalse(local.exists())
+        self.copy()
+        dest = self.base / "snapshot"
+        self.assertEqual((dest / "config/.env").read_text(), SYNTHETIC)
+        self.assertEqual((dest / "config/.env").stat().st_mode & 0o777, 0o644)
+        self.assertFalse(local.exists())
+
+    def test_force_added_local_configuration_is_refused(self):
+        local = self.root / "config/.env"
+        local.write_text("PRIVATE_CANARY")
+        self.git("add", "-f", "config/.env")
+        with self.assertRaisesRegex(SnapshotError, "private"):
+            self.copy()
+        self.assertEqual(local.read_text(), "PRIVATE_CANARY")
+
+    def test_missing_template_is_refused(self):
+        (self.root / "config/.env.example").unlink()
+        with self.assertRaisesRegex(SnapshotError, "template.*missing"):
+            self.copy()
+        self.assertFalse((self.base / "snapshot/config/.env").exists())
+
+    def test_invalid_template_is_refused_without_leaking_value(self):
+        (self.root / "config/.env.example").write_text(SYNTHETIC + "SECRET=PRIVATE_CANARY\n")
+        with self.assertRaisesRegex(SnapshotError, "Invalid public configuration template") as exc:
+            self.copy()
+        self.assertNotIn("PRIVATE_CANARY", str(exc.exception))
+        self.assertFalse((self.base / "public-template.env").exists())
+        self.assertFalse((self.base / "snapshot/config/.env").exists())
 
     def test_unignored_private_env_is_refused(self):
         (self.root / ".env.local").write_text("PRIVATE_CANARY")

@@ -10,8 +10,11 @@ import shutil
 import stat
 import subprocess
 
+from scripts.dev import configuration
 
-PUBLIC = Path("config/development.env")
+
+TEMPLATE = Path("config/.env.example")
+LOCAL = Path("config/.env")
 SYNTHETIC = """DEV_DOMAIN=localhost
 DEV_HTTP_PORT=8080
 DEV_HTTPS_PORT=8443
@@ -56,7 +59,7 @@ def sensitive(path):
             or any(p.lower() in {".ssh", ".aws", ".gnupg", ".docker"} for p in path.parts))
 
 
-def copy_snapshot(root, dest, actual_config):
+def copy_snapshot(root, dest, template_config):
     """Return provenance of the copied tree; abort on unsafe or changing inputs."""
     root = root.resolve()
     if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel").rstrip(b"\n"))).resolve() != root:
@@ -106,7 +109,7 @@ def copy_snapshot(root, dest, actual_config):
             raise SnapshotError(f"Source changed during snapshot: {relative}")
         mode = 0o755 if before.st_mode & 0o111 else 0o644
         target.chmod(mode)
-        # Hash content and paths; the original public config is part of provenance.
+        # Hash source paths and contents, including the original public template.
         digest.update(raw + b"\0" + str(mode).encode() + b"\0")
         with target.open("rb") as stream:
             digest.update(hashlib.file_digest(stream, "sha256").digest())
@@ -114,14 +117,26 @@ def copy_snapshot(root, dest, actual_config):
     for directory in dest.rglob("*"):
         if directory.is_dir():
             directory.chmod(0o755)
-    public = dest / PUBLIC
-    if not public.is_file():
-        raise SnapshotError("Public development configuration missing")
-    # The actual file is validated separately offline, not passed to image builds.
-    shutil.copyfile(public, actual_config)
-    actual_config.chmod(0o644)
-    public.write_text(SYNTHETIC, encoding="utf-8")
-    public.chmod(0o644)
+    template = dest / TEMPLATE
+    if not template.is_file():
+        raise SnapshotError("Public configuration template config/.env.example missing")
+    # Reject invalid templates before any Docker build or mount. The real local
+    # dotenv is never read: ignored files are absent from Git's inventory and
+    # a force-added private dotenv is rejected by sensitive() above.
+    try:
+        configuration.load(template)
+    except configuration.ConfigurationError as exc:
+        raise SnapshotError(f"Invalid public configuration template: {exc}") from None
+    # Keep the original template only for the separate offline schema check.
+    # Both files in the test snapshot contain synthetic settings. They must be
+    # readable by the isolated, non-root test container (UID 10001).
+    shutil.copyfile(template, template_config)
+    template_config.chmod(0o644)
+    template.write_text(SYNTHETIC, encoding="utf-8")
+    template.chmod(0o644)
+    with (dest / LOCAL).open("x", encoding="utf-8") as stream:
+        stream.write(SYNTHETIC)
+    (dest / LOCAL).chmod(0o644)
     if git(root, "rev-parse", "HEAD").decode().strip() != head:
         raise SnapshotError("HEAD changed during snapshot")
     return {"head": head, "source_sha256": digest.hexdigest(), "files": count,
