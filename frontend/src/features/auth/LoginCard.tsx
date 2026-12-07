@@ -19,6 +19,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
 import { useAuth } from "./AuthContext";
+import { passwordValidationError } from "./password-validation";
 
 type LoginCardProps = { onSwitch: () => void };
 
@@ -67,13 +68,9 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (password.length > 128) {
-      setError("Password must be at most 128 characters.");
+    const passwordError = passwordValidationError(password);
+    if (passwordError !== null) {
+      setError(passwordError);
       return;
     }
 
