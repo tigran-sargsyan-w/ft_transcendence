@@ -14,6 +14,10 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { addNote } from "../api";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 interface IncidentTimelineProps {
   timelineEvents: TimelineEntry[];
@@ -31,7 +35,7 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
     <Card className="flex-1">
       <CardHeader>
         <CardTitle>Timeline</CardTitle>
-        <CardAction className="flex gap-2">
+        <CardAction className="hidden gap-2 md:flex">
           <Badge
             variant={filter === null ? "default" : "outline"}
             className="cursor-pointer"
@@ -49,6 +53,19 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
               {label}
             </Badge>
           ))}
+        </CardAction>
+        <CardAction className="flex gap-2 md:hidden">
+          <NativeSelect
+            value={filter ?? ""}
+            onChange={(e) => setFilter(e.target.value || null)}
+          >
+            <NativeSelectOption value="">All</NativeSelectOption>
+            {Object.entries(timelineKindLabels).map(([kind, label]) => (
+              <NativeSelectOption key={kind} value={kind}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
         </CardAction>
       </CardHeader>
       <CardContent>
