@@ -96,6 +96,39 @@ class UnifiedComposeTests(unittest.TestCase):
         self.assertEqual({(str(p["target"]), str(p["published"]), p["host_ip"]) for p in gateway["ports"]},
                          {("8200", "9200", "127.0.0.1")})
 
+    def test_dependency_metadata_matches_compose(self):
+        # Render the full model, including optional and one-shot services. Use
+        # synthetic public settings and the existing isolated Compose adapter;
+        # no running Docker containers or operator credentials are needed.
+        public = {
+            "DEV_DOMAIN": "example.test", "DEV_HTTP_PORT": "9080",
+            "DEV_HTTPS_PORT": "9443", "DEV_VAULT_UI_PORT": "9200",
+            "DEV_PRISMA_UI_PORT": "9555",
+            "APP_ORIGIN": "https://example.test:9443",
+            "GRAFANA_ROOT_URL": "https://example.test:9443/grafana/",
+            "SESSION_TTL_HOURS": "24", "COOKIE_SECURE": "true",
+            "FT_PRISMA_BACKEND_IMAGE": "transcendence-app-dev-backend:latest",
+        }
+        label = "io.transcendence.depends_on"
+        for path in (
+            APP, VAULT, ROOT / "demo-lab/compose.yml",
+            ROOT / "infra/prisma/ui/compose.yml",
+            ROOT / "infra/vault/ui/compose.yml",
+        ):
+            with self.subTest(compose=str(path.relative_to(ROOT))):
+                services = compose_model(path, public)["services"]
+                for name, service in services.items():
+                    with self.subTest(service=name):
+                        expected = set(service.get("depends_on", {}))
+                        labels = service.get("labels", {})
+                        if expected:
+                            self.assertIn(label, labels)
+                        raw = labels.get(label, "")
+                        self.assertIsInstance(raw, str)
+                        names = raw.split(",") if raw else []
+                        self.assertEqual(len(names), len(set(names)))
+                        self.assertEqual(set(names), expected)
+
     def test_application_invariants(self):
         model = compose_model(APP)
         self.assertEqual(model["name"], "transcendence-app-dev")

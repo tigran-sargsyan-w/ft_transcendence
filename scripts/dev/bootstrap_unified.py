@@ -776,6 +776,64 @@ def recover():
     start(recovery=True)
     cli.result("REBOOT RECOVERY READY")
 
+def initialization_configuration():
+    """Validate settings without creating defaults on an existing installation."""
+    try:
+        return configuration.load()
+    except configuration.ConfigurationMissing:
+        if any(path != LOCK for path in STATE.iterdir()):
+            raise UnifiedStartupError(
+                "Missing config/.env on an existing installation; restore or migrate it first"
+            ) from None
+        legacy = ROOT / "config/development.env"
+        if legacy.exists() or legacy.is_symlink():
+            raise UnifiedStartupError(
+                "Legacy development configuration found; migrate it to config/.env first"
+            ) from None
+        return configuration.load(configuration.TEMPLATE_FILE)
+
+
+def prepare_initialization_configuration():
+    """Called under the startup lock after local Docker access is available."""
+    try:
+        return configuration.load()
+    except configuration.ConfigurationMissing:
+        public = initialization_configuration()
+        if os.environ.get("DEV_DOMAIN", public.domain) != public.domain:
+            raise UnifiedStartupError("Initialization requires the default development domain")
+        # A new checkout may point at existing resources even without local state.
+        # Inspect names only, never container environments or volume contents.
+        if (os.environ.get("DOCKER_HOST") not in (None, "", "unix:///var/run/docker.sock")
+                or os.environ.get("DOCKER_CONTEXT")):
+            raise UnifiedStartupError("Use the local Docker context before preparing config/.env")
+        prefixes = ("transcendence-app-dev", "transcendence-vault-dev",
+                    "transcendence-vault-ui-dev", "transcendence-prisma-ui-dev",
+                    "ft-transcendence-pg-bootstrap")
+        for args in (("container", "ls", "--all", "--format", "{{.Names}}"),
+                     ("volume", "ls", "--format", "{{.Name}}"),
+                     ("network", "ls", "--format", "{{.Name}}")):
+            try:
+                result = subprocess.run(
+                    ["docker", "--host", "unix:///var/run/docker.sock", *args],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL, text=True, timeout=15, check=True,
+                )
+            except (OSError, UnicodeError, subprocess.SubprocessError):
+                raise UnifiedStartupError(
+                    "Cannot establish fresh Docker inventory; restore or explicitly prepare config/.env"
+                ) from None
+            if any(name.startswith(prefixes) for name in result.stdout.splitlines()):
+                raise UnifiedStartupError(
+                    "Existing development Docker resources found; restore or migrate config/.env first"
+                )
+        # Validate again under the lock, and never replace a concurrent creation.
+        prepared = configuration.prepare_local()
+        if prepared != public:
+            raise UnifiedStartupError("Configuration changed during preparation; inspect config/.env")
+        print("PASS: Local public configuration prepared", flush=True)
+        return prepared
+
+
 def prepare_prerequisites(runner, progress):
     """System authentication may still be required; never feed sudo credentials."""
     installer = str(ROOT / "scripts/install-deps.sh")
@@ -801,6 +859,7 @@ def prepare_prerequisites(runner, progress):
         if code:
             raise UnifiedStartupError("System prerequisites failed; inspect ./scripts/install-deps.sh --check")
     progress.phase(Phase.VERIFY)
+    prepare_initialization_configuration()
     for argv, label in (([str(BOOTSTRAP), "--orchestrator-preflight"], "Verify platform and prerequisites"),
                         ([sys.executable, "-m", "scripts.dev.bootstrap_linux_ca", "preflight"], "Verify existing CA provenance")):
         if runner.run(argv, cwd=ROOT, operation=label):
@@ -865,7 +924,7 @@ def initialize(lock_fd, *, cancellation=None):
             progress.finish(Status.CANCELLED)
             progress.summary()
         raise
-    except (UnifiedStartupError, OSError, UnexpectedApproval):
+    except (UnifiedStartupError, configuration.ConfigurationError, OSError, UnexpectedApproval):
         if progress.active is not None:
             progress.finish(Status.FAILED)
             progress.summary()
@@ -1098,6 +1157,7 @@ def main(argv=None, *, render=False):
         if os.geteuid() == 0:
             raise UnifiedStartupError("Run as an ordinary user, not with sudo")
         if args.mode == "plan":
+            configuration.load()
             if not args.shell_entry:
                 # Direct Python invocation still enters the standard shell guards.
                 code = subprocess.run([str(BOOTSTRAP), "--plan"], cwd=ROOT, check=False).returncode
@@ -1112,12 +1172,13 @@ def main(argv=None, *, render=False):
             import platform
             if platform.system() != "Linux" or "microsoft" in platform.release().lower():
                 raise UnifiedStartupError("Initialization requires native Ubuntu Linux")
-            public = configuration.load()
-            if os.environ.get("DEV_DOMAIN", public.domain) != public.domain:
-                raise UnifiedStartupError("Initialization requires the default development domain")
             with exclusive_orchestrator_lock() as lock_fd, Cancellation().handling() as cancellation:
+                public = initialization_configuration()
+                if os.environ.get("DEV_DOMAIN", public.domain) != public.domain:
+                    raise UnifiedStartupError("Initialization requires the default development domain")
                 initialize(lock_fd, cancellation=cancellation)
             return 0
+        configuration.load()
         if render:
             header, labels = ROUTINE_PRESENTATION[args.mode]
             with cli.presentation(("System prerequisites",) + labels, header,

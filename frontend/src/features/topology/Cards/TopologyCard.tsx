@@ -1,9 +1,10 @@
 import { MainCard } from "@/components/cards/MainCard";
 import { TopologyCanvas } from "../TopologyCanvas";
-import type { TopologySnapshot } from "../types";
+import type { TopologyGraph } from "../types";
 
 interface TopologyCardProps {
-  topology: TopologySnapshot;
+  topology: (TopologyGraph & { environmentId: string }) | null;
+  emptyMessage?: string;
   selectedId?: string;
   onNodeClick: (nodeId: string) => void;
   onPaneClick: () => void;
@@ -11,18 +12,23 @@ interface TopologyCardProps {
 
 export const TopologyCard = ({
   topology,
+  emptyMessage = "Topology data unavailable.",
   selectedId,
   onNodeClick,
   onPaneClick,
 }: TopologyCardProps) => {
   return (
-    <MainCard title="Environment name" className="flex-3/5">
-      <TopologyCanvas
-        topology={topology}
-        selectedId={selectedId}
-        onNodeClick={onNodeClick}
-        onPaneClick={onPaneClick}
-      />
+    <MainCard title={topology?.environmentId ?? "Topology"} className="flex-3/5">
+      {!topology || topology.nodes.length === 0 ? (
+        <p className="text-muted-foreground">{emptyMessage}</p>
+      ) : (
+        <TopologyCanvas
+          topology={topology}
+          selectedId={selectedId}
+          onNodeClick={onNodeClick}
+          onPaneClick={onPaneClick}
+        />
+      )}
     </MainCard>
   );
 };

@@ -1,0 +1,2 @@
+# The private runner snapshot has already excluded generated/credential files.
+# Do not hide source or test files via the deployment-specific .dockerignore.

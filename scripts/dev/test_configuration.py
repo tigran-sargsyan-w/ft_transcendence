@@ -16,7 +16,8 @@ class DevelopmentConfigurationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.path = Path(self.temp.name) / "development.env"
+        self.path = Path(self.temp.name) / ".env"
+        self.template = self.path.with_name(".env.example")
         self.sample = (
             "DEV_DOMAIN=transcendence.test\nDEV_HTTP_PORT=8080\n"
             "DEV_HTTPS_PORT=8443\nDEV_VAULT_UI_PORT=8200\nDEV_PRISMA_UI_PORT=5555\n"
@@ -74,6 +75,86 @@ class DevelopmentConfigurationTests(unittest.TestCase):
 
     def test_repository_config_valid(self):
         self.assertIsInstance(cfg.load(), cfg.DevelopmentConfiguration)
+        self.assertIsInstance(cfg.load(cfg.TEMPLATE_FILE), cfg.DevelopmentConfiguration)
+
+    def test_prepare_local_creates_valid_private_file(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        result = cfg.prepare_local(source=self.template, target=self.path)
+        self.assertEqual(result, cfg.load(self.path))
+        self.assertEqual(self.path.read_text(), self.sample)
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(set(self.path.parent.iterdir()), {self.template, self.path})
+
+    def test_prepare_local_preserves_existing_settings(self):
+        existing = self.load(self.sample.replace("=8443", "=9443"))
+        before = self.path.stat()
+        self.template.write_text(self.sample, encoding="utf-8")
+        self.assertEqual(cfg.prepare_local(source=self.template, target=self.path), existing)
+        self.assertEqual(self.path.stat().st_ino, before.st_ino)
+        self.assertEqual(self.path.stat().st_mtime_ns, before.st_mtime_ns)
+        self.assertIn("DEV_HTTPS_PORT=9443", self.path.read_text())
+
+    def test_prepare_local_invalid_template_does_not_create_target(self):
+        self.template.write_text(self.sample + "SECRET=private-marker\n", encoding="utf-8")
+        with self.assertRaises(cfg.ConfigurationError) as error:
+            cfg.prepare_local(source=self.template, target=self.path)
+        self.assertNotIn("private-marker", str(error.exception))
+        self.assertFalse(self.path.exists())
+
+    def test_prepare_local_invalid_existing_file_is_not_overwritten(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        self.path.write_text("invalid\n", encoding="utf-8")
+        with self.assertRaises(cfg.ConfigurationError):
+            cfg.prepare_local(source=self.template, target=self.path)
+        self.assertEqual(self.path.read_text(), "invalid\n")
+
+    def test_prepare_local_rejects_dangling_symlink(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        missing = self.path.with_name("missing")
+        self.path.symlink_to(missing)
+        with self.assertRaises(cfg.ConfigurationError):
+            cfg.prepare_local(source=self.template, target=self.path)
+        self.assertTrue(self.path.is_symlink())
+        self.assertFalse(missing.exists())
+
+    def test_prepare_local_rejects_symlinked_directory(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        actual = self.path.parent / "actual"
+        actual.mkdir()
+        alias = self.path.parent / "alias"
+        alias.symlink_to(actual, target_is_directory=True)
+        with self.assertRaisesRegex(cfg.ConfigurationError, "directory"):
+            cfg.prepare_local(source=self.template, target=alias / ".env")
+        self.assertFalse((actual / ".env").exists())
+
+    def test_prepare_local_rejects_unsafe_directory_permissions(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        self.path.parent.chmod(0o777)
+        try:
+            with self.assertRaisesRegex(cfg.ConfigurationError, "directory"):
+                cfg.prepare_local(source=self.template, target=self.path)
+            self.assertFalse(self.path.exists())
+        finally:
+            self.path.parent.chmod(0o700)
+
+    def test_prepare_local_never_overwrites_concurrent_creation(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        def race(*args, **kwargs):
+            self.path.write_text("operator contents\n", encoding="utf-8")
+            raise FileExistsError()
+        with patch.object(cfg.os, "link", side_effect=race):
+            with self.assertRaisesRegex(cfg.ConfigurationError, "appeared"):
+                cfg.prepare_local(source=self.template, target=self.path)
+        self.assertEqual(self.path.read_text(), "operator contents\n")
+        self.assertEqual(set(self.path.parent.iterdir()), {self.template, self.path})
+
+    def test_missing_local_file_has_no_template_fallback(self):
+        self.template.write_text(self.sample, encoding="utf-8")
+        with patch.object(cfg, "CONFIG_FILE", self.path), \
+                patch.object(cfg, "TEMPLATE_FILE", self.template):
+            with self.assertRaisesRegex(cfg.ConfigurationMissing, "Missing config/.env"):
+                cfg.load()
+        self.assertFalse(self.path.exists())
 
     def test_sample_defaults(self):
         config = self.load()

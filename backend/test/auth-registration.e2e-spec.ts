@@ -146,6 +146,68 @@ describe('User registration (e2e)', () => {
     expect(response.body.error.details).toHaveProperty('password');
   });
 
+  it.each([7, 129, 140])(
+    'rejects a password of %i characters without creating an account',
+    async (length) => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .send({ email, password: 'a'.repeat(length) })
+        .expect(400);
+
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details).toHaveProperty('password');
+      expect(await prisma.user.count({ where: { email } })).toBe(0);
+    },
+  );
+
+  it.each([8, 128])(
+    'registers and logs in with the complete %i-character boundary password',
+    async (length) => {
+      const password = 'a'.repeat(length - 1) + 'Z';
+      const registration = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .send({ email, password })
+        .expect(201);
+
+      const login = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email, password })
+        .expect(200);
+
+      expect(login.body.data.id).toBe(registration.body.data.id);
+      expect(login.body.data.email).toBe(email);
+
+      // A shortened password must not authenticate, including the 7-character
+      // wrong-password case. Preserve the existing generic credential error.
+      const wrong = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email, password: password.slice(0, -1) })
+        .expect(401);
+
+      expect(wrong.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(wrong.get('Set-Cookie')).toBeUndefined();
+      expect(await prisma.session.count({ where: { user: { email } } })).toBe(1);
+    },
+  );
+
+  it('rejects an over-limit login without creating a session', async () => {
+    const password = 'a'.repeat(127) + 'Z';
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password })
+      .expect(201);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: password + 'X' })
+      .expect(400);
+
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toHaveProperty('password');
+    expect(response.get('Set-Cookie')).toBeUndefined();
+    expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
+  });
+
   it('rejects missing required fields', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/register')

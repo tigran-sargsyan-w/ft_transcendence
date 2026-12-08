@@ -34,6 +34,9 @@ class MakefileStartupContractTests(unittest.TestCase):
     def test_recover_is_explicit(self):
         self.assertEqual(self.dry_run("recover"), "./scripts/bootstrap.sh --recover")
 
+    def test_refresh_is_explicit(self):
+        self.assertEqual(self.dry_run("refresh"), "python3 -B scripts/dev/bootstrap_refresh.py")
+
     def test_health_is_read_only(self):
         self.assertEqual(self.dry_run("health"), "./scripts/bootstrap.sh --health-report")
         self.assertEqual(self.dry_run("check-all"), "./scripts/bootstrap.sh --check-all")

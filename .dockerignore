@@ -2,3 +2,7 @@
 
 # DEV ONLY: Vault recovery shares and root token — never commit
 /vault-init.json
+
+# Local configuration must not enter a root-context image build.
+**/.env
+**/.env.*

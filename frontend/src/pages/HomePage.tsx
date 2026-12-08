@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { RecoveryCodes } from "@/features/auth/RecoveryCodes";
 import { useAuth } from "@/features/auth/AuthContext";
+import { SessionUnavailable } from "@/features/auth/SessionUnavailable";
 
 type Mode = "login" | "register";
 
@@ -15,6 +16,7 @@ export function HomePage() {
   const [params] = useSearchParams();
 
   if (auth.status === "loading") return null;
+  if (auth.status === "unavailable") return <SessionUnavailable />;
 
   if (auth.status === "authenticated")
     return <Navigate to="/dashboard" replace />;

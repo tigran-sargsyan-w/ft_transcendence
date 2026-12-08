@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import type { SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "./AuthContext";
+import { passwordValidationError } from "./password-validation";
 
 type FormStatus = "idle" | "submitting" | "success";
 type RegisterCardProps = { onSwitch: () => void };
@@ -48,13 +49,9 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    if (password.length > 128) {
-      setError("Password must be at most 128 characters.");
+    const passwordError = passwordValidationError(password);
+    if (passwordError !== null) {
+      setError(passwordError);
       return;
     }
 
@@ -140,7 +137,6 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
                 autoComplete="new-password"
                 required
                 minLength={8}
-                maxLength={128}
                 value={password}
                 disabled={isSubmitting}
                 onChange={(event) => setPassword(event.target.value)}

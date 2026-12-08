@@ -12,7 +12,7 @@ import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { ServiceNode } from "./ServiceNode";
 import { topologyToFlowElements } from "./topologyToFlowElements";
-import type { BlastRadiusResult, TopologySnapshot } from "./types";
+import type { BlastRadiusResult, TopologyGraph } from "./types";
 
 const nodeTypes = {
   service: ServiceNode,
@@ -30,7 +30,7 @@ function getIsTouch() {
 }
 
 type TopologyCanvasProps = {
-  topology: TopologySnapshot;
+  topology: TopologyGraph;
   blastRadius?: BlastRadiusResult;
   height?: number;
   selectedId?: string;

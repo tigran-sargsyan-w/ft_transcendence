@@ -4,7 +4,7 @@ PYTHON ?= python3
 COMPOSE := $(PYTHON) -m scripts.dev.configuration compose -f compose.yml
 BOOTSTRAP := ./scripts/bootstrap.sh
 
-.PHONY: up start initialize recover health check-all plan acceptance \
+.PHONY: up start initialize recover health check-all plan refresh acceptance \
         setup check down clean domain-cleanup cert-cleanup trust-uninstall \
         vault-ui-enable vault-ui-disable vault-ui-status \
         prisma-ui-enable prisma-ui-disable prisma-ui-status
@@ -20,6 +20,10 @@ initialize:
 # Trusted restoration after reboot; prompts for Shamir shares when Vault is sealed.
 recover:
 	$(BOOTSTRAP) --recover
+
+# Explicit refresh of the existing trusted development runtime.
+refresh:
+	$(PYTHON) -B scripts/dev/bootstrap_refresh.py
 
 # Read-only end-to-end readiness and failure localization.
 health:
@@ -177,3 +181,31 @@ demo-seed:
 
 demo-seed-status:
 	$(PYTHON) -m scripts.dev.demo_seed status
+
+# Local regression runner; does not start/update the deployed application.
+# Keep the existing default goal and demo-test semantics unchanged.
+TEST_RUNNER := $(PYTHON) -m scripts.testing.runner
+.PHONY: test test-all test-quick test-frontend test-backend test-e2e \
+        test-collector test-graph-engine test-infra test-acl test-monitoring \
+        test-demo test-plan test-help test-live test-full
+
+test test-all:
+	$(TEST_RUNNER) all
+
+test-quick:
+	$(TEST_RUNNER) quick
+
+test-frontend test-backend test-e2e test-collector test-graph-engine test-infra test-acl test-monitoring test-demo:
+	$(TEST_RUNNER) $(@:test-%=%)
+
+test-plan:
+	$(TEST_RUNNER) all --plan
+
+test-help:
+	$(TEST_RUNNER) --help
+
+test-live:
+	$(TEST_RUNNER) live
+
+test-full:
+	$(TEST_RUNNER) full

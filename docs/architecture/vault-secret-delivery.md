@@ -88,7 +88,7 @@ printed, logged, committed or included in test evidence.
 
 ## GitHub OAuth credentials (issue #197)
 
-The OAuth Client ID is public configuration in `config/development.env`.
+The OAuth Client ID is public configuration in `config/.env`.
 During `make initialize`, the Client Secret is requested through hidden
 terminal input only when the configured credential is missing from Vault.
 It is provisioned into `kv/ft-transcendence/dev/oauth/github` (with the Client ID as binding metadata).

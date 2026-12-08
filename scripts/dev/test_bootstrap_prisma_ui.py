@@ -196,6 +196,17 @@ class PrismaContractTests(unittest.TestCase):
         with patch.object(ui.pg, "exact_container", side_effect=[gateway, studio]), self.assertRaises(ui.StudioError):
             ui.inventory(5555)
 
+    def test_explicit_refresh_recreates_only_ui_pair(self):
+        with patch.object(ui, "run") as run:
+            ui.compose_up(5555, "backend", recreate=True)
+        args, kwargs = run.call_args
+        self.assertEqual(args[-2:], ("gateway", "studio"))
+        self.assertIn("--force-recreate", args)
+        self.assertIn("--no-deps", args)
+        self.assertIn("--no-build", args)
+        self.assertIn("--pull", args)
+        self.assertNotIn("--no-recreate", args)
+
     def test_compose_never_inherits_credentials_or_builds(self):
         with patch.dict(os.environ, {"DATABASE_URL": "secret", "VAULT_TOKEN": "secret", "DEV_PRISMA_UI_PORT": "9999"}), \
                 patch.object(ui, "run") as run:

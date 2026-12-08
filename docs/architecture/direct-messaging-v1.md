@@ -120,23 +120,23 @@ checks for the limited live log confidentiality verification.
 
 ## Verification and evaluation
 
-Use a disposable E2E database for automated backend tests, never a live
+Use disposable test environments for automated backend tests, never a live
 Vault-backed development database with existing user data. Follow the
-existing E2E environment and CI setup in .github/workflows/ci.yml.
+[backend E2E guide](../development/backend-e2e.md) and
+[Unified CI pipeline](./ci-pipeline.md).
 
-From the repository root:
+From the repository root on native Linux:
 
 ```sh
-(cd frontend && npm ci && node --no-experimental-strip-types --import ./tests/register-typescript.mjs --test tests/user-management-*.test.mjs tests/messaging-*.test.mjs && npm run lint && npm run build)
-(cd backend && npm ci && npm run prisma:generate && npm run lint && npm run test && npm run build)
-python3 -m unittest discover -s scripts/dev -p 'test_bootstrap_migrations.py' -v
-bash tests/integration/test_incident_acl.sh
+make test-frontend
+make test-backend
+make test-infra
+make test-acl
+make test-e2e
 ```
 
-After provisioning a separate disposable PostgreSQL E2E database with
-its own DATABASE_URL (no Vault credentials), apply migrations and run
-`npm run test:e2e -- --no-file-parallelism` from backend. The ACL script
-uses a separate uniquely named, ephemeral PostgreSQL Docker container.
+These profiles run the corresponding frontend, backend, migration/bootstrap,
+ACL and HTTP/Socket.IO checks. `make test` runs the complete source regression.
 
 For live acceptance use the configured HTTPS/WAF origin and two
 independent browser profiles plus a third unrelated user:

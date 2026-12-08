@@ -113,7 +113,7 @@ class LocalhostMigrationTests(unittest.TestCase):
 
     def test_private_group_writable_config_read_and_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "development.env"
+            path = Path(directory) / ".env"
             original = (self.original + "\nDEV_HTTP_PORT=8080\nDEV_HTTPS_PORT=8443\n"
                         "DEV_VAULT_UI_PORT=8200\nDEV_PRISMA_UI_PORT=5555\nSESSION_TTL_HOURS=168\n")
             path.write_text(original, encoding="utf-8")
@@ -128,7 +128,7 @@ class LocalhostMigrationTests(unittest.TestCase):
 
     def test_cutover_refuses_permissions_changed_after_read(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "development.env"
+            path = Path(directory) / ".env"
             path.write_text(self.original, encoding="utf-8")
             path.chmod(0o644)
             info = path.stat()
@@ -140,7 +140,7 @@ class LocalhostMigrationTests(unittest.TestCase):
 
     def test_atomic_update_detects_file_drift(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "development.env"
+            path = Path(directory) / ".env"
             path.write_text(self.original)
             info = path.stat()
             with patch.object(migration.configuration, "CONFIG_FILE", path):
