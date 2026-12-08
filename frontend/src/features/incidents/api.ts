@@ -1,12 +1,10 @@
-import { api } from "@/services/api";
+import { api, ApiError } from "../../services/api.ts";
+import { readIncident, readIncidentList, readTimeline, readTimelineEntry } from "./protocol.ts";
 import type {
-  Incident,
   IncidentSeverity,
   IncidentStatus,
-  IncidentSummary,
-  TimelineEntry,
   TimelineKind,
-} from "./type";
+} from "./type.ts";
 
 export interface IncidentFilters {
   status?: IncidentStatus;
@@ -46,37 +44,67 @@ function toQuery(params: Record<string, string | undefined>) {
 
 const incidentPath = (id: string) => "/incidents/" + encodeURIComponent(id);
 
-export function listIncidents(filters: IncidentFilters = {}, signal?: AbortSignal) {
-  return api<IncidentSummary[]>("/incidents" + toQuery({ ...filters }), { signal });
+const INCIDENT_REQUEST_TIMEOUT_MS = 15_000;
+
+// Bound both the HTTP request and the response body read. A timeout does not
+// prove that a write failed: callers already reconcile unknown outcomes.
+async function incidentRequest(path: string, options: RequestInit = {}): Promise<unknown> {
+  const caller = options.signal;
+  const timeout = AbortSignal.timeout(INCIDENT_REQUEST_TIMEOUT_MS);
+  const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
+  try {
+    return await api<unknown>(path, { ...options, signal });
+  } catch (error) {
+    if (!caller?.aborted && timeout.aborted) {
+      throw new ApiError("INCIDENT_REQUEST_TIMEOUT", "Incident request timed out", 0);
+    }
+    throw error;
+  }
 }
 
-export function getIncident(id: string, signal?: AbortSignal) {
-  return api<Incident>(incidentPath(id), { signal });
+// Keep protocol failures distinct from empty lists and backend HTTP errors.
+function requireResponse<T>(value: T | null): T {
+  if (value === null) throw new ApiError("INVALID_INCIDENT_RESPONSE", "Invalid incident response", 200);
+  return value;
 }
 
-export function createIncident(incident: NewIncident, signal?: AbortSignal) {
-  return api<Incident>("/incidents", {
+export async function listIncidents(filters: IncidentFilters = {}, signal?: AbortSignal) {
+  const value = await incidentRequest("/incidents" + toQuery({ ...filters }), { signal });
+  return requireResponse(readIncidentList(value));
+}
+
+export async function getIncident(id: string, signal?: AbortSignal) {
+  const value = await incidentRequest(incidentPath(id), { signal });
+  return requireResponse(readIncident(value, id));
+}
+
+export async function createIncident(incident: NewIncident, signal?: AbortSignal) {
+  const value = await incidentRequest("/incidents", {
     method: "POST", body: JSON.stringify(incident), signal,
   });
+  return requireResponse(readIncident(value));
 }
 
-export function updateIncident(id: string, changes: IncidentChanges, signal?: AbortSignal) {
-  return api<Incident>(incidentPath(id), {
+export async function updateIncident(id: string, changes: IncidentChanges, signal?: AbortSignal) {
+  const value = await incidentRequest(incidentPath(id), {
     method: "PATCH", body: JSON.stringify(changes), signal,
   });
+  return requireResponse(readIncident(value, id));
 }
 
-export function getTimeline(id: string, filters: TimelineFilters = {}, signal?: AbortSignal) {
+export async function getTimeline(id: string, filters: TimelineFilters = {}, signal?: AbortSignal) {
   const query = toQuery({
     kind: filters.kind?.length ? filters.kind.join(",") : undefined,
     order: filters.order,
     nodeId: filters.nodeId,
   });
-  return api<TimelineEntry[]>(incidentPath(id) + "/timeline" + query, { signal });
+  const value = await incidentRequest(incidentPath(id) + "/timeline" + query, { signal });
+  return requireResponse(readTimeline(value, id));
 }
 
-export function addNote(id: string, body: string, signal?: AbortSignal) {
-  return api<TimelineEntry>(incidentPath(id) + "/notes", {
+export async function addNote(id: string, body: string, signal?: AbortSignal) {
+  const value = await incidentRequest(incidentPath(id) + "/notes", {
     method: "POST", body: JSON.stringify({ body }), signal,
   });
+  return requireResponse(readTimelineEntry(value, id));
 }

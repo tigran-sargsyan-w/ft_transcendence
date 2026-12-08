@@ -3,12 +3,13 @@ import { toneClasses } from "@/components/cards/statTones";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { SectionBanner } from "@/components/SectionBanner";
-import { SelectedServiceCard } from "@/features/topology/Cards/SelectedServiceCard";
+import { SelectedNodeCard } from "@/features/topology/Cards/SelectedNodeCard";
+import { findVisibleNode, graphForMode, type GraphMode } from "@/features/topology/graph-presentation";
 import { ServicesListCard } from "@/features/topology/Cards/ServicesListCard";
 import { TopologyCard } from "@/features/topology/Cards/TopologyCard";
 import { useTopology } from "@/features/topology/TopologyContext";
-import { getCriticality, getDependances, getIsUsedBy } from "@/features/topology/utils";
-import { buildServiceView, emptyServiceMessage, findSelectedService, topologyNotice } from "@/features/topology/view-state";
+import { getCriticality } from "@/features/topology/utils";
+import { buildServiceView, emptyServiceMessage, topologyNotice } from "@/features/topology/view-state";
 import { useEffect, useMemo, useState } from "react";
 import { AnalysisCard } from "@/features/topology/Cards/AnalysisCard";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
@@ -20,26 +21,28 @@ export default function Topology() {
   const { topology: serviceGraph, services, counts } = useMemo(() => buildServiceView(graph), [graph]);
   const notice = topologyNotice(state);
   const emptyMessage = emptyServiceMessage(state);
-  const [selectedServiceId, setSelectedServiceId] = useState<string>();
-  const selectedService = findSelectedService(services, selectedServiceId);
+  const [mode, setMode] = useState<GraphMode>("services");
+  const visibleGraph = useMemo(() => graphForMode(graph, mode), [graph, mode]);
+  const [selectedNodeId, setSelectedNodeId] = useState<string>();
+  const selectedNode = findVisibleNode(visibleGraph, selectedNodeId);
   const { analysis, run } = useTopologyAnalysis(state);
   const [seedId, setSeedId] = useState<string>();
   const criticalNodes = currentCriticalNodes(analysis.slots.critical_nodes, state);
   const impacted = currentImpactedServices(analysis.slots.blast_radius, state);
-  const activeSeed = seedId === undefined ? selectedService?.id ?? "" :
+  const activeSeed = seedId === undefined ? selectedNode?.id ?? "" :
     graph?.nodes.some((node) => node.id === seedId) ? seedId : "";
   const canAnalyze = notice.current && !analysis.rateLimited;
 
   function runSelectedBlastRadius() {
-    if (!selectedService) return;
-    setSeedId(selectedService.id);
-    void run("blast_radius", [selectedService.id]);
+    if (!selectedNode) return;
+    setSeedId(selectedNode.id);
+    void run("blast_radius", [selectedNode.id]);
   }
 
-  // Keep the ID across status updates/reconnects, but clear a removed service.
+  // Keep selection across updates, but clear nodes removed or hidden by the view.
   useEffect(() => {
-    if (graph && selectedServiceId !== undefined && !selectedService) setSelectedServiceId(undefined);
-  }, [graph, selectedService, selectedServiceId]);
+    if (visibleGraph && selectedNodeId !== undefined && !selectedNode) setSelectedNodeId(undefined);
+  }, [visibleGraph, selectedNode, selectedNodeId]);
 
   useEffect(() => {
     if (notice.current && seedId && !graph?.nodes.some((node) => node.id === seedId)) setSeedId("");
@@ -57,7 +60,7 @@ export default function Topology() {
   ] as const;
 
   function handleNodeClick(nodeId: string) {
-    setSelectedServiceId(findSelectedService(services, nodeId)?.id);
+    setSelectedNodeId(findVisibleNode(visibleGraph, nodeId)?.id);
   }
 
   return (
@@ -97,19 +100,22 @@ export default function Topology() {
       </div>
       <div className="flex flex-col md:flex-row gap-4">
         <TopologyCard
-          topology={serviceGraph}
-          emptyMessage={emptyMessage}
-          selectedId={selectedService?.id}
+          topology={visibleGraph}
+          mode={mode}
+          onModeChange={setMode}
+          emptyMessage={mode === "full" && graph ? "No infrastructure nodes to display." : emptyMessage}
+          selectedId={selectedNode?.id}
           onNodeClick={handleNodeClick}
-          onPaneClick={() => setSelectedServiceId(undefined)}
+          onPaneClick={() => setSelectedNodeId(undefined)}
         />
-        <SelectedServiceCard
-          service={selectedService}
-          criticality={selectedService && criticalNodes ? getCriticality(criticalNodes, selectedService.id) : undefined}
-          onRunBlastRadius={selectedService && canAnalyze && !analysis.slots.blast_radius.pending ? runSelectedBlastRadius : undefined}
+        <SelectedNodeCard
+          node={selectedNode}
+          topology={graph}
+          className="flex-2/5"
+          showTopologyActions
+          criticality={selectedNode && criticalNodes ? getCriticality(criticalNodes, selectedNode.id) : undefined}
+          onRunBlastRadius={selectedNode && canAnalyze && !analysis.slots.blast_radius.pending ? runSelectedBlastRadius : undefined}
           environmentId={graph?.environmentId}
-          dependances={selectedService && serviceGraph ? getDependances(serviceGraph, selectedService.id) : undefined}
-          usedBy={selectedService && serviceGraph ? getIsUsedBy(serviceGraph, selectedService.id) : undefined}
         />
       </div>
       <AnalysisCard topology={state} analysis={analysis} seedId={activeSeed} onSeedChange={setSeedId} onRun={run} />
@@ -117,7 +123,7 @@ export default function Topology() {
         services={services}
         topology={serviceGraph}
         emptyMessage={emptyMessage}
-        selectedId={selectedService?.id}
+        selectedId={selectedNode?.id}
         criticalNodes={criticalNodes}
         onServiceClick={(service) => handleNodeClick(service.id)}
       />

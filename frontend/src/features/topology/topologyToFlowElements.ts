@@ -3,8 +3,7 @@ import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { ServiceNodeData } from "./ServiceNode";
 import type { BlastRadiusResult, TopologyGraph } from "./types";
 
-const NODE_WIDTH = 160;
-const NODE_HEIGHT = 50;
+import { GRAPH_NODE_WIDTH as NODE_WIDTH, GRAPH_NODE_HEIGHT as NODE_HEIGHT } from "./graph-presentation.ts";
 const ISOLATED_GAP = 24;
 const ISOLATED_COLUMNS = 4;
 const ISOLATED_TOP_MARGIN = 60;

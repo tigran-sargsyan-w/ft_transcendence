@@ -1,7 +1,8 @@
 import { extractTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { TimelineEntry } from "../type";
-import { timelineKindDotClasses, timelineKindLabels } from "../utils";
+import { timelineKindLabels } from "../utils";
+import { timelineStyles } from "../presentation";
 
 interface TimelineItemProps {
   event: TimelineEntry;
@@ -15,7 +16,7 @@ export const TimelineItem = ({ event }: TimelineItemProps) => {
           aria-hidden="true"
           className={cn(
             "mt-1 size-3 rounded-full ring-1 ring-offset-[3px] ring-offset-card",
-            timelineKindDotClasses[event.kind],
+            timelineStyles[event.kind].dot,
           )}
         />
         <span aria-hidden="true" className="w-0.5 flex-1 bg-border" />
@@ -25,12 +26,12 @@ export const TimelineItem = ({ event }: TimelineItemProps) => {
           <time dateTime={event.occurredAt} className="font-mono">
             {extractTime(event.occurredAt)}
           </time>
-          <span className="font-semibold text-foreground/85">
+          <span className={cn("font-semibold", timelineStyles[event.kind].text)}>
             {timelineKindLabels[event.kind]}
           </span>
           <span>{event.author?.displayName ?? "System"}</span>
         </div>
-        <p className="mt-0.5">{event.summary}</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words">{event.summary}</p>
       </div>
     </li>
   );

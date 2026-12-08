@@ -93,7 +93,7 @@ const AUTO_SETTLE_MS = 500;
 const RATE_LIMIT_MS = 60_000;
 
 export function createAnalysisController(request: Request, publish: (state: AnalysisState) => void,
-    handleError: (error: unknown) => void, schedule: Schedule = scheduleTimeout, now = Date.now) {
+    handleError: (error: unknown) => void, schedule: Schedule = scheduleTimeout, now = Date.now, autoCritical = true) {
   let state = initialAnalysisState;
   let stopped = false;
   let graph: LiveTopologyState | null = null;
@@ -116,7 +116,7 @@ export function createAnalysisController(request: Request, publish: (state: Anal
   function clearAuto() { cancelAuto?.(); cancelAuto = null; }
   function scheduleCritical() {
     clearAuto();
-    if (stopped || !graph || autoAttempted || state.rateLimited) return;
+    if (!autoCritical || stopped || !graph || autoAttempted || state.rateLimited) return;
     cancelAuto = schedule(() => {
       cancelAuto = null;
       void run("critical_nodes", []);

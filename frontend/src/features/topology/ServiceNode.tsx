@@ -3,6 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { cn } from "@/lib/utils";
 import type { NodeKind, NodeStatus } from "./types";
+import { GRAPH_NODE_HEIGHT, GRAPH_NODE_WIDTH, nodeKindLabels, shortNodeLabel } from "./graph-presentation";
 
 export type ImpactRole = "origin" | "impacted" | "unaffected";
 
@@ -32,16 +33,16 @@ function impactClasses(data: ServiceNodeData): string | undefined {
   return impactStyles[data.impact.role];
 }
 
-function describe(data: ServiceNodeData): string {
-  if (data.impact?.role === "origin") return `${data.status} · origin`;
-  if (data.impact?.role === "impacted") {
-    const depth = `impacted · depth ${data.impact.depth}`;
-    return data.status in worseThanImpacted
-      ? `${data.status} · ${depth}`
-      : depth;
-  }
-  return data.status;
+function describeImpact(data: ServiceNodeData): string | undefined {
+  if (data.impact?.role === "origin") return "Origin";
+  if (data.impact?.role === "impacted") return `Impacted · depth ${data.impact.depth}`;
+  if (data.impact?.role === "unaffected") return "Unaffected";
 }
+
+const kindStyles: Record<NodeKind, string> = {
+  service: "text-sky-400", network: "text-cyan-400", volume: "text-violet-400",
+  host: "text-orange-400", external: "text-zinc-400",
+};
 
 export type ServiceFlowNode = Node<ServiceNodeData, "service">;
 
@@ -63,11 +64,13 @@ function ServiceNodeComponent({ data, selected }: NodeProps<ServiceFlowNode>) {
 
   return (
     <div
+      style={{ width: GRAPH_NODE_WIDTH, height: GRAPH_NODE_HEIGHT }}
+      title={`${data.label} · ${nodeKindLabels[data.kind]} · ${data.status}`}
       className={cn(
-        "min-w-36 rounded-md border bg-muted px-3 py-2 text-xs text-card-foreground shadow-md",
+        "box-border flex flex-col justify-center rounded-md border bg-muted px-2 py-1 text-xs leading-tight text-card-foreground shadow-md",
         !highlighted && ["border-l-4 border-border", styles.border],
         impactClasses(data),
-        selected && "ring-2 ring-primary",
+        selected && "outline-2 outline-offset-2 outline-primary",
       )}
     >
       <Handle
@@ -76,11 +79,12 @@ function ServiceNodeComponent({ data, selected }: NodeProps<ServiceFlowNode>) {
         className="opacity-0!"
         isConnectable={false}
       />
-      <div className="flex items-center gap-2 font-semibold">
+      <div className="flex min-w-0 items-center gap-1.5 font-semibold">
         <span className={cn("size-2 shrink-0 rounded-full", styles.dot)} />
-        {data.label}
+        <span className="min-w-0 truncate">{shortNodeLabel(data.label)}</span>
       </div>
-      <div className="mt-0.5 text-muted-foreground">{describe(data)}</div>
+      <div className="truncate text-muted-foreground"><span className={kindStyles[data.kind]}>{nodeKindLabels[data.kind]}</span> · {data.status}</div>
+      {data.impact && <div className="truncate text-muted-foreground">{describeImpact(data)}</div>}
       <Handle
         type="source"
         position={Position.Bottom}
