@@ -118,7 +118,10 @@ test("incident REST client uses existing cookie transport and encodes supported 
   assert.deepEqual(await getTimeline(id, { kind: ["note", "action"], order: "asc" }), []);
   assert.equal(calls[0].url, "/api/v1/incidents?status=open&environmentId=env%2Fa");
   assert.equal(calls[0].options.credentials, "include");
-  assert.equal(calls[0].options.signal, controller.signal);
+  assert.equal(calls[0].options.signal.aborted, false);
+  controller.abort();
+  assert.equal(calls[0].options.signal.aborted, true);
+  assert.equal(calls[1].options.signal.aborted, false);
   assert.equal(calls[1].url, `/api/v1/incidents/${id}/timeline?kind=note%2Caction&order=asc`);
 });
 

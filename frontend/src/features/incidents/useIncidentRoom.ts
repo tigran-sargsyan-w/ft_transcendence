@@ -9,7 +9,7 @@ import { createIncidentRoomController, initialIncidentRoomLoadState } from "./ro
 // unmounts the previous controller and clears its state and requests.
 export function useIncidentRoom(incidentId: string) {
   const { handleError } = useUserManagement();
-  const { socket } = useRealtime();
+  const { socket, status } = useRealtime();
   const [state, setState] = useState(initialIncidentRoomLoadState);
   const controller = useRef<ReturnType<typeof createIncidentRoomController> | null>(null);
 
@@ -40,5 +40,9 @@ export function useIncidentRoom(incidentId: string) {
     return await controller.current?.postNote(body) ?? { kind: "cancelled" as const };
   }, []);
 
-  return { ...state, refresh, save, postNote };
+  // A room may mount after the provider has already received a terminal
+  // connect_error. Its listeners cannot observe that earlier event.
+  const phase = state.phase === "disconnected" && status === "unavailable"
+    ? "unavailable" : state.phase;
+  return { ...state, phase, refresh, save, postNote };
 }
