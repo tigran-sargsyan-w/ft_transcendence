@@ -1,6 +1,5 @@
 import {
   Card,
-  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
@@ -9,15 +8,13 @@ import {
 import type { TimelineEntry, TimelineKind } from "../type";
 import { TimelineItem } from "./TimelineItem";
 import { timelineKindLabels } from "../utils";
+import { timelineStyles } from "../presentation";
+import { cn } from "@/lib/utils";
 import { useRef, useState, type FormEvent } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import type { IncidentNoteResult } from "../room-state";
 import { validateIncidentNote } from "../validation";
 import { Button } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 
 interface IncidentTimelineProps {
   timelineEvents: TimelineEntry[];
@@ -68,47 +65,22 @@ export const IncidentTimeline = ({ timelineEvents, disabled, onAddNote }: Incide
     <Card className="flex-1">
       <CardHeader>
         <CardTitle>Timeline</CardTitle>
-        <CardAction className="hidden gap-2 md:flex">
-          <Button
-            size="xs"
-            variant={filter === null ? "default" : "outline"}
-            aria-pressed={filter === null}
-            className="cursor-pointer"
-            onClick={() => setFilter(null)}
-          >
-            All
-          </Button>
-          {kindEntries.map(([kind, label]) => (
-            <Button
-              key={kind}
-              size="xs"
-              variant={filter === kind ? "default" : "outline"}
-              aria-pressed={filter === kind}
-              className="cursor-pointer"
-              onClick={() => setFilter(kind)}
-            >
-              {label}
-            </Button>
-          ))}
-        </CardAction>
-        <CardAction className="flex gap-2 md:hidden">
-          <NativeSelect
-            aria-label="Timeline filter"
-            value={filter ?? ""}
-            onChange={(e) =>
-              setFilter((e.target.value as TimelineKind) || null)
-            }
-          >
-            <NativeSelectOption value="">All</NativeSelectOption>
-            {kindEntries.map(([kind, label]) => (
-              <NativeSelectOption key={kind} value={kind}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
+        <div role="group" aria-label="Timeline filter" className="flex flex-wrap gap-2">
+          {([[null, "All"], ...kindEntries] as [TimelineKind | null, string][]).map(([kind, label]) => {
+            const style = timelineStyles[kind ?? "all"];
+            const selected = filter === kind;
+            return (
+              <button key={kind ?? "all"} type="button" aria-pressed={selected}
+                className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", style.text, style.pill, selected ? "ring-2 ring-current font-semibold" : "hover:ring-current")}
+                onClick={() => setFilter(kind)}>
+                {selected && <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />}
+                {label}
+              </button>
+            );
+          })}
+        </div>
         {filterEvents.length === 0 && <p role="status" className="text-sm text-muted-foreground">No timeline entries match this filter.</p>}
         <ol className="flex flex-col pl-1">
           {filterEvents.map((event) => (

@@ -45,15 +45,6 @@ export const timelineKindLabels: Record<TimelineKind, string> = {
   analysis: "Analysis",
 };
 
-export const timelineKindDotClasses: Record<TimelineKind, string> = {
-  status_change: "bg-amber-500 ring-amber-500",
-  severity_change: "bg-amber-500 ring-amber-500",
-  action: "bg-emerald-500 ring-emerald-500",
-  note: "bg-zinc-400 ring-zinc-400",
-  infra_event: "bg-red-500 ring-red-500",
-  analysis: "bg-blue-500 ring-blue-500",
-};
-
 export function getStepTime(
   incident: Incident,
   stepStatus: IncidentStatus,

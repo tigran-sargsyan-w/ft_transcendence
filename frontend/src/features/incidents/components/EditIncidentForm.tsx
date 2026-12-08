@@ -2,6 +2,9 @@ import { useState, type FormEvent } from "react";
 import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getInitial } from "@/lib/user";
+import { commanderChoices } from "../presentation";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useUserManagement } from "@/features/users/UserManagementContext";
 import { searchUsers } from "@/features/users/api";
@@ -33,6 +36,7 @@ export function EditIncidentForm({ incident, disabled, onSave, onCancel }: EditI
   const query = search.trim();
   const key = query.length >= 2 && query.length <= 64 && isPlainText(query) ? query : "";
   const { data, loading, error: searchError, retry } = useUserQuery(key, searchUsers, 300);
+  const choices = commanderChoices(data ?? [], commander);
   const needsReview = reviewRequired || incident.version !== base.version;
   const blocked = disabled || busy || needsReview;
   const draft = { title, severity, status, commanderId: commander.id };
@@ -89,7 +93,14 @@ export function EditIncidentForm({ incident, disabled, onSave, onCancel }: EditI
             </NativeSelect>
           </label>
           <div className="flex flex-col gap-2 text-sm">
-            <p>Selected commander: <strong>{commander.displayName}</strong></p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>Selected commander:</span>
+              <Avatar size="sm">
+                <AvatarImage src={commander.avatarUrl ?? undefined} alt="" />
+                <AvatarFallback>{getInitial(commander)}</AvatarFallback>
+              </Avatar>
+              <strong className="break-all">{choices.selectedLabel}</strong>
+            </div>
             <Button type="button" variant="outline" onClick={() => setCommander(profile)}>Assign to me</Button>
             <label className="flex flex-col gap-1">Find commander by display name
               <Input type="search" value={search} maxLength={64} onChange={(event) => setSearch(event.target.value)} />
@@ -99,8 +110,14 @@ export function EditIncidentForm({ incident, disabled, onSave, onCancel }: EditI
             {searchError && <p role="alert" className="text-destructive">{searchError.message} <Button type="button" variant="outline" onClick={retry}>Retry</Button></p>}
             {data && data.length === 0 && <p role="status">No matching users.</p>}
             {data && data.length > 0 && <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
-              {data.map((user) => <Button type="button" key={user.id} variant={commander.id === user.id ? "default" : "outline"}
-                aria-pressed={commander.id === user.id} onClick={() => setCommander(user)} className="h-auto whitespace-normal break-all justify-start text-left">{user.displayName} · {user.id}</Button>)}
+              {choices.options.map(({ user, label }) => <Button type="button" key={user.id} variant={commander.id === user.id ? "default" : "outline"}
+                aria-pressed={commander.id === user.id} onClick={() => setCommander(user)} className="h-auto min-h-9 whitespace-normal justify-start text-left">
+                <Avatar size="sm">
+                  <AvatarImage src={user.avatarUrl ?? undefined} alt="" />
+                  <AvatarFallback>{getInitial(user)}</AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 break-all">{label}</span>
+              </Button>)}
             </div>}
           </div>
         </fieldset>
