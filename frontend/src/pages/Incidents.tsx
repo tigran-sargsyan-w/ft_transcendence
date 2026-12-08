@@ -4,6 +4,7 @@ import { IncidentRoom } from "@/features/incidents/IncidentRoom";
 import { mockIncidents } from "@/features/incidents/mockIncidents";
 import { mockIncidentDetails } from "@/features/incidents/mockIncidentDetails";
 import { useNavigate, useParams } from "react-router";
+import { Button } from "@/components/ui/button";
 
 export default function Incidents() {
   const { incidentId } = useParams();
@@ -14,14 +15,21 @@ export default function Incidents() {
 
   return (
     <section className="flex flex-col gap-4 w-full p-4">
-      <SectionBanner
-        title={selectedIncident ? selectedIncident.title : "Incidents"}
-      />
-      {selectedIncident ? (
-        <IncidentRoom
-          incident={selectedIncident}
-          onBack={() => navigate("/incidents")}
+      <div className="flex justify-between">
+        <SectionBanner
+          title={selectedIncident ? selectedIncident.title : "Incidents"}
         />
+        {selectedIncident && (
+          <Button
+            className="cursor-pointer"
+            onClick={() => navigate("/incidents")}
+          >
+            Back to list
+          </Button>
+        )}
+      </div>
+      {selectedIncident ? (
+        <IncidentRoom incident={selectedIncident} />
       ) : (
         <IncidentsList
           incidents={mockIncidents}

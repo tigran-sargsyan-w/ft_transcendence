@@ -15,10 +15,9 @@ import { toneClasses } from "@/components/cards/statTones";
 
 interface IncidentRoomProps {
   incident: Incident;
-  onBack: () => void;
 }
 
-export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
+export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
   const openTime = getStepTime(incident, "open");
   const investigatingTime = getStepTime(incident, "investigating");
   const resolvedTime = getStepTime(incident, "resolved");
