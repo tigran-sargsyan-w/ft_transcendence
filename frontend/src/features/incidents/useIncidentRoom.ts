@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRealtime } from "@/features/realtime/RealtimeContext";
+import { createIncidentRoomTransport } from "./room-transport.ts";
 import { useUserManagement } from "@/features/users/UserManagementContext";
 import { addNote, getIncident, getTimeline, updateIncident, type IncidentChanges } from "./api.ts";
 import { createIncidentRoomController, initialIncidentRoomLoadState } from "./room-state.ts";
@@ -7,6 +9,7 @@ import { createIncidentRoomController, initialIncidentRoomLoadState } from "./ro
 // unmounts the previous controller and clears its state and requests.
 export function useIncidentRoom(incidentId: string) {
   const { handleError } = useUserManagement();
+  const { socket } = useRealtime();
   const [state, setState] = useState(initialIncidentRoomLoadState);
   const controller = useRef<ReturnType<typeof createIncidentRoomController> | null>(null);
 
@@ -17,14 +20,13 @@ export function useIncidentRoom(incidentId: string) {
       updateIncident,
       addNote,
       getTimeline: (id, signal) => getTimeline(id, { order: "asc" }, signal),
-    }, setState, handleError);
+    }, setState, handleError, createIncidentRoomTransport(socket));
     controller.current = instance;
-    void instance.refresh();
     return () => {
       instance.dispose();
       controller.current = null;
     };
-  }, [incidentId, handleError]);
+  }, [incidentId, handleError, socket]);
 
   const refresh = useCallback(async () => {
     await controller.current?.refresh();
