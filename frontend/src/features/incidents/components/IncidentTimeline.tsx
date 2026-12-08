@@ -6,10 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { TimelineEntry } from "../type";
+import type { TimelineEntry, TimelineKind } from "../type";
 import { TimelineItem } from "./TimelineItem";
 import { timelineKindLabels } from "../utils";
-import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,8 +22,14 @@ interface IncidentTimelineProps {
   timelineEvents: TimelineEntry[];
 }
 
+// Object.entries types its keys as string: restore TimelineKind once here.
+const kindEntries = Object.entries(timelineKindLabels) as [
+  TimelineKind,
+  string,
+][];
+
 export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
-  const [filter, setFilter] = useState<string | null>(null);
+  const [filter, setFilter] = useState<TimelineKind | null>(null);
   const [note, setNote] = useState<string>("");
 
   const filterEvents = filter
@@ -36,31 +41,37 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
       <CardHeader>
         <CardTitle>Timeline</CardTitle>
         <CardAction className="hidden gap-2 md:flex">
-          <Badge
+          <Button
+            size="xs"
             variant={filter === null ? "default" : "outline"}
+            aria-pressed={filter === null}
             className="cursor-pointer"
             onClick={() => setFilter(null)}
           >
             All
-          </Badge>
-          {Object.entries(timelineKindLabels).map(([kind, label]) => (
-            <Badge
+          </Button>
+          {kindEntries.map(([kind, label]) => (
+            <Button
               key={kind}
+              size="xs"
               variant={filter === kind ? "default" : "outline"}
+              aria-pressed={filter === kind}
               className="cursor-pointer"
               onClick={() => setFilter(kind)}
             >
               {label}
-            </Badge>
+            </Button>
           ))}
         </CardAction>
         <CardAction className="flex gap-2 md:hidden">
           <NativeSelect
             value={filter ?? ""}
-            onChange={(e) => setFilter(e.target.value || null)}
+            onChange={(e) =>
+              setFilter((e.target.value as TimelineKind) || null)
+            }
           >
             <NativeSelectOption value="">All</NativeSelectOption>
-            {Object.entries(timelineKindLabels).map(([kind, label]) => (
+            {kindEntries.map(([kind, label]) => (
               <NativeSelectOption key={kind} value={kind}>
                 {label}
               </NativeSelectOption>
