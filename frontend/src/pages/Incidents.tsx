@@ -3,12 +3,11 @@ import { IncidentsList } from "@/features/incidents/components/IncidentsList";
 import { IncidentRoom } from "@/features/incidents/IncidentRoom";
 import { mockIncidents } from "@/features/incidents/mockIncidents";
 import { mockIncidentDetails } from "@/features/incidents/mockIncidentDetails";
-import { useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 
 export default function Incidents() {
   const { incidentId } = useParams();
-  const navigate = useNavigate();
 
   const selectedIncident =
     mockIncidentDetails.find((i) => i.id === incidentId) ?? null;
@@ -20,21 +19,15 @@ export default function Incidents() {
           title={selectedIncident ? selectedIncident.title : "Incidents"}
         />
         {selectedIncident && (
-          <Button
-            className="cursor-pointer"
-            onClick={() => navigate("/incidents")}
-          >
-            Back to list
+          <Button asChild>
+            <Link to="/incidents">Back to list</Link>
           </Button>
         )}
       </div>
       {selectedIncident ? (
         <IncidentRoom incident={selectedIncident} />
       ) : (
-        <IncidentsList
-          incidents={mockIncidents}
-          onIncidentClick={(incident) => navigate(`/incidents/${incident.id}`)}
-        />
+        <IncidentsList incidents={mockIncidents} />
       )}
     </section>
   );

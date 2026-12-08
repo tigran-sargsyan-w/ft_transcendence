@@ -14,20 +14,17 @@ import { Badge } from "@/components/ui/badge";
 import { formateDate, formatElapsedSince } from "@/lib/date";
 import { getServicesLabel } from "../utils";
 import { mockTopology } from "@/features/topology/mockTopology";
+import { Link } from "react-router";
 
 interface IncidentsListProps {
   incidents: IncidentSummary[];
-  onIncidentClick: (incident: IncidentSummary) => void;
 }
 
 const FILTERS = ["Active", "Resolved", "All"] as const;
 
 type Filter = (typeof FILTERS)[number];
 
-export const IncidentsList = ({
-  incidents,
-  onIncidentClick,
-}: IncidentsListProps) => {
+export const IncidentsList = ({ incidents }: IncidentsListProps) => {
   const [selectedFilter, setSelectedFilter] = useState<Filter>("All");
 
   const visibleIncidents = incidents.filter((incident) => {
@@ -68,17 +65,21 @@ export const IncidentsList = ({
           </TableHeader>
           <TableBody>
             {visibleIncidents.map((incident) => (
-              <TableRow
-                key={incident.id}
-                className="cursor-pointer"
-                onClick={() => onIncidentClick(incident)}
-              >
+              <TableRow key={incident.id} className="relative cursor-pointer">
                 <TableCell>
                   <Badge variant={incident.severity} className="uppercase">
                     {incident.severity}
                   </Badge>
                 </TableCell>
-                <TableCell>{incident.title}</TableCell>
+                <TableCell>
+                  {/* Stretched link: its ::after covers the whole row */}
+                  <Link
+                    to={`/incidents/${incident.id}`}
+                    className="after:absolute after:inset-0"
+                  >
+                    {incident.title}
+                  </Link>
+                </TableCell>
                 <TableCell>
                   <Badge variant={incident.status} className="uppercase">
                     {incident.status}

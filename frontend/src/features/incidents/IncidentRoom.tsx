@@ -67,7 +67,7 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
           <Button variant="outline" className="cursor-pointer">
             Change severity
           </Button>
-          {incident.status != "resolved" && (
+          {incident.status !== "resolved" && (
             <Button className="cursor-pointer" onClick={() => changeStatus()}>
               Mark as {nextStep}
             </Button>
