@@ -7,7 +7,7 @@ import type { Incident, TimelineEntry } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
 import { IncidentTimeline } from "./components/IncidentTimeline";
 import { getStepTime } from "./utils";
-import { MainCard } from "@/components/cards/MainCard";
+import { ImpactCard } from "./components/ImpactCard";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -91,9 +91,7 @@ export const IncidentRoom = ({ incident, timelineEvents, disabled, onSave, onAdd
           />
         ))}
       </div>
-      <MainCard title="Impact">
-        <p role="status" className="text-sm text-muted-foreground">Incident impact analysis is not available yet.</p>
-      </MainCard>
+      <ImpactCard incident={incident} disabled={disabled} />
       <IncidentTimeline timelineEvents={timelineEvents} disabled={disabled} onAddNote={onAddNote} />
     </section>
   );
