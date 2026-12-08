@@ -1,6 +1,8 @@
 # Incident Room — frontend integration contract (implemented v1)
 
-**Status:** Implemented backend contract; frontend integration guide.
+**Status:** Backend v1 contract and frontend integration implemented; local
+acceptance completed for #208 on 2026-12-08. PR CI and review remain pending.
+See [integration acceptance](./incident-room-acceptance.md).
 
 **Scope:** Manual incidents, REST state and timeline, live Socket.IO notifications.
 
@@ -19,11 +21,35 @@ The browser calls NestJS via same-origin `/api/v1` REST and connects to the same
 | Incident list, create, detail, status/severity/title/commander | Implemented | Use incidents REST API |
 | Timeline, notes, live incident events | Implemented | Load over REST; subscribe to incident room |
 | Infrastructure graph | Implemented separately | Subscribe using `topology:subscribe` |
-| Blast radius / attack paths / critical nodes | Implemented separately | Call the Analyses API on demand; no saved incident analysis |
+| Blast radius / attack paths / critical nodes | Implemented separately | Incident Room runs Blast Radius on demand; the Topology page exposes the other analyses; no saved incident analysis |
 | Public display name and avatar | Implemented | Read from incident `commander` / timeline `author` |
 | Friends' online status | Implemented separately | `presence:changed` is **friends-only**, not incident presence |
 | Incident participants/roles, chat, runbook, invitations | **Not implemented** | Hide/disable panels; don't call speculative endpoints |
 | Auto incident creation, persisted analyses, replay UI, live incident list | **Not implemented** | Tracked in the [future proposal](./incident-room-future-proposal.md) |
+
+## Implemented frontend behavior
+
+- `/incidents` and incident-related Dashboard components use REST snapshots on
+  navigation and explicit refresh. New incidents and changes made in other
+  sessions are not pushed to those lists in v1. Open incidents counts only
+  `open`; active incidents include `open` and `investigating`. Resolved in the
+  last seven days counts currently resolved incidents with `resolvedAt` in
+  the rolling seven-day interval. Other Dashboard infrastructure/team cards
+  still show explicitly labelled demo data (#209).
+- A valid incident detail route reuses the authenticated shared Socket.IO
+  connection and loads incident and timeline together after joining. Last known
+  incident data is retained on temporary failures; edits and notes are blocked
+  until synchronization is ready. Invalid or nonexistent incident IDs show a
+  not-found state rather than a fixture.
+- The six incident REST calls have a 15-second deadline, including response
+  reading, and do not automatically retry. Uncertain writes require checking
+  authoritative data before resubmission. A shared room mutation lock prevents
+  concurrent edits and note submissions from the same controller. Stale edit
+  drafts are blocked and must be explicitly replaced with current values.
+- Timeline entries are deduplicated by ID and ordered by sequence; only status,
+  severity, action and note filters are exposed. A note does not change the
+  incident version. Commander choices use display names and avatars, with ID
+  disambiguation only when names collide.
 
 ## Authentication and transport
 
@@ -153,6 +179,15 @@ The server sends `incident:updated` **before** the entries from the same update,
 
 An event may be missed if the server crashes after committing but before emitting; REST synchronization is required, not optional. Do not assume that `incident:updated` events alone fully represent historical state.
 
+The frontend bounds room acknowledgements to five seconds and buffers at most
+1,000 pending room events. A remaining version gap or invalid buffered event
+triggers a bounded second REST synchronization; unresolved state is not marked
+live. A rejected join displays an explicit retryable error. Rapid room
+navigation can hit the shared gateway command limit; wait for its ten-second
+window before retrying. Cleanup removes only the room controller's listeners
+and attempts to leave the room without disconnecting the shared socket;
+other-room events are also filtered locally.
+
 ### Presence is separate from incident membership
 
 `presence:changed` has `{ userId, isOnline }` and is sent only to **accepted friends**, not to incident participants. Friendship is managed by [User Management](./user-management-frontend-api.md). Incident `participants` is an empty array in v1. Do **not** implement `presence:updated`, `participant:joined`, or `participant:updated` from the original draft as if they already existed.
@@ -165,16 +200,29 @@ An event may be missed if the server crashes after committing but before emittin
 - Render `freshness: 'current' | 'stale' | 'unverifiable'` faithfully; never interpret an empty stale/unverifiable analysis as proof of safety. See [Analyses API](./analysis-api.md).
 - A future `compromised` mark is **not** the same thing as a Docker container's current health/status; see the [future proposal](./incident-room-future-proposal.md).
 
+The Incident Room and Topology page share Services and Full infrastructure
+projections and node details. The projection is display-only: analysis uses
+the complete graph and immutable recorded origin IDs. A non-service or missing
+origin defaults to Full infrastructure when a graph is available. The UI
+reports hidden existing origin/impact nodes, and only a current result with
+matching environment and seeds drives the impact overlay and counter. An absent
+current result is represented by an unavailable counter, not zero. Missing
+origin nodes block a new analysis without rewriting the incident's recorded IDs.
+
 ## Frontend checklist
 
-- [ ] Incident list uses `/incidents` and refreshes on navigation; it does not expect an environment-room incident stream.
-- [ ] Incident detail + timeline load from REST after `incident:join` and after reconnect.
-- [ ] Status, severity, title, and commander changes include `version`; handle `409` without silent overwrite.
-- [ ] Apply full `Incident` from `incident:updated`, not the draft `IncidentSummary` payload.
-- [ ] Deduplicate timeline entries and process `seq` in order; fall back to entry `summary`.
-- [ ] Validate UUID inputs; keep seed nodes immutable after creation; expose only three statuses.
-- [ ] Use topology events and the Analyses API for the graph/impact panel; show freshness.
-- [ ] Keep speculative participants, chat, runbook, saved analyses, and incident presence controls disabled/hidden in v1.
+- [x] Incident list uses `/incidents` and refreshes on navigation; it does not expect an environment-room incident stream.
+- [x] Incident detail + timeline load from REST after `incident:join` and after reconnect.
+- [x] Status, severity, title, and commander changes include `version`; handle `409` without silent overwrite.
+- [x] Apply full `Incident` from `incident:updated`, not the draft `IncidentSummary` payload.
+- [x] Deduplicate timeline entries and process `seq` in order; fall back to entry `summary`.
+- [x] Validate UUID inputs; keep seed nodes immutable after creation; expose only three statuses.
+- [x] Use topology events and the Analyses API for the graph/impact panel; show freshness.
+- [x] Keep speculative participants, chat, runbook, saved analyses, and incident presence controls disabled/hidden in v1.
+
+The checklist records the implemented frontend scope, not production access
+control or final PR CI. See [local acceptance evidence](./incident-room-acceptance.md)
+for test counts, reported observations and remaining limitations.
 
 ## References
 
