@@ -10,15 +10,16 @@ import {
 } from "@/components/ui/table";
 import { formatElapsedSince } from "@/lib/date";
 import type { IncidentSummary } from "../type";
+import { Link } from "react-router";
 
 interface ActiveIncidentsProps {
-  incidents: IncidentSummary[];
+  incidents: IncidentSummary[] | null;
 }
 
 export const ActiveIncidents = ({ incidents }: ActiveIncidentsProps) => {
-  const activeIncidents = incidents.filter(
-    (incident) => incident.status != "resolved",
-  );
+  const activeIncidents = incidents?.filter(
+    (incident) => incident.status !== "resolved",
+  ) ?? [];
 
   return (
     <MainCard
@@ -37,13 +38,18 @@ export const ActiveIncidents = ({ incidents }: ActiveIncidentsProps) => {
           </TableRow>
         </TableHeader>
         <TableBody>
+          {activeIncidents.length === 0 && (
+            <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">
+              {incidents === null ? "No incident snapshot available." : "No active incidents."}
+            </TableCell></TableRow>
+          )}
           {activeIncidents.map((i) => (
             <TableRow key={i.id}>
               <TableCell>
                 <Badge variant={i.severity}>{i.severity.toUpperCase()}</Badge>
               </TableCell>
               <TableCell className="max-w-0 w-full truncate">
-                {i.title}
+                <Link to={`/incidents/${i.id}`} className="hover:underline focus-visible:underline">{i.title}</Link>
               </TableCell>
               <TableCell>
                 <Badge variant={i.status} className="uppercase">
