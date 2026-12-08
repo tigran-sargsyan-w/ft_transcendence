@@ -1,23 +1,19 @@
-import { useMemo } from "react";
-import type { Incident } from "./type";
+import type { Incident, TimelineEntry } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
 import { IncidentTimeline } from "./components/IncidentTimeline";
-import { IncidentParticipants } from "./components/IncidentParticipants";
-import { getStepTime, getTimelineEvents } from "./utils";
-import { ImpactCard } from "./components/ImpactCard";
-import { mockBlastRadiusFor } from "./mockBlastRadius";
-import { mockTopology } from "../topology/mockTopology";
+import { getStepTime } from "./utils";
+import { MainCard } from "@/components/cards/MainCard";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { toneClasses } from "@/components/cards/statTones";
 
 interface IncidentRoomProps {
   incident: Incident;
+  timelineEvents: TimelineEntry[];
 }
 
-export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
+export const IncidentRoom = ({ incident, timelineEvents }: IncidentRoomProps) => {
   const openTime = getStepTime(incident, "open");
   const investigatingTime = getStepTime(incident, "investigating");
   const resolvedTime = getStepTime(incident, "resolved");
@@ -40,15 +36,6 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
     },
   ] as const;
 
-  const timelineEvents = getTimelineEvents(incident.id);
-  const blastRadius = useMemo(
-    () => mockBlastRadiusFor(incident.seedNodeIds),
-    [incident.seedNodeIds],
-  );
-  const nextStep = incident.status === "open" ? "investigating" : "resolved";
-
-  const changeStatus = () => {};
-
   return (
     <section className="flex flex-col gap-4 w-full">
       <div className="flex flex-col md:flex-row gap-2 justify-between items-baseline md:items-center">
@@ -62,16 +49,6 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
           <span className="text-xs text-muted-foreground">
             Started at {openTime} - Commander : {incident.commander.displayName}
           </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" className="cursor-pointer">
-            Change severity
-          </Button>
-          {incident.status !== "resolved" && (
-            <Button className="cursor-pointer" onClick={() => changeStatus()}>
-              Mark as {nextStep}
-            </Button>
-          )}
         </div>
       </div>
       <Card className="py-3 md:hidden">
@@ -103,16 +80,10 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
           />
         ))}
       </div>
-      <div className="flex w-full gap-4">
-        <ImpactCard topology={mockTopology} analysis={blastRadius} />
-      </div>
-      <div className="flex flex-col md:flex-row w-full gap-4">
-        <IncidentTimeline timelineEvents={timelineEvents} />
-        <IncidentParticipants
-          participants={incident.participants}
-          commander={incident.commander}
-        />
-      </div>
+      <MainCard title="Impact">
+        <p role="status" className="text-sm text-muted-foreground">Incident impact analysis is not available yet.</p>
+      </MainCard>
+      <IncidentTimeline timelineEvents={timelineEvents} />
     </section>
   );
 };

@@ -1,13 +1,11 @@
 import type {
   IncidentSummary,
   IncidentSeverity,
-  TimelineEntry,
   TimelineKind,
   Incident,
   IncidentStatus,
 } from "./type";
 import type { TopologySnapshot } from "../topology/types";
-import { mockTimeline } from "./mockTimeline";
 import { extractTime } from "@/lib/date";
 
 export function getRunningIncidents(
@@ -38,14 +36,6 @@ export function getServicesLabel(
   return servicesLabel;
 }
 
-export function getTimelineEvents(incidentId: string): TimelineEntry[] {
-  const timeLineEvents = mockTimeline.filter(
-    (entry) => entry.incidentId === incidentId,
-  );
-
-  return timeLineEvents;
-}
-
 export const timelineKindLabels: Record<TimelineKind, string> = {
   status_change: "Status",
   severity_change: "Severity",
@@ -68,7 +58,9 @@ export function getStepTime(
   incident: Incident,
   stepStatus: IncidentStatus,
 ): string | null {
-  const step = incident.statusHistory.find(
+  if (stepStatus === "open") return extractTime(incident.startedAt);
+  if (stepStatus === "resolved") return incident.resolvedAt ? extractTime(incident.resolvedAt) : null;
+  const step = [...incident.statusHistory].reverse().find(
     (item) => item.status === stepStatus,
   );
   if (!step) return null;

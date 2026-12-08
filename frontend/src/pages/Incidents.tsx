@@ -2,40 +2,76 @@ import { MainCard } from "@/components/cards/MainCard";
 import { SectionBanner } from "@/components/SectionBanner";
 import { IncidentsList } from "@/features/incidents/components/IncidentsList";
 import { IncidentRoom } from "@/features/incidents/IncidentRoom";
-import { mockIncidents } from "@/features/incidents/mockIncidents";
-import { mockIncidentDetails } from "@/features/incidents/mockIncidentDetails";
+import { isIncidentId } from "@/features/incidents/protocol";
+import { useIncidentList } from "@/features/incidents/useIncidentList";
+import { useIncidentRoom } from "@/features/incidents/useIncidentRoom";
 import { Link, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 
+function IncidentNotFound() {
+  return (
+    <MainCard title="Incident not found">
+      <p role="status" className="text-sm text-muted-foreground">
+        This incident is not available.
+      </p>
+    </MainCard>
+  );
+}
+
+function IncidentListPage() {
+  const { phase, incidents, error, refresh } = useIncidentList();
+  const busy = phase === "loading" || phase === "refreshing";
+
+  return (
+    <>
+      <div className="flex justify-between gap-2">
+        <SectionBanner title="Incidents" />
+        <Button variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh</Button>
+      </div>
+      {busy && <p role="status" className="text-sm text-muted-foreground">{incidents === null ? "Loading incidents…" : "Refreshing incidents…"}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}{incidents !== null && " Showing last known incidents."}</p>}
+      {incidents !== null && <IncidentsList incidents={incidents} />}
+    </>
+  );
+}
+
+function IncidentDetailPage({ incidentId }: { incidentId: string }) {
+  const { incident, timeline, phase, error, refresh } = useIncidentRoom(incidentId);
+  const busy = phase === "loading" || phase === "refreshing";
+
+  return (
+    <>
+      <div className="flex flex-wrap justify-between gap-2">
+        <SectionBanner title={incident?.title ?? "Incidents"} />
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh</Button>
+          <Button asChild><Link to="/incidents">Back to list</Link></Button>
+        </div>
+      </div>
+      {busy && <p role="status" className="text-sm text-muted-foreground">{incident ? "Refreshing incident…" : "Loading incident…"}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}{incident && " Showing last known incident."}</p>}
+      {phase === "not-found" && <IncidentNotFound />}
+      {phase === "ready" && <p role="status" className="text-xs text-muted-foreground">REST snapshot. Refresh to load the latest incident and timeline.</p>}
+      {incident && <IncidentRoom incident={incident} timelineEvents={timeline} />}
+    </>
+  );
+}
+
 export default function Incidents() {
   const { incidentId } = useParams();
-  const isDetailRoute = incidentId !== undefined;
-
-  const selectedIncident =
-    mockIncidentDetails.find((i) => i.id === incidentId) ?? null;
 
   return (
     <section className="flex flex-col gap-4 w-full p-4">
-      <div className="flex justify-between">
-        <SectionBanner
-          title={selectedIncident ? selectedIncident.title : "Incidents"}
-        />
-        {isDetailRoute && (
-          <Button asChild>
-            <Link to="/incidents">Back to list</Link>
-          </Button>
-        )}
-      </div>
-      {selectedIncident ? (
-        <IncidentRoom incident={selectedIncident} />
-      ) : isDetailRoute ? (
-        <MainCard title="Incident not found">
-          <p role="status" className="text-sm text-muted-foreground">
-            This incident is not available.
-          </p>
-        </MainCard>
+      {incidentId === undefined ? <IncidentListPage /> : isIncidentId(incidentId) ? (
+        <IncidentDetailPage key={incidentId.toLowerCase()} incidentId={incidentId.toLowerCase()} />
       ) : (
-        <IncidentsList incidents={mockIncidents} />
+        <>
+          <div className="flex justify-between">
+            <SectionBanner title="Incidents" />
+            <Button asChild><Link to="/incidents">Back to list</Link></Button>
+          </div>
+          <IncidentNotFound />
+        </>
       )}
     </section>
   );

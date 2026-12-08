@@ -2,7 +2,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -10,9 +9,7 @@ import type { TimelineEntry, TimelineKind } from "../type";
 import { TimelineItem } from "./TimelineItem";
 import { timelineKindLabels } from "../utils";
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { addNote } from "../api";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -23,14 +20,11 @@ interface IncidentTimelineProps {
 }
 
 // Object.entries types its keys as string: restore TimelineKind once here.
-const kindEntries = Object.entries(timelineKindLabels) as [
-  TimelineKind,
-  string,
-][];
+const kindEntries = (Object.entries(timelineKindLabels) as [TimelineKind, string][])
+  .filter(([kind]) => kind !== "infra_event" && kind !== "analysis");
 
 export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
   const [filter, setFilter] = useState<TimelineKind | null>(null);
-  const [note, setNote] = useState<string>("");
 
   const filterEvents = filter
     ? timelineEvents.filter((event) => event.kind === filter)
@@ -65,6 +59,7 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
         </CardAction>
         <CardAction className="flex gap-2 md:hidden">
           <NativeSelect
+            aria-label="Timeline filter"
             value={filter ?? ""}
             onChange={(e) =>
               setFilter((e.target.value as TimelineKind) || null)
@@ -80,21 +75,13 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
         </CardAction>
       </CardHeader>
       <CardContent>
+        {filterEvents.length === 0 && <p role="status" className="text-sm text-muted-foreground">No timeline entries match this filter.</p>}
         <ol className="flex flex-col pl-1">
           {filterEvents.map((event) => (
             <TimelineItem key={event.id} event={event} />
           ))}
         </ol>
       </CardContent>
-      <CardFooter className="flex gap-2">
-        <Input
-          placeholder="Add a note to the timeline..."
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={2000}
-        />
-        <Button onClick={() => addNote}> Add note</Button>
-      </CardFooter>
     </Card>
   );
 };

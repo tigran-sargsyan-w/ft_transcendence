@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formateDate, formatElapsedSince } from "@/lib/date";
-import { getServicesLabel } from "../utils";
-import { mockTopology } from "@/features/topology/mockTopology";
+import { useTopology } from "@/features/topology/TopologyContext";
+import { isTopologyCurrent } from "@/features/topology/subscription";
 import { Link } from "react-router";
 
 interface IncidentsListProps {
@@ -26,6 +26,8 @@ type Filter = (typeof FILTERS)[number];
 
 export const IncidentsList = ({ incidents }: IncidentsListProps) => {
   const [selectedFilter, setSelectedFilter] = useState<Filter>("All");
+  const topology = useTopology();
+  const currentGraph = isTopologyCurrent(topology) ? topology.graph : null;
 
   const visibleIncidents = incidents.filter((incident) => {
     if (selectedFilter === "All") return true;
@@ -51,6 +53,7 @@ export const IncidentsList = ({ incidents }: IncidentsListProps) => {
         </div>
       </CardHeader>
       <CardContent>
+        {!currentGraph && <p role="status" className="mb-2 text-xs text-muted-foreground">Live topology unavailable or stale. Showing recorded origin node IDs.</p>}
         <Table>
           <TableHeader>
             <TableRow>
@@ -60,10 +63,15 @@ export const IncidentsList = ({ incidents }: IncidentsListProps) => {
               <TableHead>Started</TableHead>
               <TableHead>Duration</TableHead>
               <TableHead>Commander</TableHead>
-              <TableHead>Services</TableHead>
+              <TableHead>Origin nodes</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
+            {visibleIncidents.length === 0 && (
+              <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">
+                {incidents.length === 0 ? "No incidents yet." : "No incidents match this filter."}
+              </TableCell></TableRow>
+            )}
             {visibleIncidents.map((incident) => (
               <TableRow key={incident.id} className="relative cursor-pointer">
                 <TableCell>
@@ -91,14 +99,15 @@ export const IncidentsList = ({ incidents }: IncidentsListProps) => {
                 </TableCell>
                 <TableCell>{incident.commander.displayName}</TableCell>
                 <TableCell>
-                  {getServicesLabel(mockTopology, incident.seedNodeIds).map(
-                    (service) => (
+                  {incident.seedNodeIds.map(
+                    (id) => (
                       <Badge
-                        key={service}
+                        key={id}
                         variant="outline"
-                        className="lowercase"
+                        className="max-w-full break-all whitespace-normal"
                       >
-                        {service}
+                        {(currentGraph?.environmentId === incident.environmentId
+                          ? currentGraph.nodes.find((node) => node.id === id)?.label : undefined) ?? id}
                       </Badge>
                     ),
                   )}
