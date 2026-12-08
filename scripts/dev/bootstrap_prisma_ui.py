@@ -148,7 +148,7 @@ def verify_source():
     # Keep the reviewed two-file contract from Phase 1. Changes to either
     # source require reviewing the lifecycle guard as well.
     expected = {
-        COMPOSE: "0513ac16b85346249a74e9817d5954ed702a876fe6a8840ff2f47bc7dbb890f3",
+        COMPOSE: "9205003a9af106cad05bef541f51f1f51654f0ac62117f57fb7a8eb548967f28",
         GATEWAY_CONFIG: "0f94f2b3cf8c679f94a4bb97ee99bd36690640d16c006bb1d1388b2b10822344",
     }
     for file, digest in expected.items():
@@ -156,13 +156,14 @@ def verify_source():
             raise StudioError("Prisma UI source differs from the reviewed configuration")
 
 
-def compose_up(port, image):
+def compose_up(port, image, *, recreate=False):
     verify_source()
     env = {k: v for k, v in os.environ.items()
            if k in ("PATH", "HOME", "USER", "DOCKER_CONFIG", "XDG_RUNTIME_DIR")}
     env.update(DEV_PRISMA_UI_PORT=str(port), FT_PRISMA_BACKEND_IMAGE=image)
+    lifecycle = ("--no-deps", "--force-recreate") if recreate else ("--no-recreate",)
     run("docker", "compose", "--env-file", "/dev/null", "-p", PROJECT,
-        "-f", str(COMPOSE), "up", "-d", "--no-build", "--pull", "never", "--no-recreate",
+        "-f", str(COMPOSE), "up", "-d", "--no-build", "--pull", "never", *lifecycle,
         "gateway", "studio", env=env, timeout=90)
 
 

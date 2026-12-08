@@ -257,4 +257,54 @@ describe('Sessions (e2e)', () => {
       await prisma.session.count({ where: { tokenHash: hashToken(token) } }),
     ).toBe(0);
   });
+
+  // GET /auth/session: the startup check of the frontend. An anonymous
+  // visitor is a normal state, so it answers 200 instead of 401.
+  async function session(cookie?: string) {
+    const call = request(app.getHttpServer()).get('/api/v1/auth/session');
+    if (cookie) call.set('Cookie', cookie);
+    const response = await call.expect(200);
+    expect(response.get('Cache-Control')).toBe('no-store');
+    return response.body;
+  }
+
+  it('gives the session user, the same object as /auth/me', async () => {
+    const token = await login();
+    const me = await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Cookie', `sid=${token}`)
+      .expect(200);
+
+    expect(await session(`sid=${token}`)).toEqual({
+      data: { user: me.body.data },
+    });
+  });
+
+  it('gives no user without a session or with a made-up one', async () => {
+    expect(await session()).toEqual({ data: { user: null } });
+    expect(await session('sid=made-up-token')).toEqual({
+      data: { user: null },
+    });
+  });
+
+  it('gives no user after a logout or once the session expired', async () => {
+    const loggedOut = await login();
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/logout')
+      .set('Cookie', `sid=${loggedOut}`)
+      .expect(204);
+    expect(await session(`sid=${loggedOut}`)).toEqual({
+      data: { user: null },
+    });
+
+    const expired = await login();
+    await prisma.session.update({
+      where: { tokenHash: hashToken(expired) },
+      data: { expiresAt: new Date(Date.now() - 60 * 1000) },
+    });
+    expect(await session(`sid=${expired}`)).toEqual({ data: { user: null } });
+    expect(
+      await prisma.session.count({ where: { tokenHash: hashToken(expired) } }),
+    ).toBe(0);
+  });
 });

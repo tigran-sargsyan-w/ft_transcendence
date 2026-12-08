@@ -6,28 +6,40 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getMe } from "./auth";
+import { checkSession } from "./auth";
 import type { User } from "@/types/user";
 
 type AuthState =
   | { status: "loading" }
   | { status: "authenticated"; user: User }
-  | { status: "anonymous"; recoveryCodes?: string[] };
+  | { status: "anonymous"; recoveryCodes?: string[] }
+  // The session could not be checked (network or server error).
+  | { status: "unavailable" };
 
 const AuthContext = createContext<{
   auth: AuthState;
   setUser: (user: User | null) => void;
   updateCurrentUser: (userId: string, user: User | null) => void;
   finishTwoFactorEnrollment: (userId: string, codes: string[]) => void;
+  retry: () => void;
 } | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    getMe()
-      .then((user) => setAuth({ status: "authenticated", user }))
-      .catch(() => setAuth({ status: "anonymous" }));
+    let cancelled = false;
+    checkSession().then((result) => {
+      if (!cancelled) setAuth(result);
+    });
+    return () => { cancelled = true; };
+  }, [attempt]);
+
+  // Checks again only when the user asks: no automatic retry loop.
+  const retry = useCallback(() => {
+    setAuth({ status: "loading" });
+    setAttempt((n) => n + 1);
   }, []);
 
   const setUser = useCallback((user: User | null) =>
@@ -48,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ auth, setUser, updateCurrentUser, finishTwoFactorEnrollment }}>
+    <AuthContext.Provider value={{ auth, setUser, updateCurrentUser, finishTwoFactorEnrollment, retry }}>
       {children}
     </AuthContext.Provider>
   );

@@ -39,6 +39,9 @@ export type TopologySnapshot = {
   edges: GraphEdge[];
 };
 
+// Rendering and selectors need graph data, not a fabricated capturedAt.
+export type TopologyGraph = Pick<TopologySnapshot, "nodes" | "edges">;
+
 export interface CriticalNodeRow {
   id: string;
   label: string;
@@ -65,3 +68,33 @@ export interface BlastRadiusAnalysis {
     blastRadius: BlastRadiusResult;
   };
 }
+
+// The Socket.IO snapshot is a separate contract from the Graph Engine snapshot.
+export type LiveTopologySnapshot = Omit<TopologySnapshot, "topologyRevision"> & {
+  epoch: string;
+  revision: number;
+};
+
+export type TopologyOperation =
+  | { op: "edge.remove"; id: string }
+  | { op: "node.remove"; id: string }
+  | { op: "node.upsert"; node: GraphNode }
+  | { op: "edge.upsert"; edge: GraphEdge };
+
+export type TopologyDelta = {
+  epoch: string;
+  baseRevision: number;
+  revision: number;
+  operations: TopologyOperation[];
+};
+
+export type TopologyStatus = {
+  stale: boolean;
+  since: string | null;
+};
+
+// Deltas do not carry capturedAt. Keep the last snapshot's timestamp explicitly
+// named rather than presenting it as the time of the latest graph change.
+export type LiveTopologyState = Omit<LiveTopologySnapshot, "capturedAt"> & {
+  lastSnapshotCapturedAt: string;
+};

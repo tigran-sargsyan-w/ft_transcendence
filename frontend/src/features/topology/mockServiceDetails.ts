@@ -3,7 +3,7 @@
  *
  * - role: not in the graph contract nor in the node metadata.
  * - lastEvent: the collector events stay inside Nest; no route exposes them
- *   per service (topology_history is stored but not served, ADR 0004).
+ *   per service (topology_history is decided in ADR 0004 but not implemented).
  *
  * The event types are the collector's (docs/architecture/collector-contract.md)
  * and each one matches the status of the node in mockTopology. Keyed by the

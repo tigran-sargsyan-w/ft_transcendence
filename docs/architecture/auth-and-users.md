@@ -35,11 +35,13 @@ The final implementation must use an appropriate salted password-hashing algorit
 
 ## Session mechanism
 
-Server-side sessions with an opaque `HttpOnly` cookie, see [ADR 0002](../adr/0002-server-side-sessions.md). Endpoints: `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`.
+Server-side sessions with an opaque `HttpOnly` cookie, see [ADR 0002](../adr/0002-server-side-sessions.md). Endpoints: `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/session`.
+
+`GET /api/v1/auth/me` is protected: without a valid session it answers `401`. `GET /api/v1/auth/session` is public and is the frontend's startup check: it answers `200` (`Cache-Control: no-store`) whether or not a session exists, with `{ "user": ... }`, the same object as `/me`, or `{ "user": null }` without a valid session (no cookie, unknown, logged out or expired). An anonymous visit then logs no error in the browser console (subject § III.2). The frontend treats any failure of this check (network error, 5xx) as "server unreachable" with a Retry button, never as a logout.
 
 ### Cookie in development and production
 
-The `sid` cookie is `HttpOnly`, `Secure` and `SameSite=Lax`. `Secure` is only turned off with `COOKIE_SECURE=false`, for local development over plain HTTP; in production (HTTPS) keep the default. `SESSION_TTL_HOURS` sets the session lifetime (default `168`, 7 days). The guarded Docker deployment supplies both variables from `config/development.env` via the validated configuration loader and requires `COOKIE_SECURE=true`. The backend defaults apply to isolated tests or standalone runs without these variables.
+The `sid` cookie is `HttpOnly`, `Secure` and `SameSite=Lax`. `Secure` is only turned off with `COOKIE_SECURE=false`, for local development over plain HTTP; in production (HTTPS) keep the default. `SESSION_TTL_HOURS` sets the session lifetime (default `168`, 7 days). The guarded Docker deployment supplies both variables from `config/.env` via the validated configuration loader and requires `COOKIE_SECURE=true`. The backend defaults apply to isolated tests or standalone runs without these variables.
 
 ### Error codes
 
@@ -47,7 +49,7 @@ Login and session failures use `AUTH_INVALID_CREDENTIALS`, `UNAUTHORIZED` and `T
 
 ### Public routes
 
-Every route needs a session: a global guard (`SessionGuard`, registered as `APP_GUARD`) checks it. A route is opened with the `@Public()` decorator (`auth.decorators.ts`). Registration, password login, health, second-factor verification (`POST /api/v1/auth/2fa/verify`) and the explicitly public OAuth provider discovery, start and callback routes do not require a local session. A new route is protected by default and needs an explicit `@Public()` to be open.
+Every route needs a session: a global guard (`SessionGuard`, registered as `APP_GUARD`) checks it. A route is opened with the `@Public()` decorator (`auth.decorators.ts`). Registration, password login, the startup session check (`GET /api/v1/auth/session`), health, second-factor verification (`POST /api/v1/auth/2fa/verify`) and the explicitly public OAuth provider discovery, start and callback routes do not require a local session. A new route is protected by default and needs an explicit `@Public()` to be open.
 
 ## Conceptual user data
 

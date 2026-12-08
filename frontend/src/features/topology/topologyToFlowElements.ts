@@ -9,7 +9,7 @@ const ISOLATED_GAP = 24;
 const ISOLATED_COLUMNS = 4;
 const ISOLATED_TOP_MARGIN = 60;
 
-function layout(topology: TopologySnapshot) {
+function layout(topology: TopologyGraph) {
   const graph = new dagre.graphlib.Graph();
   graph.setDefaultEdgeLabel(() => ({}));
   graph.setGraph({ rankdir: "TB", nodesep: 24, ranksep: 60 });
@@ -56,8 +56,7 @@ export function topologyToFlowElements(
     const index = isolated.findIndex((node) => node.id === id);
     return {
       x:
-        isolatedLeft +
-        (index % ISOLATED_COLUMNS) * (NODE_WIDTH + ISOLATED_GAP),
+        isolatedLeft + (index % ISOLATED_COLUMNS) * (NODE_WIDTH + ISOLATED_GAP),
       y:
         isolatedTop +
         Math.floor(index / ISOLATED_COLUMNS) * (NODE_HEIGHT + ISOLATED_GAP),

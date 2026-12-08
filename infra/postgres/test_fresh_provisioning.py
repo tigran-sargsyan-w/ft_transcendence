@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Integration test against an isolated PostgreSQL 18 container."""
 
+import os
+import re
 import secrets
 import subprocess
 import time
@@ -10,7 +12,8 @@ import provision_roles as roles
 
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = "transcendence-postgres:latest"
+IMAGE = os.environ.get("FT_TEST_POSTGRES_IMAGE", "transcendence-postgres:latest")
+RUN_ID = os.environ.get("FT_TEST_RUN_ID", secrets.token_hex(16))
 NAME = "ft-pg-probe-" + secrets.token_hex(6)
 
 ADMIN = "ft_probe_admin"
@@ -81,10 +84,15 @@ def run_test():
             "Build the postgres service first."
         )
 
+    if docker("container", "inspect", NAME).returncode == 0:
+        raise RuntimeError("Test container already exists")
+
     result = docker(
         "run", "-d", "--rm",
         "--name", NAME,
+        "--label", f"ft.testing.run={RUN_ID}",
         "--network", "none",
+        "--tmpfs", "/var/lib/postgresql:rw,mode=1777",
         "-e", f"POSTGRES_USER={ADMIN}",
         "-e", f"POSTGRES_DB={DATABASE}",
         "-e", "POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256",
@@ -263,15 +271,29 @@ COMMIT;
     print("PASS: Fresh PostgreSQL provisioning integration test")
 
 
-try:
-    run_test()
-finally:
-    result = docker("rm", "-f", "-v", NAME)
-
-    if result.returncode == 0:
-        print("PASS: Isolated container and volumes removed")
-    else:
-        print(
-            "NOTICE: Check whether temporary container "
-            f"{NAME} needs manual cleanup"
+def main():
+    if not re.fullmatch(r"[a-f0-9]{32}", RUN_ID):
+        raise RuntimeError("Invalid test run ID")
+    completed = False
+    try:
+        run_test()
+        completed = True
+    finally:
+        item = docker(
+            "container", "inspect", "--format",
+            '{{.Id}} {{ index .Config.Labels "ft.testing.run" }}', NAME,
         )
+        if item.returncode == 0:
+            identity = item.stdout.split()
+            if (len(identity) != 2 or not re.fullmatch(r"[a-f0-9]{64}", identity[0])
+                    or identity[1] != RUN_ID):
+                raise RuntimeError("Refusing cleanup of unowned PostgreSQL test container")
+            if docker("container", "rm", "-f", "-v", identity[0]).returncode:
+                raise RuntimeError("PostgreSQL test container cleanup failed")
+            print("PASS: Isolated container and storage removed")
+        elif completed:
+            raise RuntimeError("Could not verify PostgreSQL test container cleanup")
+
+
+if __name__ == "__main__":
+    main()

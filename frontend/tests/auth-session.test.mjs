@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkSession } from "../src/features/auth/auth.ts";
+
+const user = { id: "user-1", email: "alice@example.com", displayName: "Alice", avatarUrl: null };
+
+function stubFetch(t, response) {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, options });
+    return response();
+  });
+  return calls;
+}
+
+test("startup check asks the anonymous-safe session route with the cookie", async (t) => {
+  const calls = stubFetch(t, () => Response.json({ data: { user } }));
+  assert.deepEqual(await checkSession(), { status: "authenticated", user });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/v1/auth/session");
+  assert.equal(calls[0].options.credentials, "include");
+});
+
+test("no session user is an anonymous visitor, not an error", async (t) => {
+  stubFetch(t, () => Response.json({ data: { user: null } }));
+  assert.deepEqual(await checkSession(), { status: "anonymous" });
+});
+
+test("a server error or an unreachable backend is not mistaken for a logout", async (t) => {
+  stubFetch(t, () => Response.json({ error: { code: "INTERNAL_SERVER_ERROR", message: "x" } }, { status: 500 }));
+  assert.deepEqual(await checkSession(), { status: "unavailable" });
+
+  t.mock.restoreAll();
+  t.mock.method(globalThis, "fetch", async () => { throw new TypeError("Failed to fetch"); });
+  assert.deepEqual(await checkSession(), { status: "unavailable" });
+});
+
+test("concurrent checks share one request, a later check sends a new one", async (t) => {
+  let release;
+  const calls = stubFetch(t, () => new Promise((resolve) => {
+    release = () => resolve(Response.json({ data: { user: null } }));
+  }));
+  // React StrictMode runs the startup effect twice in development.
+  const first = checkSession();
+  const second = checkSession();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.length, 1);
+  release();
+  assert.deepEqual(await first, { status: "anonymous" });
+  assert.deepEqual(await second, { status: "anonymous" });
+
+  const retry = checkSession();
+  await new Promise((resolve) => setImmediate(resolve));
+  release();
+  await retry;
+  assert.equal(calls.length, 2);
+});

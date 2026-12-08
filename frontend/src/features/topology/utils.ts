@@ -1,13 +1,10 @@
 import type {
   GraphNode,
   NodeStatus,
-  TopologySnapshot,
+  TopologyGraph,
   CriticalNodeRow,
   BlastRadiusAnalysis,
-} from "./types";
-import { mockServiceDetails } from "./mockServiceDetails";
-import type { ServiceDetails } from "./mockServiceDetails";
-import { formateDate } from "@/lib/date";
+} from "./types.ts";
 
 // Worst first: the services that need attention come at the top.
 export const STATUS_ORDER: NodeStatus[] = [
@@ -40,7 +37,7 @@ export function countByStatus(nodes: GraphNode[]): Record<NodeStatus, number> {
   return counts;
 }
 
-export function getHealthyServices(topology: TopologySnapshot): GraphNode[] {
+export function getHealthyServices(topology: TopologyGraph): GraphNode[] {
   const healthyServices = topology.nodes.filter(
     (service) => service.kind === "service" && service.status === "healthy",
   );
@@ -48,16 +45,16 @@ export function getHealthyServices(topology: TopologySnapshot): GraphNode[] {
   return healthyServices;
 }
 
-export function getDownServices(topology: TopologySnapshot): GraphNode[] {
+export function getDownServices(topology: TopologyGraph): GraphNode[] {
   const downServices = topology.nodes.filter(
-    (service) => service.status === "down",
+    (service) => service.kind === "service" && service.status === "down",
   );
 
   return downServices;
 }
 
 export function getImpactedServices(
-  topology: TopologySnapshot,
+  topology: TopologyGraph,
   analysis: BlastRadiusAnalysis,
 ): GraphNode[] | null {
   if (analysis.freshness !== "current") return null;
@@ -80,26 +77,24 @@ export function getCriticality(
   return criticality;
 }
 
+function metadataString(node: GraphNode, key: string): string | undefined {
+  const value = node.metadata?.[key];
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 export function getServiceDetails(node: GraphNode) {
-  const details = mockServiceDetails[node.id];
   return {
     node,
     id: node.id,
     name: node.label,
     status: node.status,
-    image: node.metadata?.image as string | undefined,
-    role: details?.role,
-    lastEvent: details?.lastEvent,
+    image: metadataString(node, "image"),
+    composeProject: metadataString(node, "composeProject"),
   };
 }
 
-export function formatLastEvent(lastEvent?: ServiceDetails["lastEvent"]) {
-  if (!lastEvent) return "No event";
-  return `${formateDate(lastEvent.at)} : ${lastEvent.type}`;
-}
-
 export function getDependances(
-  topology: TopologySnapshot,
+  topology: TopologyGraph,
   nodeId: string,
 ): string[] {
   const dependancesId = topology.edges
@@ -114,7 +109,7 @@ export function getDependances(
 }
 
 export function getIsUsedBy(
-  topology: TopologySnapshot,
+  topology: TopologyGraph,
   nodeId: string,
 ): string[] {
   const usedById = topology.edges
@@ -128,7 +123,7 @@ export function getIsUsedBy(
   return usedByLabel;
 }
 
-export function getServiceGraph(topology: TopologySnapshot): TopologySnapshot {
+export function getServiceGraph<T extends TopologyGraph>(topology: T): T {
   const nodes = topology.nodes.filter((n) => n.kind === "service");
   const ids = new Set(nodes.map((n) => n.id));
   const edges = topology.edges.filter(

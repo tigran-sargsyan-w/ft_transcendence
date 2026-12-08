@@ -7,9 +7,9 @@ import unittest
 
 from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
-from scripts.dev import ca_trust
+from scripts.dev import ca_trust, vault_ca_trust
 
 
 class UnifiedCATrustUninstallTests(unittest.TestCase):
@@ -68,6 +68,38 @@ class UnifiedCATrustUninstallTests(unittest.TestCase):
             return_value=0,
         )
 
+        self.vault_main = mock(
+            vault_ca_trust,
+            "main",
+            return_value=0,
+        )
+
+        self.native_calls = Mock()
+        self.native_calls.attach_mock(
+            self.vault_main, "vault"
+        )
+        self.native_calls.attach_mock(
+            self.uninstall_linux, "application"
+        )
+
+        # Coordinator tests must never prompt the operator
+        # or execute a real external command.
+        self.stack.enter_context(
+            patch(
+                "builtins.input",
+                side_effect=AssertionError(
+                    "Unexpected interactive confirmation"
+                ),
+            )
+        )
+        mock(
+            ca_trust.subprocess,
+            "Popen",
+            side_effect=AssertionError(
+                "Unexpected external command"
+            ),
+        )
+
     def run_uninstall(self):
         with redirect_stdout(io.StringIO()):
             return ca_trust.uninstall()
@@ -88,8 +120,77 @@ class UnifiedCATrustUninstallTests(unittest.TestCase):
         result = self.run_uninstall()
 
         self.assertEqual(result, 0)
-        self.uninstall_linux.assert_called_once()
         self.uninstall_windows.assert_not_called()
+        self.assertEqual(
+            self.native_calls.mock_calls,
+            [
+                call.vault(["uninstall-plan"]),
+                call.application(),
+                call.vault(["uninstall"]),
+            ],
+        )
+
+    def test_native_vault_plan_failure_stops_uninstall(self):
+        self.is_wsl.return_value = False
+        self.vault_main.return_value = 2
+
+        result = self.run_uninstall()
+
+        self.assertEqual(result, 2)
+        self.uninstall_linux.assert_not_called()
+        self.uninstall_windows.assert_not_called()
+        self.vault_main.assert_called_once_with(
+            ["uninstall-plan"]
+        )
+
+    def test_native_application_decline_stops_uninstall(self):
+        self.is_wsl.return_value = False
+        self.uninstall_linux.return_value = 1
+
+        result = self.run_uninstall()
+
+        self.assertEqual(result, 1)
+        self.uninstall_windows.assert_not_called()
+        self.assertEqual(
+            self.native_calls.mock_calls,
+            [
+                call.vault(["uninstall-plan"]),
+                call.application(),
+            ],
+        )
+
+    def test_native_application_failure_stops_uninstall(self):
+        self.is_wsl.return_value = False
+        self.uninstall_linux.return_value = 2
+
+        result = self.run_uninstall()
+
+        self.assertEqual(result, 2)
+        self.uninstall_windows.assert_not_called()
+        self.assertEqual(
+            self.native_calls.mock_calls,
+            [
+                call.vault(["uninstall-plan"]),
+                call.application(),
+            ],
+        )
+
+    def test_native_vault_uninstall_failure_is_reported(self):
+        self.is_wsl.return_value = False
+        self.vault_main.side_effect = [0, 2]
+
+        result = self.run_uninstall()
+
+        self.assertEqual(result, 2)
+        self.uninstall_windows.assert_not_called()
+        self.assertEqual(
+            self.native_calls.mock_calls,
+            [
+                call.vault(["uninstall-plan"]),
+                call.application(),
+                call.vault(["uninstall"]),
+            ],
+        )
 
     def test_native_windows_skips_linux(self):
         self.platform.return_value = "Windows"

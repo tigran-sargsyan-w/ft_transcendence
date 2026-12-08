@@ -1,6 +1,6 @@
 # Testing Strategy
 
-The testing approach is defined before selecting concrete tools. Framework-specific test runners and libraries are deferred until the stack is chosen.
+The testing approach prioritizes testable module boundaries and independent verification. The implemented tooling below supports these principles without requiring the deployed application for source regression.
 
 ## Test levels
 
@@ -41,4 +41,15 @@ If important logic can only be tested through a browser or by running the comple
 
 ## Tooling
 
-The specific unit, integration, E2E, mocking, database-test, and coverage tools remain undecided until the frontend/backend stack is selected.
+The [Unified Test Runner](../development/unified-test-runner.md) runs frontend
+Node tests, backend and Collector Vitest suites, Graph Engine pytest, Python
+unittest suites and isolated infrastructure checks. Backend E2E uses a fresh
+PostgreSQL database and verifies HTTP and Socket.IO integration. Collector
+coverage thresholds are enforced; comprehensive coverage targets for other
+components are not implied by the regression test count.
+
+Run `make test` for all source suites or `make test-plan` for the inventory.
+The [Unified CI pipeline](./ci-pipeline.md) executes those same component profiles
+in parallel and requires their aggregate quality gate before merge. Deployed
+runtime checks (`make test-live`) and browser/user-journey acceptance remain
+separate.

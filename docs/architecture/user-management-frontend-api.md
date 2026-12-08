@@ -6,7 +6,8 @@
 
 ## 1. Authentication and response conventions
 
-- Existing endpoints: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`.
+- Existing endpoints: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /auth/session`, `POST /auth/logout`.
+- `GET /auth/session` is public: `200` with `{ user }` or `{ user: null }`. Use it to check the session at startup; `GET /auth/me` answers `401` without a session.
 - Authentication uses the `sid` **HttpOnly session cookie**. For browser requests, use same-origin URLs and `credentials: 'include'`; **do not** read or store the cookie token in JavaScript.
 - All User Management endpoints require an authenticated session.
 - JSON success responses are wrapped in `{ "data": ... }`, except `204 No Content` responses. Avatar image downloads return binary `image/webp`, **not JSON**.
@@ -100,7 +101,7 @@ Use the **request ID** for accepting/cancelling requests; use the **friend user'
 
 ## 6. Frontend integration checklist
 
-- Load current account with `GET /auth/me`; render profile and update display name.
+- Load current account at startup with `GET /auth/session` (no `401` for anonymous visitors); render profile and update display name.
 - Use user search to find people; support sending, accepting, declining and removing friends.
 - Show pending requests separately from accepted friends.
 - Render avatar URL or fallback initials; upload with `FormData` and update profile state.

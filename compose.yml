@@ -104,6 +104,8 @@ services:
       PORT: 3001
       DOCKER_API_URL: http://docker-proxy:2375
       ENVIRONMENT_ID: env_local_compose
+    labels:
+      io.transcendence.depends_on: "docker-proxy"
     depends_on:
       - docker-proxy
     networks:
@@ -146,6 +148,8 @@ services:
       - ./backend/prisma:/app/prisma:ro
       - backend_vault_rendered:/run/secrets/backend:ro
 
+    labels:
+      io.transcendence.depends_on: "postgres,vault-backend-agent"
     depends_on:
       postgres:
         condition: service_healthy
@@ -216,6 +220,8 @@ services:
     environment:
       BACKEND_URL: http://backend:3000
       DEV_DOMAIN: ${DEV_DOMAIN:?Validated development domain required}
+    labels:
+      io.transcendence.depends_on: "backend"
     depends_on:
       - backend
     develop:
@@ -268,6 +274,8 @@ services:
         bind:
           create_host_path: false
       - ./infra/nginx/certs:/etc/nginx/certs:ro
+    labels:
+      io.transcendence.depends_on: "frontend,backend"
     depends_on:
       - frontend
       - backend
@@ -859,6 +867,8 @@ services:
     volumes:
       - migrator_vault_rendered:/run/secrets/migrator:ro
 
+    labels:
+      io.transcendence.depends_on: "postgres,vault-migrator-agent"
     depends_on:
       postgres:
         condition: service_healthy

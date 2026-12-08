@@ -14,6 +14,7 @@ import type {
 } from './docker-client.js';
 
 const COMPOSE_PREFIX = 'com.docker.compose.';
+const DECLARED_DEPENDENCIES_LABEL = 'io.transcendence.depends_on';
 
 function normalizeLabels(
   labels: Record<string, string> | null,
@@ -40,6 +41,15 @@ function normalizeDependsOn(value: string | undefined): string[] {
     .filter((dependency) => dependency.length > 0);
 }
 
+function normalizeDeclaredDependencies(value: string): string[] {
+  return [...new Set(
+    value
+      .split(',')
+      .map((dependency) => dependency.trim())
+      .filter((dependency) => /^[A-Za-z0-9._-]+$/.test(dependency)),
+  )];
+}
+
 function normalizeCompose(
   labels: Record<string, string> | null,
 ): CollectorContainer['compose'] {
@@ -54,12 +64,16 @@ function normalizeCompose(
     return null;
   }
 
+  // Guarded startup uses --no-deps, which can clear the standard label.
+  // An explicit empty custom label is authoritative; never merge or fall back.
+  const declared = labels[DECLARED_DEPENDENCIES_LABEL];
+
   return {
     project,
     service,
-    dependsOn: normalizeDependsOn(
-      labels['com.docker.compose.depends_on'],
-    ),
+    dependsOn: declared !== undefined
+      ? normalizeDeclaredDependencies(declared)
+      : normalizeDependsOn(labels['com.docker.compose.depends_on']),
   };
 }
 

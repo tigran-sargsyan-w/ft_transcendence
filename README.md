@@ -2,6 +2,19 @@
 
 An infrastructure intelligence / real-time incident platform built for the 42 `ft_transcendence` project. The development stack uses a React/Vite frontend, NestJS backend, PostgreSQL/Prisma, Docker Socket Proxy, Collector, Graph Engine, Nginx HTTPS and a separate Vault server with a runtime Vault Agent. Operational monitoring uses Prometheus and Grafana with a dedicated Vault Agent.
 
+## Automated regression testing
+
+Run `make test` for the supported isolated automated regression, or
+`make test-plan` to inspect the suite inventory. `make test-live` checks the
+existing deployed runtime; it does not deploy the current checkout.
+See [Unified Test Runner](docs/development/unified-test-runner.md) for scope,
+prerequisites, report locations and safety boundaries.
+
+GitHub Actions runs the same source suites in parallel component profiles.
+The required `Unified / quality gate` validates the complete regression before
+merging. See [CI pipeline](docs/architecture/ci-pipeline.md) for the workflow,
+report artifacts and troubleshooting.
+
 ## Operational monitoring
 
 Prometheus collects real Collector and monitoring pipeline metrics.
@@ -25,7 +38,7 @@ make up
 
 The guarded entry point verifies the existing Vault-backed stack and starts only known, trusted stopped containers. It does not initialize Vault, create database credentials, run Prisma migrations or recreate persistent volumes. Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured for that VM.
 
-Public development settings are tracked in [`config/development.env`](config/development.env). No root `.env` is required by guarded startup; secrets remain in Vault and protected bootstrap state. Configuration changes require a reviewed runtime cutover; `make up` does not recreate existing containers.
+Public defaults are tracked in [`config/.env.example`](config/.env.example); the active public configuration is the Git-ignored `config/.env`. No root `.env` is required. Runtime secrets remain in Vault and protected bootstrap state. On a new installation, `make initialize` creates the missing local file from the validated template. Existing settings are never overwritten automatically. **Upgrading from the old configuration layout?** Follow the [configuration migration guide](docs/development/env-configuration.md) before updating the checkout. Configuration changes require a reviewed runtime cutover; `make up` does not recreate existing containers.
 
 For a new Ubuntu development VM, clone the repository, ensure Git and
 GNU Make are available, then run **one guarded first-install command**:

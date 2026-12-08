@@ -5,110 +5,62 @@ analyses, rate limiting, and authenticated Socket.IO flows.
 
 ## GitHub Actions
 
-The `backend-e2e` job in `.github/workflows/ci.yml` runs on pull requests
-targeting `main` and on pushes to `main`.
+The `Unified / e2e` job in [Unified CI](../architecture/ci-pipeline.md) runs
+the registered `backend-e2e` suite. It uses the same adapter as the local
+`make test-e2e` command in the [Unified Test Runner](unified-test-runner.md).
 
-The job:
+The adapter:
 
-1. Starts an isolated PostgreSQL 18 service.
-2. Installs backend dependencies using `npm ci`.
-3. Generates the Prisma Client.
-4. Applies all Prisma migrations with `prisma migrate deploy`.
-5. Executes all backend E2E suites with `npm run test:e2e -- --no-file-parallelism`.
+1. Builds the disposable backend image with Node.js 22, `npm ci` and Prisma
+   Client generation.
+2. Starts a fresh PostgreSQL 18 container using temporary storage and test-only
+   credentials on a run-specific internal Docker network.
+3. Waits for PostgreSQL readiness and applies all Prisma migrations.
+4. Executes `npm run test:e2e -- --no-file-parallelism` in the backend test
+   container on that network.
+5. Cleans up run-owned containers, network and temporary resources and writes
+   its regression report.
 
-The CI database uses test-only credentials. It does not require Vault, the
-development PostgreSQL instance, or production secrets. A failing E2E suite
-fails the CI job.
+No database port is published. The suite does not require Vault, the development
+PostgreSQL instance or production secrets. A failing suite fails the profile
+and the aggregate `Unified / quality gate`; independent profiles can finish.
 
 ## Local execution
 
-Run the following from the **repository root** in a shell with Docker and Node.js
-installed. The script starts a disposable PostgreSQL 18 container with temporary
-storage and a random loopback port. It does **not** access the project's existing
-database, Vault, or persistent Docker volumes.
+From the repository root on a supported native Linux host, with the runner's
+prerequisites installed and Docker access as an ordinary user:
 
-```bash
-bash <<'RUN_BACKEND_E2E'
-set -Eeuo pipefail
-
-NAME="ft-backend-e2e-$$"
-
-cleanup() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-
-docker run --rm -d \
-  --name "$NAME" \
-  --network bridge \
-  --publish 127.0.0.1::5432 \
-  --tmpfs /var/lib/postgresql:rw,mode=1777 \
-  -e POSTGRES_USER=transcendence_e2e \
-  -e POSTGRES_PASSWORD=e2e_test_only \
-  -e POSTGRES_DB=transcendence_e2e \
-  postgres:18-bookworm >/dev/null
-
-READY=false
-for i in {1..40}; do
-  if docker exec "$NAME" pg_isready \
-    -U transcendence_e2e \
-    -d transcendence_e2e >/dev/null 2>&1; then
-    READY=true
-    break
-  fi
-  sleep 1
-done
-
-if [[ "$READY" != true ]]; then
-  echo "PostgreSQL not ready" >&2
-  exit 1
-fi
-
-ADDRESS="$(docker port "$NAME" 5432/tcp)"
-if [[ "$ADDRESS" =~ ^127\.0\.0\.1:([0-9]+)$ ]]; then
-  PORT="${BASH_REMATCH[1]}"
-else
-  echo "Unexpected PostgreSQL port binding: $ADDRESS" >&2
-  exit 1
-fi
-
-(
-  cd backend
-
-  unset DATABASE_URL_FILE
-  export DOTENV_CONFIG_PATH=/dev/null
-  export DATABASE_URL="postgresql://transcendence_e2e:e2e_test_only@127.0.0.1:${PORT}/transcendence_e2e?schema=public"
-
-  npm ci
-  npm run prisma:generate
-  ./node_modules/.bin/prisma migrate deploy
-  npm run test:e2e -- --no-file-parallelism
-)
-
-echo "All backend E2E tests passed"
-RUN_BACKEND_E2E
+```sh
+python3 -m scripts.testing.runner e2e --plan
+make test-e2e
 ```
 
-The temporary PostgreSQL container is removed automatically after the run,
-including when a command fails. Each invocation uses a fresh database.
+Use `make test` for the complete source regression. The E2E adapter creates
+its own isolated database and cleans up resources on normal and handled failure
+paths; there is no need to run manual PostgreSQL startup, install host Node.js,
+start the existing application or unseal Vault. Every invocation uses a fresh
+database. See the runner guide for isolation and cleanup limits.
 
 ## Troubleshooting
 
-- **Docker unavailable:** check the Docker daemon and current user's access.
-- **PostgreSQL not ready:** inspect the disposable container's startup output.
-- **Migration failure:** inspect Prisma's migration output and repository history.
-- **E2E test failure:** inspect the failed Vitest suite and its logs.
-- **CI-only failure:** compare Node.js, PostgreSQL, and environment settings
-  with the GitHub runner.
+- **Docker unavailable:** check the local daemon and current user's access.
+- **PostgreSQL readiness or migration failure:** inspect the private
+  `backend-e2e.log` in the run directory printed by the runner.
+- **E2E test failure:** inspect the Vitest output in that same suite log.
+- **CI-only failure:** inspect the failing job, normalized `ci-report-e2e`
+  artifact and combined report; reproduce the same revision locally using
+  `FT_TEST_PROGRESS=plain make test-e2e`.
 
-Do not substitute development or production database credentials for the
-isolated test credentials.
+Raw logs are not automatically published as CI artifacts. Review any logs
+before sharing them. Do not substitute development or production database
+credentials for the isolated test credentials.
 
 ## Scope and limitations
 
-This job tests backend HTTP/Socket.IO integration against an isolated database.
+This suite tests backend HTTP/Socket.IO integration against an isolated database.
 It is **not** a substitute for tests of the complete Vault-backed startup,
-Nginx/ModSecurity, or the full deployed application. The CI job uses a test
-PostgreSQL user with database permissions sufficient for the existing suites;
-the restricted `transcendence_app` ACL regression is a separate infrastructure
-test.
+Nginx/ModSecurity, or the full deployed application. The E2E test database uses
+a test PostgreSQL user with permissions sufficient for the existing suites;
+the restricted `transcendence_app` ACL regression runs separately in the `acl`
+profile (`make test-acl`). Browser journeys and deployed runtime acceptance
+remain separate.
