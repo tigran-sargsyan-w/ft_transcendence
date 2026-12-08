@@ -1,15 +1,14 @@
 import { useMemo } from "react";
-import { formateDate } from "@/lib/date";
 import type { Incident } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
 import { IncidentTimeline } from "./components/IncidentTimeline";
 import { IncidentParticipants } from "./components/IncidentParticipants";
-import { Runbook } from "./components/Runbook";
-import { IncidentChat } from "./components/IncidentChat";
 import { getStepTime, getTimelineEvents } from "./utils";
 import { ImpactCard } from "./components/ImpactCard";
 import { mockBlastRadiusFor } from "./mockBlastRadius";
 import { mockTopology } from "../topology/mockTopology";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface IncidentRoomProps {
   incident: Incident;
@@ -44,9 +43,33 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
     () => mockBlastRadiusFor(incident.seedNodeIds),
     [incident.seedNodeIds],
   );
+  const nextStep = incident.status === "open" ? "investigating" : "resolved";
+
+  const changeStatus = () => {};
 
   return (
     <section className="flex flex-col gap-4 w-full">
+      <div className="flex gap-2 justify-between items-center">
+        <div className="flex gap-2 items-center">
+          <Badge variant={incident.severity} className="uppercase">
+            {incident.severity}
+          </Badge>
+          <Badge variant={incident.status} className="uppercase">
+            {incident.status}
+          </Badge>
+          <span className="text-xs text-muted-foreground">
+            Started at {openTime} - Commander : {incident.commander.displayName}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" className="cursor-pointer">
+            Change severity
+          </Button>
+          <Button className="cursor-pointer" onClick={() => changeStatus()}>
+            Mark as {nextStep}
+          </Button>
+        </div>
+      </div>
       <div className="flex gap-4">
         {timeSteps.map((step) => (
           <StatCard
@@ -57,19 +80,15 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
           />
         ))}
       </div>
-      <div className="flex gap-4 flex-1">
-        <div className="flex flex-col flex-3/5 gap-4">
-          <ImpactCard topology={mockTopology} analysis={blastRadius} />
-          <IncidentTimeline timelineEvents={timelineEvents} />
-        </div>
-        <div className="flex flex-col flex-2/5 gap-4">
-          <IncidentParticipants
-            participants={incident.participants}
-            commander={incident.commander}
-          />
-          <Runbook />
-          <IncidentChat />
-        </div>
+      <div className="flex w-full gap-4">
+        <ImpactCard topology={mockTopology} analysis={blastRadius} />
+      </div>
+      <div className="flex w-full gap-4">
+        <IncidentTimeline timelineEvents={timelineEvents} />
+        <IncidentParticipants
+          participants={incident.participants}
+          commander={incident.commander}
+        />
       </div>
     </section>
   );

@@ -74,7 +74,7 @@ export const ImpactCard = ({ topology, analysis }: ImpactCardProps) => {
   ];
 
   return (
-    <Card>
+    <Card className="w-full">
       <CardHeader>
         <CardTitle>Impact</CardTitle>
         <CardDescription>

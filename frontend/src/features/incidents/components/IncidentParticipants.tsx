@@ -14,7 +14,7 @@ export const IncidentParticipants = ({
   const others = participants.filter((user) => user.id !== commander.id);
 
   return (
-    <Card>
+    <Card className="flex-1">
       <CardHeader>
         <CardTitle>Participants</CardTitle>
       </CardHeader>

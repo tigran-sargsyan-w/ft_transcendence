@@ -13,7 +13,7 @@ export default function Incidents() {
     mockIncidentDetails.find((i) => i.id === incidentId) ?? null;
 
   return (
-    <section className="flex flex-col gap-4 w-screen p-4">
+    <section className="flex flex-col gap-4 w-full p-4">
       <SectionBanner
         title={selectedIncident ? selectedIncident.title : "Incidents"}
       />

@@ -28,7 +28,7 @@ export const IncidentTimeline = ({ timelineEvents }: IncidentTimelineProps) => {
     : timelineEvents;
 
   return (
-    <Card>
+    <Card className="flex-1">
       <CardHeader>
         <CardTitle>Timeline</CardTitle>
         <CardAction className="flex gap-2">
