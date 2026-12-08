@@ -25,17 +25,17 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
   const timeSteps = [
     {
       title: "1 - Open",
-      value: openTime ? openTime : "---",
+      value: openTime ? openTime : "—",
       tone: incident.status === "open" ? "danger" : "default",
     },
     {
       title: "2 - Investigating",
-      value: investigatingTime ? investigatingTime : "---",
+      value: investigatingTime ? investigatingTime : "—",
       tone: incident.status === "investigating" ? "warning" : "default",
     },
     {
       title: "3 - Resolved",
-      value: resolvedTime ? resolvedTime : "---",
+      value: resolvedTime ? resolvedTime : "—",
       tone: incident.status === "resolved" ? "success" : "default",
     },
   ] as const;
@@ -81,13 +81,10 @@ export const IncidentRoom = ({ incident }: IncidentRoomProps) => {
               <span
                 className={cn(
                   "flex min-h-7 items-center justify-center font-bold",
-                  typeof stat.value === "string"
-                    ? "text-xs leading-tight"
-                    : "text-lg",
                   toneClasses[stat.tone],
                 )}
               >
-                {stat.value ?? "—"}
+                {stat.value}
               </span>
               <span className="text-[10px] uppercase text-muted-foreground">
                 {stat.title}
