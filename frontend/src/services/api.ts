@@ -1,12 +1,17 @@
 export class ApiError extends Error {
   readonly code: string; // 'EMAIL_ALREADY_EXISTS', 'AUTH_INVALID_CREDENTIALS', ...
   readonly status: number;
+  // Optional extra data from the backend; its shape depends on `code`
+  // (e.g. { field: [messages] } for VALIDATION_ERROR, the current incident
+  // for INCIDENT_VERSION_CONFLICT).
+  readonly details: unknown;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(code: string, message: string, status: number, details?: unknown) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -47,10 +52,15 @@ export async function api<T>(
       body?.error?.code ?? "UNKNOWN",
       body?.error?.message ?? `Request failed (${response.status})`,
       response.status,
+      body?.error?.details,
     );
   }
   if (!body || typeof body !== "object" || !("data" in body)) {
-    throw new ApiError("INVALID_RESPONSE", "Invalid backend response", response.status);
+    throw new ApiError(
+      "INVALID_RESPONSE",
+      "Invalid backend response",
+      response.status,
+    );
   }
   return body.data as T;
 }

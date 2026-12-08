@@ -12,7 +12,7 @@ import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { ServiceNode } from "./ServiceNode";
 import { topologyToFlowElements } from "./topologyToFlowElements";
-import type { TopologyGraph } from "./types";
+import type { BlastRadiusResult, TopologyGraph } from "./types";
 
 const nodeTypes = {
   service: ServiceNode,
@@ -31,6 +31,8 @@ function getIsTouch() {
 
 type TopologyCanvasProps = {
   topology: TopologyGraph;
+  blastRadius?: BlastRadiusResult;
+  height?: number;
   selectedId?: string;
   onNodeClick?: (nodeId: string) => void;
   onPaneClick?: () => void;
@@ -38,6 +40,8 @@ type TopologyCanvasProps = {
 
 export function TopologyCanvas({
   topology,
+  blastRadius,
+  height = 420,
   selectedId,
   onNodeClick,
   onPaneClick,
@@ -45,7 +49,10 @@ export function TopologyCanvas({
   const isTouch = useSyncExternalStore(subscribeTouch, getIsTouch);
   const [unlocked, setUnlocked] = useState(false);
   const locked = isTouch && !unlocked;
-  const initial = useMemo(() => topologyToFlowElements(topology), [topology]);
+  const initial = useMemo(
+    () => topologyToFlowElements(topology, blastRadius),
+    [topology, blastRadius],
+  );
   const [nodes, setNodes, onNodesChange] = useNodesState(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
 
@@ -63,7 +70,7 @@ export function TopologyCanvas({
   return (
     <div
       className={locked ? "topology-locked" : undefined}
-      style={{ width: "100%", height: 420 }}
+      style={{ width: "100%", height }}
     >
       <ReactFlow
         nodes={nodes}

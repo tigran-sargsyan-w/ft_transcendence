@@ -38,6 +38,7 @@ function App() {
             <Route path="/topology" element={<Topology />} />
             <Route path="/riskmap" element={<RiskMap />} />
             <Route path="/incidents" element={<Incidents />} />
+            <Route path="/incidents/:incidentId" element={<Incidents />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/friends" element={<Friends />} />
             <Route path="/messages" element={<Messages />} />

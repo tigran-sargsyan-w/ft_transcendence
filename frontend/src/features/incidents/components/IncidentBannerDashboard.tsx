@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatElapsedSince } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Link } from "react-router";
 
 interface IncidentBannerDashboardProps {
   incident: IncidentSummary;
@@ -44,8 +45,8 @@ export const IncidentBannerDashboard = ({
             </span>
           </div>
         </div>
-        <Button className="cursor-pointer [grid-area:action]">
-          Join the incident room
+        <Button asChild className="cursor-pointer [grid-area:action]">
+          <Link to={`/incidents/${incident.id}`}>Join the incident room</Link>
         </Button>
       </CardContent>
     </Card>

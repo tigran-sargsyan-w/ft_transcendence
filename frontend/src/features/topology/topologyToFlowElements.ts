@@ -1,7 +1,7 @@
 import dagre from "@dagrejs/dagre";
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { ServiceNodeData } from "./ServiceNode";
-import type { TopologyGraph } from "./types";
+import type { BlastRadiusResult, TopologyGraph } from "./types";
 
 const NODE_WIDTH = 160;
 const NODE_HEIGHT = 50;
@@ -24,7 +24,10 @@ function layout(topology: TopologyGraph) {
 }
 
 // Map contract topology ids to React Flow elements (stable backend ids)
-export function topologyToFlowElements(topology: TopologyGraph): {
+export function topologyToFlowElements(
+  topology: TopologyGraph,
+  blastRadius?: BlastRadiusResult,
+): {
   nodes: Node<ServiceNodeData, "service">[];
   edges: Edge[];
 } {
@@ -61,6 +64,13 @@ export function topologyToFlowElements(topology: TopologyGraph): {
     };
   };
 
+  const impactOf = (id: string): ServiceNodeData["impact"] => {
+    if (!blastRadius) return undefined;
+    const depth = blastRadius.depthByNodeId[id];
+    if (depth === undefined) return { role: "unaffected" };
+    return { role: depth === 0 ? "origin" : "impacted", depth };
+  };
+
   const nodes: Node<ServiceNodeData, "service">[] = topology.nodes.map(
     (node) => {
       return {
@@ -71,6 +81,7 @@ export function topologyToFlowElements(topology: TopologyGraph): {
           label: node.label,
           kind: node.kind,
           status: node.status,
+          impact: impactOf(node.id),
         },
       };
     },
@@ -78,7 +89,25 @@ export function topologyToFlowElements(topology: TopologyGraph): {
 
   const statusById = new Map(topology.nodes.map((n) => [n.id, n.status]));
 
+  const affectedEdgeIds = new Set(blastRadius?.affectedEdgeIds);
+
   const edges: Edge[] = topology.edges.map((edge) => {
+    if (blastRadius) {
+      const isAffected = affectedEdgeIds.has(edge.id);
+      const color = isAffected
+        ? "var(--health-degraded)"
+        : "var(--muted-foreground)";
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: "smoothstep",
+        animated: isAffected,
+        style: { stroke: color, strokeWidth: isAffected ? 2.5 : 1.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color },
+      };
+    }
+
     const isDown = statusById.get(edge.target) === "down";
     const color = isDown ? "var(--health-down)" : "var(--muted-foreground)";
     return {
