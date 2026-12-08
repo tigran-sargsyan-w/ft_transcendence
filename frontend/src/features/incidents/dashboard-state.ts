@@ -1,6 +1,15 @@
 import type { IncidentListState } from "./list-state.ts";
+import type { IncidentSummary } from "./type.ts";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function activeDashboardIncidents(incidents: IncidentSummary[] | null): IncidentSummary[] {
+  return incidents?.filter((incident) => incident.status === "open" || incident.status === "investigating") ?? [];
+}
+
+export function criticalDashboardIncidents(incidents: IncidentSummary[] | null): IncidentSummary[] {
+  return activeDashboardIncidents(incidents).filter((incident) => incident.severity === "sev1");
+}
 
 // A REST snapshot, not a live incident feed. An unavailable snapshot is not
 // an empty list and must not produce fake zero counts or fixture room links.

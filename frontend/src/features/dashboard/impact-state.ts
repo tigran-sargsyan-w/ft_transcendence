@@ -1,4 +1,5 @@
 import type { IncidentListState } from "../incidents/list-state.ts";
+import { activeDashboardIncidents } from "../incidents/dashboard-state.ts";
 import { incidentImpactView } from "../incidents/impact-state.ts";
 import type { AnalysisSlot } from "../topology/analysis-state.ts";
 import type { TopologySubscriptionState } from "../topology/subscription.ts";
@@ -9,7 +10,7 @@ export function dashboardImpactView(
   list: IncidentListState, selectedId: string, requested: DashboardImpactRequest | null,
   topology: TopologySubscriptionState, slot: AnalysisSlot, rateLimited: boolean,
 ) {
-  const options = list.incidents?.filter((incident) => incident.status !== "resolved") ?? [];
+  const options = activeDashboardIncidents(list.incidents);
   const selected = options.find((incident) => incident.id === selectedId);
   const ready = list.phase === "ready" && list.incidents !== null;
   const impact = selected ? incidentImpactView(selected, topology, slot) : null;
