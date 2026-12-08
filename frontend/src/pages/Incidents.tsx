@@ -5,7 +5,9 @@ import { IncidentRoom } from "@/features/incidents/IncidentRoom";
 import { isIncidentId } from "@/features/incidents/protocol";
 import { useIncidentList } from "@/features/incidents/useIncidentList";
 import { useIncidentRoom } from "@/features/incidents/useIncidentRoom";
-import { Link, useParams } from "react-router";
+import { CreateIncidentForm } from "@/features/incidents/components/CreateIncidentForm";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui/button";
 
 function IncidentNotFound() {
@@ -20,14 +22,23 @@ function IncidentNotFound() {
 
 function IncidentListPage() {
   const { phase, incidents, error, refresh } = useIncidentList();
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
   const busy = phase === "loading" || phase === "refreshing";
 
   return (
     <>
-      <div className="flex justify-between gap-2">
+      <div className="flex flex-wrap justify-between gap-2">
         <SectionBanner title="Incidents" />
-        <Button variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh</Button>
+          {!creating && <Button onClick={() => setCreating(true)}>New incident</Button>}
+        </div>
       </div>
+      {creating && <CreateIncidentForm
+        onCreated={(id) => navigate(`/incidents/${id}`)}
+        onCancel={() => { setCreating(false); void refresh(); }}
+      />}
       {busy && <p role="status" className="text-sm text-muted-foreground">{incidents === null ? "Loading incidents…" : "Refreshing incidents…"}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}{incidents !== null && " Showing last known incidents."}</p>}
       {incidents !== null && <IncidentsList incidents={incidents} />}
