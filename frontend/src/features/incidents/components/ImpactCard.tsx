@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,9 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { TopologyCanvas } from "@/features/topology/TopologyCanvas";
+import { GraphViewToggle } from "@/features/topology/GraphViewToggle";
+import { SelectedNodeCard } from "@/features/topology/Cards/SelectedNodeCard";
+import { defaultIncidentGraphMode, findVisibleNode, graphForMode, hiddenGraphNodes, incidentNodeRole, type GraphMode } from "@/features/topology/graph-presentation";
 import { useTopology } from "@/features/topology/TopologyContext";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
 import type { AnalysisFreshness } from "@/features/topology/types";
@@ -42,6 +46,17 @@ export const ImpactCard = ({ incident, disabled }: ImpactCardProps) => {
   const { analysis, run } = useTopologyAnalysis(topology, false);
   const slot = analysis.slots.blast_radius;
   const view = incidentImpactView(incident, topology, slot);
+  const [modeOverride, setMode] = useState<GraphMode | null>(null);
+  const mode = modeOverride ?? defaultIncidentGraphMode(view.graph, incident.seedNodeIds);
+  const visibleGraph = useMemo(() => graphForMode(view.graph, mode), [view.graph, mode]);
+  const [selectedId, setSelectedId] = useState<string>();
+  const selectedNode = findVisibleNode(visibleGraph, selectedId);
+  useEffect(() => {
+    if (visibleGraph && selectedId !== undefined && !selectedNode) setSelectedId(undefined);
+  }, [visibleGraph, selectedId, selectedNode]);
+  const hiddenOrigins = hiddenGraphNodes(view.graph, visibleGraph, incident.seedNodeIds);
+  const hiddenImpacted = hiddenGraphNodes(view.graph, visibleGraph,
+    view.blastRadius?.affectedNodeIds.filter((id) => !incident.seedNodeIds.includes(id)) ?? []);
   const freshness = view.resultFreshness ? freshnessBadges[view.resultFreshness] : null;
   const canRun = !disabled && !view.blockedReason && !slot.pending && !analysis.rateLimited;
   const stats = [
@@ -75,11 +90,21 @@ export const ImpactCard = ({ incident, disabled }: ImpactCardProps) => {
         {slot.result && <p className="text-xs text-muted-foreground break-all">
           Analyzed: {new Date(slot.result.analyzedAt).toLocaleString()} · Revision: {slot.result.topologyRevision}
         </p>}
-        {view.graph && view.graph.nodes.length > 0 && (
-          <div className="overflow-hidden rounded-lg border">
-            <TopologyCanvas key={view.blastRadius ? "blast-radius" : "health"} topology={view.graph} blastRadius={view.blastRadius} height={320} />
+        <GraphViewToggle mode={mode} onChange={setMode} />
+        {(hiddenOrigins > 0 || hiddenImpacted > 0) && <p role="status" className="text-xs text-muted-foreground">
+          Services view hides {hiddenOrigins} origin and {hiddenImpacted} potentially impacted infrastructure nodes. Switch to Full infrastructure to inspect them.
+        </p>}
+        {visibleGraph && (visibleGraph.nodes.length === 0 ? <p className="text-sm text-muted-foreground">No nodes in this view.</p> : (
+          <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="min-w-0 overflow-hidden rounded-lg border">
+              <TopologyCanvas key={`${mode}:${view.blastRadius ? "blast-radius" : "health"}`} topology={visibleGraph}
+                blastRadius={view.blastRadius} height={420} selectedId={selectedNode?.id}
+                onNodeClick={setSelectedId} onPaneClick={() => setSelectedId(undefined)} />
+            </div>
+            <SelectedNodeCard node={selectedNode} topology={view.graph} environmentId={view.graph?.environmentId}
+              incidentRole={selectedNode ? incidentNodeRole(selectedNode.id, incident.seedNodeIds, view.blastRadius) : undefined} />
           </div>
-        )}
+        ))}
         {view.blastRadius && <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
           {legend.map((item) => (
             <span key={item.label} className="flex items-center gap-1.5">
