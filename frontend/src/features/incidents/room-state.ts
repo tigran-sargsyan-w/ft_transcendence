@@ -1,5 +1,6 @@
 import { ApiError } from "../../services/api.ts";
-import type { IncidentV1 } from "./protocol.ts";
+import { readIncident, type IncidentV1 } from "./protocol.ts";
+import type { IncidentChanges } from "./api.ts";
 import { adoptIncidentSnapshot, initialIncidentRoomState, type IncidentRoomState } from "./state.ts";
 import type { TimelineEntry } from "./type.ts";
 
@@ -12,9 +13,14 @@ export const initialIncidentRoomLoadState: IncidentRoomLoadState = {
   ...initialIncidentRoomState, phase: "loading", error: null,
 };
 
+export type IncidentSaveResult =
+  | { kind: "saved" | "cancelled" }
+  | { kind: "conflict" | "error"; message: string };
+
 interface RoomApi {
   getIncident: (id: string, signal: AbortSignal) => Promise<IncidentV1>;
   getTimeline: (id: string, signal: AbortSignal) => Promise<TimelineEntry[]>;
+  updateIncident: (id: string, changes: IncidentChanges, signal: AbortSignal) => Promise<IncidentV1>;
 }
 
 // A controller belongs to exactly one incident. The eventual room subscription
@@ -28,6 +34,7 @@ export function createIncidentRoomController(
   let state = initialIncidentRoomLoadState;
   let pending: AbortController | null = null;
   let disposed = false;
+  let mutation: AbortController | null = null;
 
   function update(changes: Partial<IncidentRoomLoadState>) {
     state = { ...state, ...changes };
@@ -62,11 +69,52 @@ export function createIncidentRoomController(
     }
   }
 
+  async function save(changes: IncidentChanges): Promise<IncidentSaveResult> {
+    if (disposed) return { kind: "cancelled" };
+    if (mutation || pending || state.phase !== "ready" || !state.incident) {
+      return { kind: "error", message: "Wait for the current incident operation to finish." };
+    }
+    if (changes.version !== state.incident.version) {
+      return { kind: "conflict", message: "The incident changed. Review the current values before saving again." };
+    }
+    const request = new AbortController();
+    mutation = request;
+    const current = () => !disposed && mutation === request && !request.signal.aborted;
+    try {
+      const incident = await api.updateIncident(incidentId, changes, request.signal);
+      if (!current()) return { kind: "cancelled" };
+      update(adoptIncidentSnapshot(state, incident, []));
+      // PATCH returns the incident, not its new timeline entries.
+      await refresh();
+      return current() ? { kind: "saved" } : { kind: "cancelled" };
+    } catch (error) {
+      if (!current()) return { kind: "cancelled" };
+      if (error instanceof ApiError && error.status === 409 && error.code === "INCIDENT_VERSION_CONFLICT") {
+        const incident = readIncident(error.details, incidentId);
+        if (incident) update(adoptIncidentSnapshot(state, incident, []));
+        await refresh();
+        return current() ? { kind: "conflict", message: "Another update changed this incident. Review the current values before saving again." } : { kind: "cancelled" };
+      }
+      handleError(error);
+      const message = error instanceof Error ? error.message : "Cannot update incident.";
+      const uncertain = !(error instanceof ApiError) || error.status === 0
+        || (error.status >= 200 && error.status < 300) || error.status >= 500;
+      if (uncertain || (error instanceof ApiError && error.status === 404)) await refresh();
+      if (!current()) return { kind: "cancelled" };
+      return { kind: uncertain ? "conflict" : "error", message: uncertain
+        ? `${message} The update may have succeeded. Review the current values before saving again.` : message };
+    } finally {
+      if (mutation === request) mutation = null;
+    }
+  }
+
   function dispose() {
     disposed = true;
     pending?.abort();
     pending = null;
+    mutation?.abort();
+    mutation = null;
   }
 
-  return { refresh, dispose };
+  return { refresh, save, dispose };
 }

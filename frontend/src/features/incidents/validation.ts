@@ -1,6 +1,9 @@
-import type { NewIncident } from "./api.ts";
-import type { IncidentSeverity } from "./type.ts";
+import type { IncidentChanges, NewIncident } from "./api.ts";
+import type { Incident, IncidentSeverity, IncidentStatus } from "./type.ts";
 
+import { isIncidentId } from "./protocol.ts";
+
+export const INCIDENT_STATUSES = ["open", "investigating", "resolved"] as const;
 export const INCIDENT_SEVERITIES = ["sev1", "sev2", "sev3", "sev4"] as const;
 export const MAX_INCIDENT_SEEDS = 50;
 
@@ -44,4 +47,30 @@ export function validateIncidentCreation(draft: CreationDraft, topology: Creatio
     return { ok: false, error: "Some origin nodes are no longer available. Update your selection." };
   }
   return { ok: true, payload: { title, severity: draft.severity, environmentId: topology.environmentId, seedNodeIds } };
+}
+
+export type IncidentEditDraft = {
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  commanderId: string;
+};
+
+type EditValidation = { ok: true; payload: IncidentChanges } | { ok: false; error: string };
+
+// The base is the incident the editor actually displayed when it opened.
+// Never substitute a newer version while retaining edits made against an old one.
+export function validateIncidentEdit(base: Incident, draft: IncidentEditDraft): EditValidation {
+  const title = draft.title.trim();
+  if (!title || title.length > 200 || !isPlainText(title)) return { ok: false, error: "Enter a valid incident title (1–200 characters)." };
+  if (!INCIDENT_SEVERITIES.includes(draft.severity)) return { ok: false, error: "Select a valid severity." };
+  if (!INCIDENT_STATUSES.includes(draft.status)) return { ok: false, error: "Select a valid status." };
+  if (!isIncidentId(draft.commanderId)) return { ok: false, error: "Select a valid commander." };
+  const changes: IncidentChanges = { version: base.version };
+  if (title !== base.title) changes.title = title;
+  if (draft.severity !== base.severity) changes.severity = draft.severity;
+  if (draft.status !== base.status) changes.status = draft.status;
+  if (draft.commanderId.toLowerCase() !== base.commander.id.toLowerCase()) changes.commanderId = draft.commanderId;
+  if (Object.keys(changes).length === 1) return { ok: false, error: "No changes to save." };
+  return { ok: true, payload: changes };
 }

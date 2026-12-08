@@ -47,7 +47,7 @@ function IncidentListPage() {
 }
 
 function IncidentDetailPage({ incidentId }: { incidentId: string }) {
-  const { incident, timeline, phase, error, refresh } = useIncidentRoom(incidentId);
+  const { incident, timeline, phase, error, refresh, save } = useIncidentRoom(incidentId);
   const busy = phase === "loading" || phase === "refreshing";
 
   return (
@@ -63,7 +63,7 @@ function IncidentDetailPage({ incidentId }: { incidentId: string }) {
       {error && <p role="alert" className="text-sm text-destructive">{error}{incident && " Showing last known incident."}</p>}
       {phase === "not-found" && <IncidentNotFound />}
       {phase === "ready" && <p role="status" className="text-xs text-muted-foreground">REST snapshot. Refresh to load the latest incident and timeline.</p>}
-      {incident && <IncidentRoom incident={incident} timelineEvents={timeline} />}
+      {incident && <IncidentRoom incident={incident} timelineEvents={timeline} disabled={phase !== "ready"} onSave={save} />}
     </>
   );
 }

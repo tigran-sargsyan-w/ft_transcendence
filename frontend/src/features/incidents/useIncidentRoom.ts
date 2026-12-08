@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUserManagement } from "@/features/users/UserManagementContext";
-import { getIncident, getTimeline } from "./api.ts";
+import { getIncident, getTimeline, updateIncident, type IncidentChanges } from "./api.ts";
 import { createIncidentRoomController, initialIncidentRoomLoadState } from "./room-state.ts";
 
 // The detail route keys its consumer by incident ID, so a change of room
@@ -14,6 +14,7 @@ export function useIncidentRoom(incidentId: string) {
     setState(initialIncidentRoomLoadState);
     const instance = createIncidentRoomController(incidentId, {
       getIncident,
+      updateIncident,
       getTimeline: (id, signal) => getTimeline(id, { order: "asc" }, signal),
     }, setState, handleError);
     controller.current = instance;
@@ -28,5 +29,9 @@ export function useIncidentRoom(incidentId: string) {
     await controller.current?.refresh();
   }, []);
 
-  return { ...state, refresh };
+  const save = useCallback(async (changes: IncidentChanges) => {
+    return await controller.current?.save(changes) ?? { kind: "cancelled" as const };
+  }, []);
+
+  return { ...state, refresh, save };
 }

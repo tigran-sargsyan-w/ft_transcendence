@@ -1,3 +1,8 @@
+import { useState } from "react";
+import type { IncidentChanges } from "./api";
+import type { IncidentSaveResult } from "./room-state";
+import { EditIncidentForm } from "./components/EditIncidentForm";
+import { Button } from "@/components/ui/button";
 import type { Incident, TimelineEntry } from "./type";
 import { StatCard } from "@/components/cards/StatCard";
 import { IncidentTimeline } from "./components/IncidentTimeline";
@@ -11,9 +16,12 @@ import { toneClasses } from "@/components/cards/statTones";
 interface IncidentRoomProps {
   incident: Incident;
   timelineEvents: TimelineEntry[];
+  disabled: boolean;
+  onSave: (changes: IncidentChanges) => Promise<IncidentSaveResult>;
 }
 
-export const IncidentRoom = ({ incident, timelineEvents }: IncidentRoomProps) => {
+export const IncidentRoom = ({ incident, timelineEvents, disabled, onSave }: IncidentRoomProps) => {
+  const [editing, setEditing] = useState(false);
   const openTime = getStepTime(incident, "open");
   const investigatingTime = getStepTime(incident, "investigating");
   const resolvedTime = getStepTime(incident, "resolved");
@@ -50,7 +58,9 @@ export const IncidentRoom = ({ incident, timelineEvents }: IncidentRoomProps) =>
             Started at {openTime} - Commander : {incident.commander.displayName}
           </span>
         </div>
+        {!editing && <Button variant="outline" disabled={disabled} onClick={() => setEditing(true)}>Edit incident</Button>}
       </div>
+      {editing && <EditIncidentForm incident={incident} disabled={disabled} onSave={onSave} onCancel={() => setEditing(false)} />}
       <Card className="py-3 md:hidden">
         <CardContent className="grid grid-cols-3 divide-x divide-border text-center px-0">
           {timeSteps.map((stat) => (
