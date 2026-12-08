@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { IncidentChanges } from "./api";
-import type { IncidentSaveResult } from "./room-state";
+import type { IncidentNoteResult, IncidentSaveResult } from "./room-state";
 import { EditIncidentForm } from "./components/EditIncidentForm";
 import { Button } from "@/components/ui/button";
 import type { Incident, TimelineEntry } from "./type";
@@ -18,9 +18,10 @@ interface IncidentRoomProps {
   timelineEvents: TimelineEntry[];
   disabled: boolean;
   onSave: (changes: IncidentChanges) => Promise<IncidentSaveResult>;
+  onAddNote: (body: string) => Promise<IncidentNoteResult>;
 }
 
-export const IncidentRoom = ({ incident, timelineEvents, disabled, onSave }: IncidentRoomProps) => {
+export const IncidentRoom = ({ incident, timelineEvents, disabled, onSave, onAddNote }: IncidentRoomProps) => {
   const [editing, setEditing] = useState(false);
   const openTime = getStepTime(incident, "open");
   const investigatingTime = getStepTime(incident, "investigating");
@@ -93,7 +94,7 @@ export const IncidentRoom = ({ incident, timelineEvents, disabled, onSave }: Inc
       <MainCard title="Impact">
         <p role="status" className="text-sm text-muted-foreground">Incident impact analysis is not available yet.</p>
       </MainCard>
-      <IncidentTimeline timelineEvents={timelineEvents} />
+      <IncidentTimeline timelineEvents={timelineEvents} disabled={disabled} onAddNote={onAddNote} />
     </section>
   );
 };

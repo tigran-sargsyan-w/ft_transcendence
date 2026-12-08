@@ -1,8 +1,9 @@
 import { ApiError } from "../../services/api.ts";
 import { readIncident, type IncidentV1 } from "./protocol.ts";
 import type { IncidentChanges } from "./api.ts";
-import { adoptIncidentSnapshot, initialIncidentRoomState, type IncidentRoomState } from "./state.ts";
+import { adoptIncidentSnapshot, applyTimelineEntry, initialIncidentRoomState, type IncidentRoomState } from "./state.ts";
 import type { TimelineEntry } from "./type.ts";
+import { validateIncidentNote } from "./validation.ts";
 
 export type IncidentRoomLoadState = IncidentRoomState & {
   phase: "loading" | "refreshing" | "ready" | "not-found" | "error";
@@ -17,10 +18,20 @@ export type IncidentSaveResult =
   | { kind: "saved" | "cancelled" }
   | { kind: "conflict" | "error"; message: string };
 
+export type IncidentNoteResult =
+  | { kind: "saved" | "cancelled" }
+  | { kind: "uncertain" | "error"; message: string };
+
+function isUncertainMutation(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 0
+    || (error.status >= 200 && error.status < 300) || error.status >= 500;
+}
+
 interface RoomApi {
   getIncident: (id: string, signal: AbortSignal) => Promise<IncidentV1>;
   getTimeline: (id: string, signal: AbortSignal) => Promise<TimelineEntry[]>;
   updateIncident: (id: string, changes: IncidentChanges, signal: AbortSignal) => Promise<IncidentV1>;
+  addNote: (id: string, body: string, signal: AbortSignal) => Promise<TimelineEntry>;
 }
 
 // A controller belongs to exactly one incident. The eventual room subscription
@@ -97,12 +108,45 @@ export function createIncidentRoomController(
       }
       handleError(error);
       const message = error instanceof Error ? error.message : "Cannot update incident.";
-      const uncertain = !(error instanceof ApiError) || error.status === 0
-        || (error.status >= 200 && error.status < 300) || error.status >= 500;
+      const uncertain = isUncertainMutation(error);
       if (uncertain || (error instanceof ApiError && error.status === 404)) await refresh();
       if (!current()) return { kind: "cancelled" };
       return { kind: uncertain ? "conflict" : "error", message: uncertain
         ? `${message} The update may have succeeded. Review the current values before saving again.` : message };
+    } finally {
+      if (mutation === request) mutation = null;
+    }
+  }
+
+  async function postNote(value: string): Promise<IncidentNoteResult> {
+    if (disposed) return { kind: "cancelled" };
+    if (mutation || pending || state.phase !== "ready" || !state.incident) {
+      return { kind: "error", message: "Wait for the current incident operation to finish." };
+    }
+    const note = validateIncidentNote(value);
+    if (!note.ok) return { kind: "error", message: note.error };
+    const request = new AbortController();
+    mutation = request;
+    const current = () => !disposed && mutation === request && !request.signal.aborted;
+    try {
+      const entry = await api.addNote(incidentId, note.body, request.signal);
+      if (!current()) return { kind: "cancelled" };
+      if (entry.kind !== "note" || entry.incidentId.toLowerCase() !== incidentId.toLowerCase()) {
+        throw new ApiError("INVALID_INCIDENT_RESPONSE", "Invalid note response", 201);
+      }
+      // A note does not change the incident version. The same entry may also
+      // arrive from the room subscription; reconcile it by ID, never by text.
+      update(applyTimelineEntry(state, entry));
+      return { kind: "saved" };
+    } catch (error) {
+      if (!current()) return { kind: "cancelled" };
+      handleError(error);
+      const uncertain = isUncertainMutation(error);
+      const message = error instanceof Error ? error.message : "Cannot add note.";
+      if (uncertain || (error instanceof ApiError && error.status === 404)) await refresh();
+      if (!current()) return { kind: "cancelled" };
+      return { kind: uncertain ? "uncertain" : "error", message: uncertain
+        ? `${message} The note may have been saved. Check the timeline before posting another note.` : message };
     } finally {
       if (mutation === request) mutation = null;
     }
@@ -116,5 +160,5 @@ export function createIncidentRoomController(
     mutation = null;
   }
 
-  return { refresh, save, dispose };
+  return { refresh, save, postNote, dispose };
 }

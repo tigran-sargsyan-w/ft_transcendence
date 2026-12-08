@@ -74,3 +74,11 @@ export function validateIncidentEdit(base: Incident, draft: IncidentEditDraft): 
   if (Object.keys(changes).length === 1) return { ok: false, error: "No changes to save." };
   return { ok: true, payload: changes };
 }
+
+export function validateIncidentNote(value: string): { ok: true; body: string } | { ok: false; error: string } {
+  const body = value.trim();
+  if (!body || body.length > 2000 || !isPlainText(body)) {
+    return { ok: false, error: "Enter a valid note (1–2000 characters)." };
+  }
+  return { ok: true, body };
+}

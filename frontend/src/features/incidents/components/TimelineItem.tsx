@@ -30,7 +30,7 @@ export const TimelineItem = ({ event }: TimelineItemProps) => {
           </span>
           <span>{event.author?.displayName ?? "System"}</span>
         </div>
-        <p className="mt-0.5">{event.summary}</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words">{event.summary}</p>
       </div>
     </li>
   );
