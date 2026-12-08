@@ -11,7 +11,8 @@ import { useIncidentList } from "@/features/incidents/useIncidentList";
 import { incidentDashboardView } from "@/features/incidents/dashboard-state";
 import { Button } from "@/components/ui/button";
 import { WelcomeDashboardBanner } from "@/components/WelcomeDashboardBanner";
-import { mockCriticalNodes } from "@/features/topology/mockCriticalNodes";
+import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
+import { dashboardCriticalView } from "@/features/dashboard/critical-state";
 import { mockTeam } from "@/features/team/mockTeam";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTopology } from "@/features/topology/TopologyContext";
@@ -22,6 +23,8 @@ export default function Dashboard() {
   const { auth } = useAuth();
   const topology = useTopology();
   const serviceView = dashboardServiceView(topology);
+  const { analysis, run } = useTopologyAnalysis(topology);
+  const criticalView = dashboardCriticalView(analysis.slots.critical_nodes, topology, analysis.rateLimited);
   const { refresh, ...incidentList } = useIncidentList();
   const { incidents, busy, notice, openCount, resolvedCount } = incidentDashboardView(incidentList);
   const displayName =
@@ -35,7 +38,7 @@ export default function Dashboard() {
         <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh incidents</Button>
       </div>
       {incidents !== null && <DashboardIncidentsBanners incidents={incidents} />}
-      <p className="text-xs text-muted-foreground">Impact, critical nodes and team cards still display demo data.</p>
+      <p className="text-xs text-muted-foreground">Impact and team cards still display demo data.</p>
       <div className="flex flex-col md:flex-row gap-4">
         <OpenIncidents count={openCount} />
         <ServicesDown view={serviceView} />
@@ -48,7 +51,7 @@ export default function Dashboard() {
           <ServicesHealth view={serviceView} />
         </div>
         <div className="flex flex-col gap-4 md:w-2/5">
-          <CriticalNodes criticalNodes={mockCriticalNodes} />
+          <CriticalNodes view={criticalView} rateLimited={analysis.rateLimited} onRefresh={() => void run("critical_nodes")} />
           <TeamOnlineCard team={mockTeam} />
         </div>
       </div>
