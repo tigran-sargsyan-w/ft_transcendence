@@ -13,13 +13,16 @@ import { Button } from "@/components/ui/button";
 import { WelcomeDashboardBanner } from "@/components/WelcomeDashboardBanner";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
 import { dashboardCriticalView } from "@/features/dashboard/critical-state";
-import { mockTeam } from "@/features/team/mockTeam";
+import { useUserManagement } from "@/features/users/UserManagementContext";
+import { dashboardPresenceView } from "@/features/dashboard/presence-state";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTopology } from "@/features/topology/TopologyContext";
 import { dashboardServiceView } from "@/features/dashboard/service-state";
 
 export default function Dashboard() {
   const { auth } = useAuth();
+  const userManagement = useUserManagement();
+  const presenceView = dashboardPresenceView(userManagement);
   const topology = useTopology();
   const serviceView = dashboardServiceView(topology);
   const { analysis, run } = useTopologyAnalysis(topology);
@@ -37,7 +40,6 @@ export default function Dashboard() {
         <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh incidents</Button>
       </div>
       {incidents !== null && <DashboardIncidentsBanners incidents={incidents} />}
-      <p className="text-xs text-muted-foreground">The team card still displays demo data.</p>
       <div className="flex flex-col md:flex-row gap-4">
         <OpenIncidents count={openCount} />
         <ServicesDown view={serviceView} />
@@ -52,7 +54,7 @@ export default function Dashboard() {
         </div>
         <div className="flex flex-col gap-4 md:w-2/5">
           <CriticalNodes view={criticalView} rateLimited={analysis.rateLimited} onRefresh={() => void run("critical_nodes")} />
-          <TeamOnlineCard team={mockTeam} />
+          <TeamOnlineCard view={presenceView} />
         </div>
       </div>
     </div>
