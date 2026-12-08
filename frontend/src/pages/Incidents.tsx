@@ -1,3 +1,4 @@
+import { MainCard } from "@/components/cards/MainCard";
 import { SectionBanner } from "@/components/SectionBanner";
 import { IncidentsList } from "@/features/incidents/components/IncidentsList";
 import { IncidentRoom } from "@/features/incidents/IncidentRoom";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 
 export default function Incidents() {
   const { incidentId } = useParams();
+  const isDetailRoute = incidentId !== undefined;
 
   const selectedIncident =
     mockIncidentDetails.find((i) => i.id === incidentId) ?? null;
@@ -18,7 +20,7 @@ export default function Incidents() {
         <SectionBanner
           title={selectedIncident ? selectedIncident.title : "Incidents"}
         />
-        {selectedIncident && (
+        {isDetailRoute && (
           <Button asChild>
             <Link to="/incidents">Back to list</Link>
           </Button>
@@ -26,6 +28,12 @@ export default function Incidents() {
       </div>
       {selectedIncident ? (
         <IncidentRoom incident={selectedIncident} />
+      ) : isDetailRoute ? (
+        <MainCard title="Incident not found">
+          <p role="status" className="text-sm text-muted-foreground">
+            This incident is not available.
+          </p>
+        </MainCard>
       ) : (
         <IncidentsList incidents={mockIncidents} />
       )}

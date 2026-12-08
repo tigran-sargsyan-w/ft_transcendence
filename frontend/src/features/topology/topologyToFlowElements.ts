@@ -1,7 +1,7 @@
 import dagre from "@dagrejs/dagre";
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { ServiceNodeData } from "./ServiceNode";
-import type { BlastRadiusResult, TopologySnapshot } from "./types";
+import type { BlastRadiusResult, TopologyGraph } from "./types";
 
 const NODE_WIDTH = 160;
 const NODE_HEIGHT = 50;
@@ -25,7 +25,7 @@ function layout(topology: TopologyGraph) {
 
 // Map contract topology ids to React Flow elements (stable backend ids)
 export function topologyToFlowElements(
-  topology: TopologySnapshot,
+  topology: TopologyGraph,
   blastRadius?: BlastRadiusResult,
 ): {
   nodes: Node<ServiceNodeData, "service">[];
@@ -56,7 +56,8 @@ export function topologyToFlowElements(
     const index = isolated.findIndex((node) => node.id === id);
     return {
       x:
-        isolatedLeft + (index % ISOLATED_COLUMNS) * (NODE_WIDTH + ISOLATED_GAP),
+        isolatedLeft +
+        (index % ISOLATED_COLUMNS) * (NODE_WIDTH + ISOLATED_GAP),
       y:
         isolatedTop +
         Math.floor(index / ISOLATED_COLUMNS) * (NODE_HEIGHT + ISOLATED_GAP),
