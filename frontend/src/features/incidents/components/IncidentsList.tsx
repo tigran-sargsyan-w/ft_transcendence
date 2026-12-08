@@ -52,7 +52,6 @@ export const IncidentsList = ({
             </Button>
           ))}
         </div>
-        <div>SEARCH</div>
       </CardHeader>
       <CardContent>
         <Table>
@@ -93,7 +92,11 @@ export const IncidentsList = ({
                 <TableCell>
                   {getServicesLabel(mockTopology, incident.seedNodeIds).map(
                     (service) => (
-                      <Badge variant="outline" className="lowercase">
+                      <Badge
+                        key={service}
+                        variant="outline"
+                        className="lowercase"
+                      >
                         {service}
                       </Badge>
                     ),

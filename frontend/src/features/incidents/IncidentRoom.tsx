@@ -68,9 +68,11 @@ export const IncidentRoom = ({ incident, onBack }: IncidentRoomProps) => {
           <Button variant="outline" className="cursor-pointer">
             Change severity
           </Button>
-          <Button className="cursor-pointer" onClick={() => changeStatus()}>
-            Mark as {nextStep}
-          </Button>
+          {incident.status != "resolved" && (
+            <Button className="cursor-pointer" onClick={() => changeStatus()}>
+              Mark as {nextStep}
+            </Button>
+          )}
         </div>
       </div>
       <Card className="py-3 md:hidden">
