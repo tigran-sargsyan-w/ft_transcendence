@@ -20,6 +20,7 @@ Documents here should stay short and stable. Concrete stack and product decision
 - [Topology mapping](./topology-mapping.md) (collector containers to graph nodes and edges)
 - [Incident Room frontend integration v1](./incident-room-contract.md) (implemented REST and Socket.IO integration)
 - [Incident Room integration acceptance](./incident-room-acceptance.md) (issue #208, local regression and browser evidence)
+- [Dashboard real-data integration](./dashboard-integration.md) (issue #209, data semantics and local acceptance)
 - [Incident Room future proposal](./incident-room-future-proposal.md) (planned features and v2+ ideas)
 - [Original Incident Room proposal](./incident-room-original-proposal.md) (historical frontend draft from PR #121)
 - [Security baseline](./security-baseline.md)
@@ -46,6 +47,7 @@ Documents here should stay short and stable. Concrete stack and product decision
 - realtime transport — Socket.IO — [realtime topology protocol](./realtime-topology.md)
 - incident events (implemented) and topology history (decided, not implemented) — append-only tables, optimistic locking on incidents — [ADR 0004](../adr/0004-incident-events-and-topology-history.md), [incidents API](./incidents-api.md) (issue #119)
 - incident frontend integration (implemented, local acceptance complete; PR CI pending) — REST snapshots, realtime incident rooms, live topology and on-demand Blast Radius — [integration contract](./incident-room-contract.md), [acceptance evidence](./incident-room-acceptance.md) (issue #208)
+- dashboard real-data integration (implemented, local regression passed; PR CI pending) — shared topology, incident snapshots, on-demand impact, criticality and friends presence — [integration and acceptance](./dashboard-integration.md) (issue #209)
 
 **Proposed / pending team review:**
 

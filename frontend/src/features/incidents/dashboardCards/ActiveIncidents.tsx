@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { formatElapsedSince } from "@/lib/date";
 import type { IncidentSummary } from "../type";
+import { activeDashboardIncidents } from "../dashboard-state";
 import { Link } from "react-router";
 
 interface ActiveIncidentsProps {
@@ -17,9 +18,7 @@ interface ActiveIncidentsProps {
 }
 
 export const ActiveIncidents = ({ incidents }: ActiveIncidentsProps) => {
-  const activeIncidents = incidents?.filter(
-    (incident) => incident.status !== "resolved",
-  ) ?? [];
+  const activeIncidents = activeDashboardIncidents(incidents);
 
   return (
     <MainCard
@@ -27,6 +26,7 @@ export const ActiveIncidents = ({ incidents }: ActiveIncidentsProps) => {
       linkLabel="View all incidents"
       linkTarget="/incidents"
     >
+      <p className="mb-2 text-xs text-muted-foreground">Open and investigating incidents</p>
       <Table>
         <TableHeader>
           <TableRow>

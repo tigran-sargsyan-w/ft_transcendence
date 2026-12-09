@@ -1,20 +1,12 @@
 import { StatCard } from "@/components/cards/StatCard";
-import { countByStatus, getServices } from "../utils";
-import type { TopologySnapshot } from "../types";
+import type { dashboardServiceView } from "@/features/dashboard/service-state";
 
-interface ServicesDownProps {
-  topology: TopologySnapshot;
-}
-
-export const ServicesDown = ({ topology }: ServicesDownProps) => {
-  const services = getServices(topology.nodes);
-  const counts = countByStatus(services);
-
-  return (
-    <StatCard
-      title="Services down"
-      value={counts.down}
-      description={`of ${services.length}`}
-    />
-  );
-};
+export const ServicesDown = ({ view }: { view: ReturnType<typeof dashboardServiceView> }) => (
+  <StatCard
+    compact
+    title="Services down"
+    value={view.down}
+    description={view.total === null ? "Unavailable" : `of ${view.total}${view.notice.current ? "" : " · last known"}`}
+    tone={view.notice.current && view.down !== null && view.down > 0 ? "danger" : "default"}
+  />
+);

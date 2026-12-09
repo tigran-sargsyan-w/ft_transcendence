@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { incidentDashboardView } from "../src/features/incidents/dashboard-state.ts";
+import { activeDashboardIncidents, criticalDashboardIncidents, incidentDashboardView } from "../src/features/incidents/dashboard-state.ts";
 
 const now = Date.parse("2026-12-08T12:00:00Z");
 const view = (incidents, phase = "ready", error = null) => incidentDashboardView({ incidents, phase, error }, now);
@@ -48,4 +48,20 @@ test("counts open incidents and only currently resolved incidents within the rol
   ]);
   assert.equal(result.openCount, 2);
   assert.equal(result.resolvedCount, 2);
+});
+
+test("active rows, critical banners and open-only counter use consistent mixed status data", () => {
+  const incidents = [
+    { id: "a", status: "open", severity: "sev1" },
+    { id: "b", status: "investigating", severity: "sev1" },
+    { id: "c", status: "investigating", severity: "sev2" },
+    { id: "d", status: "resolved", severity: "sev1", resolvedAt: "2026-12-07T12:00:00Z" },
+  ];
+  const counters = view(incidents);
+  assert.equal(counters.openCount, 1);
+  assert.equal(counters.resolvedCount, 1);
+  assert.deepEqual(activeDashboardIncidents(incidents).map((i) => i.id), ["a", "b", "c"]);
+  assert.deepEqual(criticalDashboardIncidents(incidents).map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(activeDashboardIncidents(null), []);
+  assert.deepEqual(criticalDashboardIncidents([]), []);
 });
