@@ -124,6 +124,22 @@ interval and focus refresh); presence updates use its existing socket events.
 
 See [User Management frontend integration guide](./user-management-frontend-api.md).
 
+## Dashboard KPI presentation
+
+The four summary cards use the compact StatCard layout in a responsive grid
+(one column by default, two at the small breakpoint, four at the large
+breakpoint). Analyze impact opens a portaled Radix popover containing the
+incident selector, recorded origins, run control, detailed analysis status,
+revision/time and incident room link. The compact card retains the current
+count and a short status/incident description. Closing the popover does not
+reset the selected incident, discard the request or start another analysis.
+Other StatCard consumers keep the default layout. This presentation refinement
+uses the same data and request lifecycle. The full regression below refers
+to the tested implementation commit recorded above. After the compact KPI
+refinement, frontend lint, all 249 frontend tests and production build
+passed again. Development refresh passed all 8 stages (154.3 s).
+The operator confirmed all 10 applicable UI refinement checks.
+
 ## Automated regression
 
 Each implementation commit passed frontend lint, Node test suite and
@@ -163,10 +179,12 @@ runner; native Linux is the supported evaluation platform.
 | 5. Friends Online and presence | 21/21 | Passed |
 | 6. Disconnect and reconnect | Not executed (24 planned) | Skipped |
 | 7. Infrastructure failure and recovery | 25/25 | Passed |
-| 8. Navigation, responsive layout and final audit | 25/25 | Passed |
+| 8. Navigation, responsive layout and final audit | 23/23 | Passed; 2 N/A |
+| 9. Compact KPI layout refinement | 10/10 | Passed; 1 N/A |
 
-Total: 148/148 executed checks reported passed; seven scenarios passed,
-one skipped. Test 6 was explicitly waived by the operator because the existing
+Total: 156/156 applicable checks reported passed; eight scenarios passed,
+one skipped. Three theme-related checks are not applicable because
+theme switching is not an implemented application feature. Test 6 was explicitly waived by the operator because the existing
 shared reconnect mechanisms had been tested in earlier integration work.
 The automated suite also covers relevant state handling, but this does not
 constitute a separately executed Dashboard offline/reconnect browser test.
@@ -174,7 +192,7 @@ constitute a separately executed Dashboard offline/reconnect browser test.
 The reported scenarios cover data comparison between Dashboard and Topology,
 incident filtering and refresh, analysis selection/isolation, friends
 presence and relationship changes, Demo Lab service failure and recovery,
-responsive navigation, light/dark presentation and shared socket use. The
+responsive navigation, compact KPI presentation and shared socket use. The
 Demo Lab scenario includes starting the isolated lab, stopping/restarting API,
 observing service/analysis updates, resolving the test incident, removing the
 lab and checking health. Specific screenshot archives, network traces and

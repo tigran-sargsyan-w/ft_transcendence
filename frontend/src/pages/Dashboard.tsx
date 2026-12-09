@@ -40,7 +40,7 @@ export default function Dashboard() {
         <Button type="button" variant="outline" disabled={busy} onClick={() => void refresh()}>Refresh incidents</Button>
       </div>
       {incidents !== null && <DashboardIncidentsBanners incidents={incidents} />}
-      <div className="flex flex-col md:flex-row gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <OpenIncidents count={openCount} />
         <ServicesDown view={serviceView} />
         <ServicesImpacted list={incidentList} topology={topology} slot={analysis.slots.blast_radius}
