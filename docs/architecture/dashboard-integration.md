@@ -203,10 +203,54 @@ raw per-assertion logs were not collected for this record.
 - #174 and #176 behavior is covered by the implementation and local reported
   acceptance. Issue closure remains a repository/PR decision.
 - Dashboard has no runtime imports of the former mock topology, criticality,
-  blast-radius or team data. Repository-wide fixture and placeholder cleanup
-  remains #210; test fixtures and Demo Lab are intentional.
+  blast-radius or team data. Issue #210 removes the remaining obsolete
+  frontend fixtures, legacy team components, and unused RiskMap and
+  Organization routes. Test fixtures and Demo Lab are retained.
 - New analytics infrastructure, topology history, new modules, organization
   membership and unrelated redesign remain out of scope.
 - Unified CI for the eventual PR, team review and merge remain pending.
 - Dashboard-specific manual reconnect coverage remains unexecuted; do not
   treat the skipped scenario as a browser pass.
+
+## Final frontend cleanup (Issue #210)
+
+Implementation commit: `b6464203eb2c50c5e5ce216570c24bf343994ca7`.
+
+The final cleanup removes obsolete runtime fixtures, unused legacy team
+components, and unsupported RiskMap and Organization pages and routes.
+Misleading organization labels are replaced with the application name.
+
+The supported application routes, authoritative data integrations,
+automated test fixtures, decorative homepage topology and Demo Lab
+remain intact.
+
+### Validation evidence
+
+Operator-reported validation performed on 2026-12-10:
+
+| Check | Result |
+| --- | --- |
+| Local dependency audit | PASS |
+| Remaining obsolete runtime references | None detected |
+| Frontend lint | PASS |
+| Frontend automated tests | 249/249 |
+| Frontend production build | PASS |
+| Full source regression | 2401/2401 counted tests |
+| Full regression suites | 26/26 |
+| Development refresh | 8/8 stages |
+| Development health | 8/8 stages |
+| Manual browser acceptance | 29/29 checks |
+| Git diff validation | PASS |
+
+The Windows/WSL CA integration test remains explicitly excluded from the
+supported native Linux evaluation environment.
+
+Browser acceptance covered retained routes, removed-route fallback behavior,
+navigation, real data integrations, graph analyses, authentication,
+responsive layouts and unexpected console/network errors.
+
+No new product features, backend contracts, database schema changes or
+infrastructure changes are introduced by this cleanup.
+
+The results above apply to the implementation commit. Final PR CI and
+team review remain pending.
