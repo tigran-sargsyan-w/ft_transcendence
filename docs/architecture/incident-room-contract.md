@@ -34,8 +34,8 @@ The browser calls NestJS via same-origin `/api/v1` REST and connects to the same
   sessions are not pushed to those lists in v1. Open incidents counts only
   `open`; active incidents include `open` and `investigating`. Resolved in the
   last seven days counts currently resolved incidents with `resolvedAt` in
-  the rolling seven-day interval. Other Dashboard infrastructure/team cards
-  still show explicitly labelled demo data (#209).
+  the rolling seven-day interval. Dashboard infrastructure and presence
+  cards use authoritative topology, analysis and friendship data (#209).
 - A valid incident detail route reuses the authenticated shared Socket.IO
   connection and loads incident and timeline together after joining. Last known
   incident data is retained on temporary failures; edits and notes are blocked

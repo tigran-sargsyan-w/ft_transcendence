@@ -50,9 +50,6 @@ export function UserMenu() {
         <DropdownMenuItem asChild>
           <Link to="/friends">Friends</Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/organization">Organization</Link>
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={handleLogout}>Log out</DropdownMenuItem>
       </DropdownMenuContent>
