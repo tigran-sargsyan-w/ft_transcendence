@@ -2,8 +2,8 @@ import { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 
 import { cn } from "@/lib/utils";
-import type { NodeKind, NodeStatus } from "./types";
-import { GRAPH_NODE_HEIGHT, GRAPH_NODE_WIDTH, nodeKindLabels, shortNodeLabel } from "./graph-presentation";
+import type { NodeKind, NodeStatus } from "../types";
+import { GRAPH_NODE_HEIGHT, GRAPH_NODE_WIDTH, nodeKindLabels, shortNodeLabel } from "../graph-presentation";
 
 export type ImpactRole = "origin" | "impacted" | "unaffected";
 

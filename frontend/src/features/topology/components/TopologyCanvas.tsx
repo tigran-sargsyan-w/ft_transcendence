@@ -11,8 +11,8 @@ import "@xyflow/react/dist/style.css";
 
 import { Button } from "@/components/ui/button";
 import { ServiceNode } from "./ServiceNode";
-import { topologyToFlowElements } from "./topologyToFlowElements";
-import type { BlastRadiusResult, TopologyGraph } from "./types";
+import { topologyToFlowElements } from "../topologyToFlowElements";
+import type { BlastRadiusResult, TopologyGraph } from "../types";
 
 const nodeTypes = {
   service: ServiceNode,

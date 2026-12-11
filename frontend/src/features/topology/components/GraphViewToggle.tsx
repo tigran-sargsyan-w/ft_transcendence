@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import type { GraphMode } from "./graph-presentation";
+import type { GraphMode } from "../graph-presentation";
 
 export function GraphViewToggle({ mode, onChange }: { mode: GraphMode; onChange: (mode: GraphMode) => void }) {
   return (

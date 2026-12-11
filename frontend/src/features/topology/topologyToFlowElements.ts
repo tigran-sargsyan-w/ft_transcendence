@@ -1,6 +1,6 @@
 import dagre from "@dagrejs/dagre";
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
-import type { ServiceNodeData } from "./ServiceNode";
+import type { ServiceNodeData } from "./components/ServiceNode";
 import type { BlastRadiusResult, TopologyGraph } from "./types";
 
 import { GRAPH_NODE_WIDTH as NODE_WIDTH, GRAPH_NODE_HEIGHT as NODE_HEIGHT } from "./graph-presentation.ts";

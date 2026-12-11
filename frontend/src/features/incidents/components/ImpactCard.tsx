@@ -10,9 +10,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { TopologyCanvas } from "@/features/topology/TopologyCanvas";
-import { GraphViewToggle } from "@/features/topology/GraphViewToggle";
-import { SelectedNodeCard } from "@/features/topology/Cards/SelectedNodeCard";
+import { TopologyCanvas } from "@/features/topology/components/TopologyCanvas";
+import { GraphViewToggle } from "@/features/topology/components/GraphViewToggle";
+import { SelectedNodeCard } from "@/features/topology/components/SelectedNodeCard";
 import { defaultIncidentGraphMode, findVisibleNode, graphForMode, hiddenGraphNodes, incidentNodeRole, type GraphMode } from "@/features/topology/graph-presentation";
 import { useTopology } from "@/features/topology/TopologyContext";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
