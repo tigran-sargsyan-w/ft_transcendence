@@ -3,8 +3,8 @@ import { ChevronRight, Users } from "lucide-react";
 import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
 import { AvatarEditor } from "@/features/users/components/AvatarEditor";
-import { GithubConnections } from "@/features/auth/GithubConnections";
-import { TwoFactorSettings } from "@/features/auth/TwoFactorSettings";
+import { GithubConnections } from "@/features/auth/components/GithubConnections";
+import { TwoFactorSettings } from "@/features/auth/components/TwoFactorSettings";
 import { ProfileForm } from "@/features/users/components/ProfileForm";
 
 export default function Profile() {

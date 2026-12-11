@@ -1,7 +1,4 @@
-import { useState } from "react";
-import { loginUser, registerUser } from "./auth";
-import { isTwoFactorRequired } from "./two-factor-api";
-import { ApiError } from "@/services/api";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Card,
@@ -14,29 +11,51 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { getAuthProviders, loginUser } from "../auth";
+import { oauthFeedback } from "../oauth-ui";
+import { isTwoFactorRequired } from "../two-factor-api";
+import { TwoFactorLogin } from "./TwoFactorLogin";
+import { useNavigate, useSearchParams } from "react-router";
+import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
-import { useNavigate } from "react-router";
-import { useAuth } from "./AuthContext";
-import { passwordValidationError } from "./password-validation";
+import { useAuth } from "../AuthContext";
+import { passwordValidationError } from "../password-validation";
+
+type LoginCardProps = { onSwitch: () => void };
 
 type FormStatus = "idle" | "submitting" | "success";
-type RegisterCardProps = { onSwitch: () => void };
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-export function RegisterCard({ onSwitch }: RegisterCardProps) {
+export function LoginCard({ onSwitch }: LoginCardProps) {
   let navigate = useNavigate();
 
-  const { setUser } = useAuth();
+  const { auth, setUser } = useAuth();
+  const [params] = useSearchParams();
+  const feedback = oauthFeedback(params.get("oauth"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [status, setStatus] = useState<FormStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+
+  const [github, setGithub] = useState<boolean | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAuthProviders(controller.signal)
+      .then(result => { if (!controller.signal.aborted) setGithub(result.github === true); })
+      .catch(() => { if (!controller.signal.aborted) setGithub(false); });
+    return () => controller.abort();
+  }, []);
+
+  function startGithub() {
+    setRedirecting(true);
+    window.location.assign("/api/v1/auth/oauth/github/start");
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,30 +74,9 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
       return;
     }
 
-    const displayName = [firstName, lastName]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
-
-    if (!firstName.trim() || !lastName.trim()) {
-      setError("Enter your first and last name.");
-      return;
-    }
-
-    if (displayName.length > 64) {
-      setError("Your name must be at most 64 characters.");
-      return;
-    }
-
     setStatus("submitting");
 
     try {
-      await registerUser({
-        email: trimmedEmail,
-        password,
-        displayName,
-      });
-
       const result = await loginUser({
         email: trimmedEmail,
         password,
@@ -86,6 +84,7 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
       setPassword("");
       if (isTwoFactorRequired(result)) {
         setStatus("idle");
+        setEmail("");
         navigate("/?twoFactor=required", { replace: true });
         return;
       }
@@ -100,18 +99,22 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
         return;
       }
 
-      setError("Registration failed. Please try again.");
+      setError("Login failed. Please try again.");
     }
   }
 
-  const isSubmitting = status === "submitting";
+  const isSubmitting = status === "submitting" || redirecting;
+
+  if (params.get("twoFactor") === "required") {
+    return <TwoFactorLogin />;
+  }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="w-full max-w-100">
+    <form noValidate onSubmit={handleSubmit} className="w-full max-w-100">
       <Card>
         <CardHeader>
-          <CardTitle>Sign up</CardTitle>
-          <CardDescription>Create your account to get started.</CardDescription>
+          <CardTitle>Sign in</CardTitle>
+          <CardDescription>Start using our platform.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col">
           <FieldGroup>
@@ -136,52 +139,40 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
                 value={password}
                 disabled={isSubmitting}
                 onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>First Name</FieldLabel>
-              <Input
-                id="firstName"
-                name="firstName"
-                type="text"
-                autoComplete="given-name"
-                required
-                value={firstName}
-                disabled={isSubmitting}
-                onChange={(event) => setFirstName(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel>Last Name</FieldLabel>
-              <Input
-                id="lastName"
-                name="lastName"
-                type="text"
-                autoComplete="family-name"
-                required
-                value={lastName}
-                disabled={isSubmitting}
-                onChange={(event) => setLastName(event.target.value)}
               />
             </Field>
           </FieldGroup>
         </CardContent>
         <CardFooter className="flex flex-col">
           <Button type="submit" disabled={isSubmitting} className="w-full">
-            {isSubmitting ? "Signing up…" : "Sign up"}
+            {isSubmitting ? "Signing in…" : "Sign in"}
           </Button>
+          <div className="flex w-full items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting || github !== true || auth.status !== "anonymous"}
+            className="w-full"
+            onClick={startGithub}
+          >
+            {redirecting ? "Redirecting…" : "Continue with GitHub"}
+          </Button>
+          {github === false && <p className="text-xs text-muted-foreground">GitHub sign-in is currently unavailable. You can still sign in with email and password.</p>}
+          {github === true && auth.status === "authenticated" && <p className="text-xs text-muted-foreground">Sign out before switching accounts.</p>}
+          {feedback && !error && <p className="text-xs" role="status">{feedback}</p>}
           <CardAction>
-            Already have an account?{" "}
+            Don't have an account?
             <Button type="button" onClick={onSwitch} variant="link">
-              Sign in
+              Sign up
             </Button>
           </CardAction>
           {error ? (
-            <p className="text-sm text-red-700" role="alert">
+            <p className="text-xs text-destructive" role="alert">
               {error}
             </p>
           ) : null}

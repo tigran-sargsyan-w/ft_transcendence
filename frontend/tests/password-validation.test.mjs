@@ -27,7 +27,7 @@ test("password validation does not trim whitespace", () => {
 // Actual browser paste and submission are covered by live acceptance.
 for (const component of ["RegisterCard", "LoginCard"]) {
   test(`${component} does not impose a native password maxlength`, () => {
-    const filename = `../src/features/auth/${component}.tsx`;
+    const filename = `../src/features/auth/components/${component}.tsx`;
     const source = ts.createSourceFile(
       filename, readFileSync(new URL(filename, import.meta.url), "utf8"),
       ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX,

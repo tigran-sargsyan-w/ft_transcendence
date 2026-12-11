@@ -1,6 +1,6 @@
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "../AuthContext";
 
 // Shown when the startup session check failed: we cannot tell whether the
 // visitor is signed in, so neither the login form nor a protected page fits.
