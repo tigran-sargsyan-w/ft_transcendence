@@ -3,7 +3,7 @@ import { UserAvatar } from "@/features/users/components/UserAvatar";
 import { Link } from "react-router";
 import type { dashboardPresenceView } from "@/features/dashboard/presence-state";
 
-export const TeamOnlineCard = ({ view }: { view: ReturnType<typeof dashboardPresenceView> }) => (
+export const FriendsOnlineCard = ({ view }: { view: ReturnType<typeof dashboardPresenceView> }) => (
   <MainCard title="Friends Online" linkLabel="View friends" linkTarget="/friends">
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium">{view.onlineCount === null ? "—" : view.onlineCount}/{view.total ?? "—"} friends online</p>

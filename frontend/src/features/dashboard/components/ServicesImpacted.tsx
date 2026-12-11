@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router";
 import type { IncidentListState } from "@/features/incidents/list-state";
 import { dashboardImpactView, type DashboardImpactRequest } from "@/features/dashboard/impact-state";
-import type { TopologySubscriptionState } from "../subscription";
-import type { AnalysisSlot } from "../analysis-state";
+import type { TopologySubscriptionState } from "@/features/topology/subscription";
+import type { AnalysisSlot } from "@/features/topology/analysis-state";
 
 interface ServicesImpactedProps {
   list: IncidentListState;

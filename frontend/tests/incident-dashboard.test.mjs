@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeDashboardIncidents, criticalDashboardIncidents, incidentDashboardView } from "../src/features/incidents/dashboard-state.ts";
+import { activeDashboardIncidents, criticalDashboardIncidents, incidentDashboardView } from "../src/features/dashboard/incident-state.ts";
 
 const now = Date.parse("2026-12-08T12:00:00Z");
 const view = (incidents, phase = "ready", error = null) => incidentDashboardView({ incidents, phase, error }, now);

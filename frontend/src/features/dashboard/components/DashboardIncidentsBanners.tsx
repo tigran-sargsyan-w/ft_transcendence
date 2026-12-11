@@ -1,6 +1,6 @@
-import { IncidentBannerDashboard } from "./components/IncidentBannerDashboard";
-import type { IncidentSummary } from "./type";
-import { criticalDashboardIncidents } from "./dashboard-state";
+import { IncidentBannerDashboard } from "./IncidentBannerDashboard";
+import type { IncidentSummary } from "@/features/incidents/type";
+import { criticalDashboardIncidents } from "../incident-state";
 
 interface DashboardIncidentsBannersProps {
   incidents: IncidentSummary[];
