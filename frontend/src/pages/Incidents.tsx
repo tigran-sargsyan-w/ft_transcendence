@@ -1,7 +1,7 @@
 import { MainCard } from "@/components/cards/MainCard";
 import { SectionBanner } from "@/components/SectionBanner";
 import { IncidentsList } from "@/features/incidents/components/IncidentsList";
-import { IncidentRoom } from "@/features/incidents/IncidentRoom";
+import { IncidentRoom } from "@/features/incidents/components/IncidentRoom";
 import { isIncidentId } from "@/features/incidents/protocol";
 import { useIncidentList } from "@/features/incidents/useIncidentList";
 import { useIncidentRoom } from "@/features/incidents/useIncidentRoom";
