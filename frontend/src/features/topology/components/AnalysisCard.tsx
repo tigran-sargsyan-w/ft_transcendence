@@ -1,6 +1,6 @@
 import { MainCard } from "@/components/cards/MainCard";
 import { Button } from "@/components/ui/button";
-import { getReasonLabel } from "../criticaly";
+import { getReasonLabel } from "../criticality";
 import type { AnalysisKind } from "../analysis-api.ts";
 import { analysisFreshness, currentCriticalNodes, type AnalysisSlot, type AnalysisState } from "../analysis-state.ts";
 import { isTopologyCurrent, type TopologySubscriptionState } from "../subscription.ts";

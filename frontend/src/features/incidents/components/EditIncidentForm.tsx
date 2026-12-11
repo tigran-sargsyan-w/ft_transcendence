@@ -10,7 +10,7 @@ import { useUserManagement } from "@/features/users/UserManagementContext";
 import { searchUsers } from "@/features/users/api";
 import { useUserQuery } from "@/features/users/useUserQuery";
 import type { UserRef } from "@/types/user";
-import type { Incident, IncidentSeverity, IncidentStatus } from "../type";
+import type { Incident, IncidentSeverity, IncidentStatus } from "../types";
 import type { IncidentChanges } from "../api";
 import type { IncidentSaveResult } from "../room-state";
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, isPlainText, validateIncidentEdit } from "../validation";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getAuthProviders, getOAuthConnections, linkGithub, unlinkGithub } from "../src/features/auth/auth.ts";
+import { getAuthProviders, getOAuthConnections, linkGithub, unlinkGithub } from "../src/features/auth/api.ts";
 import { isGithubAuthorizationUrl, oauthFeedback } from "../src/features/auth/oauth-ui.ts";
 
 test("OAuth API uses the existing cookie-authenticated API client and JSON password confirmation", async t => {

@@ -1,5 +1,5 @@
 import type { UserRef } from "../../types/user.ts";
-import type { TimelineKind } from "./type.ts";
+import type { TimelineKind } from "./types.ts";
 
 // Keep the event marker, label and filter in the same color family. The
 // selected filter also has a stronger outline and a marker, not color alone.

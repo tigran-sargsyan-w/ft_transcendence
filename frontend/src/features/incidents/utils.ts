@@ -2,7 +2,7 @@ import type {
   TimelineKind,
   Incident,
   IncidentStatus,
-} from "./type";
+} from "./types";
 import { extractTime } from "@/lib/date";
 
 export const timelineKindLabels: Record<TimelineKind, string> = {

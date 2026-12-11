@@ -8,7 +8,7 @@ import { isTopologyCurrent } from "@/features/topology/subscription";
 import { useUserManagement } from "@/features/users/UserManagementContext";
 import { ApiError } from "@/services/api";
 import { createIncident } from "../api";
-import type { IncidentSeverity } from "../type";
+import type { IncidentSeverity } from "../types";
 import { INCIDENT_SEVERITIES, MAX_INCIDENT_SEEDS, validateIncidentCreation } from "../validation";
 
 interface CreateIncidentFormProps {

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { checkSession } from "./auth";
+import { checkSession } from "./api";
 import type { User } from "@/types/user";
 
 type AuthState =

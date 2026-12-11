@@ -1,5 +1,5 @@
 import { IncidentBannerDashboard } from "./IncidentBannerDashboard";
-import type { IncidentSummary } from "@/features/incidents/type";
+import type { IncidentSummary } from "@/features/incidents/types";
 import { criticalDashboardIncidents } from "../incident-state";
 
 interface DashboardIncidentsBannersProps {

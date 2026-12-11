@@ -17,7 +17,7 @@ import { defaultIncidentGraphMode, findVisibleNode, graphForMode, hiddenGraphNod
 import { useTopology } from "@/features/topology/TopologyContext";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
 import type { AnalysisFreshness } from "@/features/topology/types";
-import type { IncidentSummary } from "../type";
+import type { IncidentSummary } from "../types";
 import { incidentImpactView } from "../impact-state";
 
 interface ImpactCardProps {

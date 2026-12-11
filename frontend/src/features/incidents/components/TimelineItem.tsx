@@ -1,6 +1,6 @@
 import { extractTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import type { TimelineEntry } from "../type";
+import type { TimelineEntry } from "../types";
 import { timelineKindLabels } from "../utils";
 import { timelineStyles } from "../presentation";
 

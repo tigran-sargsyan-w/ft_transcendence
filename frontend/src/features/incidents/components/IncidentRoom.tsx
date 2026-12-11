@@ -3,7 +3,7 @@ import type { IncidentChanges } from "../api";
 import type { IncidentNoteResult, IncidentSaveResult } from "../room-state";
 import { EditIncidentForm } from "./EditIncidentForm";
 import { Button } from "@/components/ui/button";
-import type { Incident, TimelineEntry } from "../type";
+import type { Incident, TimelineEntry } from "../types";
 import { StatCard } from "@/components/cards/StatCard";
 import { IncidentTimeline } from "./IncidentTimeline";
 import { getStepTime } from "../utils";

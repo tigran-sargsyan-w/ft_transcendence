@@ -5,7 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { TimelineEntry, TimelineKind } from "../type";
+import type { TimelineEntry, TimelineKind } from "../types";
 import { TimelineItem } from "./TimelineItem";
 import { timelineKindLabels } from "../utils";
 import { timelineStyles } from "../presentation";

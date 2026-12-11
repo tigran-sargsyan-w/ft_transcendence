@@ -1,6 +1,6 @@
 import { api } from "../../services/api.ts";
 import type { User } from "@/types/user";
-import type { LoginResult } from "./auth.ts";
+import type { LoginResult } from "./api.ts";
 
 export type TwoFactorMethod = "totp" | "recovery";
 export interface TwoFactorStatus {

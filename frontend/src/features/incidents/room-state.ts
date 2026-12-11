@@ -2,7 +2,7 @@ import { ApiError } from "../../services/api.ts";
 import { readIncident, readIncidentUpdated, readTimelineEntryAdded, type IncidentV1 } from "./protocol.ts";
 import type { IncidentChanges } from "./api.ts";
 import { adoptIncidentSnapshot, applyIncidentUpdate, applyTimelineEntry, initialIncidentRoomState, type IncidentRoomState } from "./state.ts";
-import type { TimelineEntry } from "./type.ts";
+import type { TimelineEntry } from "./types.ts";
 import { validateIncidentNote } from "./validation.ts";
 import type { IncidentRoomTransport } from "./room-transport.ts";
 

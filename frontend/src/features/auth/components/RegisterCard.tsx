@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { loginUser, registerUser } from "../auth";
+import { loginUser, registerUser } from "../api";
 import { isTwoFactorRequired } from "../two-factor-api";
 import { ApiError } from "@/services/api";
 import { Input } from "@/components/ui/input";

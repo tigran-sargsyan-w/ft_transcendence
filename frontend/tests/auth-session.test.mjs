@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSession } from "../src/features/auth/auth.ts";
+import { checkSession } from "../src/features/auth/api.ts";
 
 const user = { id: "user-1", email: "alice@example.com", displayName: "Alice", avatarUrl: null };
 

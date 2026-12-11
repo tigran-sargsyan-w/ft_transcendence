@@ -1,4 +1,4 @@
-import type { IncidentSummary } from "../type";
+import type { IncidentSummary } from "../types";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -11,7 +11,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { formateDate, formatElapsedSince } from "@/lib/date";
+import { formatDate, formatElapsedSince } from "@/lib/date";
 import { useTopology } from "@/features/topology/TopologyContext";
 import { isTopologyCurrent } from "@/features/topology/subscription";
 import { Link } from "react-router";
@@ -93,7 +93,7 @@ export const IncidentsList = ({ incidents }: IncidentsListProps) => {
                     {incident.status}
                   </Badge>
                 </TableCell>
-                <TableCell>{formateDate(incident.startedAt)}</TableCell>
+                <TableCell>{formatDate(incident.startedAt)}</TableCell>
                 <TableCell>
                   {formatElapsedSince(incident.startedAt, incident.resolvedAt)}
                 </TableCell>
