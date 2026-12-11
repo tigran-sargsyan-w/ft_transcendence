@@ -4,7 +4,7 @@ import type {
   IncidentSeverity,
   IncidentStatus,
   TimelineKind,
-} from "./type.ts";
+} from "./types.ts";
 
 export interface IncidentFilters {
   status?: IncidentStatus;

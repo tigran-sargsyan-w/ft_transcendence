@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError } from "@/services/api";
-import { useAuth } from "./AuthContext";
-import { validTwoFactorCode, verifyTwoFactor, type TwoFactorMethod } from "./two-factor-api";
+import { useAuth } from "../AuthContext";
+import { validTwoFactorCode, verifyTwoFactor, type TwoFactorMethod } from "../two-factor-api";
 
 export function TwoFactorLogin() {
   const navigate = useNavigate();

@@ -6,7 +6,7 @@ import {
   criticalityStyles,
   getCriticalityLevel,
   getReasonLabel,
-} from "../criticaly";
+} from "@/features/topology/criticality";
 import { Badge } from "@/components/ui/badge";
 
 interface CriticalNodesProps {

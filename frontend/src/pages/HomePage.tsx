@@ -1,12 +1,12 @@
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
-import { LoginCard } from "@/features/auth/LoginCard";
-import { RegisterCard } from "@/features/auth/RegisterCard";
+import { LoginCard } from "@/features/auth/components/LoginCard";
+import { RegisterCard } from "@/features/auth/components/RegisterCard";
 import { useState } from "react";
 import { Navigate, useSearchParams } from "react-router";
-import { RecoveryCodes } from "@/features/auth/RecoveryCodes";
+import { RecoveryCodes } from "@/features/auth/components/RecoveryCodes";
 import { useAuth } from "@/features/auth/AuthContext";
-import { SessionUnavailable } from "@/features/auth/SessionUnavailable";
+import { SessionUnavailable } from "@/features/auth/components/SessionUnavailable";
 
 type Mode = "login" | "register";
 

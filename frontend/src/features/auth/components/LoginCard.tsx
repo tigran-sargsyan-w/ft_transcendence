@@ -11,15 +11,15 @@ import {
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { getAuthProviders, loginUser } from "./auth";
-import { oauthFeedback } from "./oauth-ui";
-import { isTwoFactorRequired } from "./two-factor-api";
+import { getAuthProviders, loginUser } from "../api";
+import { oauthFeedback } from "../oauth-ui";
+import { isTwoFactorRequired } from "../two-factor-api";
 import { TwoFactorLogin } from "./TwoFactorLogin";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
-import { useAuth } from "./AuthContext";
-import { passwordValidationError } from "./password-validation";
+import { useAuth } from "../AuthContext";
+import { passwordValidationError } from "../password-validation";
 
 type LoginCardProps = { onSwitch: () => void };
 

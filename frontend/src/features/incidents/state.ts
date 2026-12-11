@@ -1,5 +1,5 @@
 import type { IncidentV1 } from "./protocol.ts";
-import type { TimelineEntry } from "./type.ts";
+import type { TimelineEntry } from "./types.ts";
 
 export type IncidentRoomState = {
   incident: IncidentV1 | null;

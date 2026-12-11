@@ -1,7 +1,7 @@
 import { MainCard } from "@/components/cards/MainCard";
-import { TopologyCanvas } from "../TopologyCanvas";
+import { TopologyCanvas } from "./TopologyCanvas";
 import type { TopologyGraph } from "../types";
-import { GraphViewToggle } from "../GraphViewToggle";
+import { GraphViewToggle } from "./GraphViewToggle";
 import type { GraphMode } from "../graph-presentation";
 
 interface TopologyCardProps {

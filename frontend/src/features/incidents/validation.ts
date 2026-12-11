@@ -1,5 +1,5 @@
 import type { IncidentChanges, NewIncident } from "./api.ts";
-import type { Incident, IncidentSeverity, IncidentStatus } from "./type.ts";
+import type { Incident, IncidentSeverity, IncidentStatus } from "./types.ts";
 
 import { isIncidentId } from "./protocol.ts";
 

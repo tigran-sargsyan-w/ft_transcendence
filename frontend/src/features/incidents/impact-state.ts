@@ -1,6 +1,6 @@
 import { analysisFreshness, currentImpactedServices, type AnalysisSlot } from "../topology/analysis-state.ts";
 import { isTopologyCurrent, type TopologySubscriptionState } from "../topology/subscription.ts";
-import type { IncidentSummary } from "./type.ts";
+import type { IncidentSummary } from "./types.ts";
 
 function sameSeeds(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && new Set(left).size === left.length

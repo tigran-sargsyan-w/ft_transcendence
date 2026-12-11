@@ -1,5 +1,5 @@
 import type { IncidentListState } from "../incidents/list-state.ts";
-import { activeDashboardIncidents } from "../incidents/dashboard-state.ts";
+import { activeDashboardIncidents } from "./incident-state.ts";
 import { incidentImpactView } from "../incidents/impact-state.ts";
 import type { AnalysisSlot } from "../topology/analysis-state.ts";
 import type { TopologySubscriptionState } from "../topology/subscription.ts";

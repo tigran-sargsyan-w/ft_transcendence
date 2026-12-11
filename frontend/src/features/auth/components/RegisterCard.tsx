@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { loginUser, registerUser } from "./auth";
-import { isTwoFactorRequired } from "./two-factor-api";
+import { loginUser, registerUser } from "../api";
+import { isTwoFactorRequired } from "../two-factor-api";
 import { ApiError } from "@/services/api";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,8 +16,8 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import type { SubmitEvent } from "react";
 import { useNavigate } from "react-router";
-import { useAuth } from "./AuthContext";
-import { passwordValidationError } from "./password-validation";
+import { useAuth } from "../AuthContext";
+import { passwordValidationError } from "../password-validation";
 
 type FormStatus = "idle" | "submitting" | "success";
 type RegisterCardProps = { onSwitch: () => void };

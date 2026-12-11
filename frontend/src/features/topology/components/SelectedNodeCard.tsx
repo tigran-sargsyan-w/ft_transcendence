@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import type { GraphNode, TopologyGraph } from "../types";
 import { getServiceDetails } from "../utils";
-import { getCriticalityLevel, criticalityStyles } from "../criticaly";
+import { getCriticalityLevel, criticalityStyles } from "../criticality";
 import { nodeConnections, nodeKindLabels } from "../graph-presentation";
 
 interface SelectedNodeCardProps {

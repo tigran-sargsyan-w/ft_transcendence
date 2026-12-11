@@ -1,5 +1,5 @@
 import { useAuth } from "./AuthContext";
-import { SessionUnavailable } from "./SessionUnavailable";
+import { SessionUnavailable } from "./components/SessionUnavailable";
 import { Navigate, Outlet, useLocation } from "react-router";
 
 export const RequireAuth = () => {

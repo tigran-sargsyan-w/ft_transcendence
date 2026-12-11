@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/features/auth/AuthContext";
-import { getMe } from "@/features/auth/auth";
+import { getMe } from "@/features/auth/api";
 import { ApiError } from "@/services/api";
 import { RealtimeProvider } from "@/features/realtime/RealtimeProvider";
 import { useRealtime } from "@/features/realtime/RealtimeContext";

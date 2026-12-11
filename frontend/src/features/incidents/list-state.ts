@@ -1,4 +1,4 @@
-import type { IncidentSummary } from "./type.ts";
+import type { IncidentSummary } from "./types.ts";
 
 export type IncidentListState = {
   phase: "loading" | "refreshing" | "ready" | "error";

@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Link } from "react-router";
-import { logoutUser } from "@/features/auth/auth";
+import { logoutUser } from "@/features/auth/api";
 import { useNavigate } from "react-router";
 import { getInitial } from "@/lib/user";
 import { avatarSource } from "@/features/users/avatar";

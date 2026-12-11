@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loginUser } from "../src/features/auth/auth.ts";
+import { loginUser } from "../src/features/auth/api.ts";
 import { disableTwoFactor, enableTwoFactor, getTwoFactorStatus, isTwoFactorRequired, regenerateRecoveryCodes,
   setupTwoFactor, validTwoFactorCode, verifyTwoFactor } from "../src/features/auth/two-factor-api.ts";
 

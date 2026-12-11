@@ -4,10 +4,10 @@ import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/services/api";
-import { getAuthProviders, getOAuthConnections, linkGithub, unlinkGithub, type OAuthConnections } from "./auth";
-import { isGithubAuthorizationUrl, oauthFeedback } from "./oauth-ui";
+import { getAuthProviders, getOAuthConnections, linkGithub, unlinkGithub, type OAuthConnections } from "../api";
+import { isGithubAuthorizationUrl, oauthFeedback } from "../oauth-ui";
 
-export function GithubConnections() {
+export function GitHubConnections() {
   const [params] = useSearchParams();
   const feedback = oauthFeedback(params.get("oauth"));
   const [connections, setConnections] = useState<OAuthConnections | null>(null);

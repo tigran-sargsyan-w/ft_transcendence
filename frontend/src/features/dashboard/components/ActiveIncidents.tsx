@@ -9,8 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatElapsedSince } from "@/lib/date";
-import type { IncidentSummary } from "../type";
-import { activeDashboardIncidents } from "../dashboard-state";
+import type { IncidentSummary } from "@/features/incidents/types";
+import { activeDashboardIncidents } from "../incident-state";
 import { Link } from "react-router";
 
 interface ActiveIncidentsProps {

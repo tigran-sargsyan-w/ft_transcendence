@@ -1,5 +1,5 @@
-import type { IncidentListState } from "./list-state.ts";
-import type { IncidentSummary } from "./type.ts";
+import type { IncidentListState } from "../incidents/list-state.ts";
+import type { IncidentSummary } from "../incidents/types.ts";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -1,16 +1,16 @@
-import { TeamOnlineCard } from "@/features/team/TeamOnlineCard";
-import { DashboardIncidentsBanners } from "@/features/incidents/DashboardIncidentsBanners";
-import { ActiveIncidents } from "@/features/incidents/dashboardCards/ActiveIncidents";
-import { OpenIncidents } from "@/features/incidents/dashboardCards/OpenIncidents";
-import { ResolvedIncidents } from "@/features/incidents/dashboardCards/ResolvedIncidents";
-import { CriticalNodes } from "@/features/topology/dashboardCards/CriticalNodes";
-import { ServicesDown } from "@/features/topology/dashboardCards/ServicesDown";
-import { ServicesHealth } from "@/features/topology/dashboardCards/ServicesHealth";
-import { ServicesImpacted } from "@/features/topology/dashboardCards/ServicesImpacted";
+import { FriendsOnlineCard } from "@/features/dashboard/components/FriendsOnlineCard";
+import { DashboardIncidentsBanners } from "@/features/dashboard/components/DashboardIncidentsBanners";
+import { ActiveIncidents } from "@/features/dashboard/components/ActiveIncidents";
+import { OpenIncidents } from "@/features/dashboard/components/OpenIncidents";
+import { ResolvedIncidents } from "@/features/dashboard/components/ResolvedIncidents";
+import { CriticalNodes } from "@/features/dashboard/components/CriticalNodes";
+import { ServicesDown } from "@/features/dashboard/components/ServicesDown";
+import { ServicesHealth } from "@/features/dashboard/components/ServicesHealth";
+import { ServicesImpacted } from "@/features/dashboard/components/ServicesImpacted";
 import { useIncidentList } from "@/features/incidents/useIncidentList";
-import { incidentDashboardView } from "@/features/incidents/dashboard-state";
+import { incidentDashboardView } from "@/features/dashboard/incident-state";
 import { Button } from "@/components/ui/button";
-import { WelcomeDashboardBanner } from "@/components/WelcomeDashboardBanner";
+import { WelcomeDashboardBanner } from "@/features/dashboard/components/WelcomeDashboardBanner";
 import { useTopologyAnalysis } from "@/features/topology/useTopologyAnalysis";
 import { dashboardCriticalView } from "@/features/dashboard/critical-state";
 import { useUserManagement } from "@/features/users/UserManagementContext";
@@ -54,7 +54,7 @@ export default function Dashboard() {
         </div>
         <div className="flex flex-col gap-4 md:w-2/5">
           <CriticalNodes view={criticalView} rateLimited={analysis.rateLimited} onRefresh={() => void run("critical_nodes")} />
-          <TeamOnlineCard view={presenceView} />
+          <FriendsOnlineCard view={presenceView} />
         </div>
       </div>
     </div>

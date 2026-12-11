@@ -3,10 +3,10 @@ import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/services/api";
-import { useAuth } from "./AuthContext";
+import { useAuth } from "../AuthContext";
 import { RecoveryCodes } from "./RecoveryCodes";
 import { disableTwoFactor, enableTwoFactor, getTwoFactorStatus, regenerateRecoveryCodes, setupTwoFactor,
-  validTwoFactorCode, type TwoFactorEnrollment, type TwoFactorMethod, type TwoFactorStatus } from "./two-factor-api";
+  validTwoFactorCode, type TwoFactorEnrollment, type TwoFactorMethod, type TwoFactorStatus } from "../two-factor-api";
 
 type Action = "setup" | "enable" | "disable" | "regenerate";
 

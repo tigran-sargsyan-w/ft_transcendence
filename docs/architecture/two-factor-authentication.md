@@ -333,8 +333,9 @@ that the original enrollment remains decryptable.
   `scripts/dev/vault_secrets_helper.py`, `scripts/dev/bootstrap_vault_secrets.py`,
   `scripts/dev/bootstrap_backend_agent.py`, `scripts/dev/bootstrap_backend.py`,
   `compose.yml`: provisioning and delivery.
-- `TwoFactorSettings.tsx`, `TwoFactorLogin.tsx`, `RecoveryCodes.tsx`,
-  `two-factor-api.ts`, `AuthContext`: frontend flow and transient display.
+- `frontend/src/features/auth/components/`: `TwoFactorSettings.tsx`,
+  `TwoFactorLogin.tsx`, `RecoveryCodes.tsx`; `frontend/src/features/auth/`:
+  `two-factor-api.ts`, `AuthContext.tsx`: frontend flow and transient display.
 - `backend/test/auth/two-factor-*.spec.ts`,
   `backend/test/two-factor-auth.e2e-spec.ts`,
   `backend/test/two-factor-persistence.e2e-spec.ts`,

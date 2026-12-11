@@ -2,7 +2,7 @@ import { MainCard } from "@/components/cards/MainCard";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import type { NodeStatus } from "../types";
+import type { NodeStatus } from "@/features/topology/types";
 import { serviceHealthFilter, type dashboardServiceView } from "@/features/dashboard/service-state";
 
 export const ServicesHealth = ({ view }: { view: ReturnType<typeof dashboardServiceView> }) => {
