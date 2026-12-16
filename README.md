@@ -103,6 +103,13 @@ Primary claim for grading: **18 pts** (+ custom majors above as modules of choic
 | Monitoring | `tsargsya` | Prometheus metrics + Grafana dashboards |
 | Guarded one-command runtime | `tsargsya` | `make initialize` / `make up` on Ubuntu VM |
 
+## Individual Contributions
+
+- **`tsargsya` (Tigran)** — Infra and security vertical: Collector, Docker proxy, Nginx/HTTPS/WAF, Vault, monitoring, guarded startup/`make` tooling; shared PO/PM coordination.
+- **`nagaudey` (Nathan)** — NestJS backend: auth/sessions, OAuth/2FA, topology construction, Socket.IO, analyses gateway, incidents APIs, user/friends/messaging backends; shared PO.
+- **`cafabre` (Camille)** — Graph Engine (FastAPI/NetworkX): blast radius, attack paths, critical nodes, contracts/fixtures/CI; early FE auth/React Flow bootstrap and analyses wiring; shared PM.
+- **`prigaudi` (Pierre-Antoine)** — Frontend Tech Lead: React app (dashboard, topology, incidents, social UI), design-system consistency, integration of Nest realtime and analysis results.
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
