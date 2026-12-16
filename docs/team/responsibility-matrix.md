@@ -6,17 +6,17 @@ This document defines the current ownership boundaries for the **Infrastructure 
 
 The goal is to make responsibilities explicit, reduce duplicated work, clarify cross-team dependencies, and make it easier to plan tasks with deadlines so that one person's work does not block another person's progress.
 
-This is a **living document**. Ownership can evolve as the architecture changes, new modules are added, or a fourth team member joins.
 
 ---
 
 ## Product Direction
 
-The project combines three main engineering areas:
+The project combines four main engineering areas:
 
 - **Cybersecurity / DevOps / Infrastructure**
-- **Algorithms / Graph Theory / Logic**
 - **Backend / Real-Time / Distributed Systems**
+- **Algorithms / Graph Engine**
+- **Frontend application**
 
 The platform should connect to an infrastructure such as Docker, discover services and dependencies, maintain a live topology, stream infrastructure events, detect incidents and security risks, analyze blast radius and attack paths, and support real-time incident response workflows.
 
@@ -109,8 +109,8 @@ The following are not Tigran's main responsibility unless explicitly reassigned 
 - graph algorithms
 - blast-radius implementation
 - attack-path graph traversal
-- frontend graph rendering
-- user/profile UI
+- frontend graph rendering (Pierre-Antoine)
+- user/profile UI (Pierre-Antoine)
 
 ---
 
@@ -164,7 +164,43 @@ Nathan owns topology construction; Camille's Python service should remain analys
 
 ---
 
-# 3. Camille — Frontend, Graph Visualization & Algorithms
+# 3. Camille — Graph Engine & Analyses
+
+## Primary ownership
+
+| Area | Responsibility | Status |
+|---|---|---|
+| Python graph engine | Separate analysis microservice | **Primary** |
+| FastAPI / NetworkX service | Graph-analysis service implementation | **Primary** |
+| Blast-radius algorithm | Graph-based incident impact calculation | **Primary** |
+| Attack-path analysis | Graph traversal / attack-path calculations | **Primary** |
+| Critical-node analysis | Ranking / detection of critical infrastructure nodes | **Primary** |
+| Graph-analysis contracts | Analysis input/output structures together with backend | **Shared / Lead focus** |
+| Analyses FE wiring | Client/UI hooks that call Nest analyses and show results | **Shared with Pierre-Antoine** |
+
+## Shared interfaces
+
+### With Nathan
+
+- Nathan provides topology nodes/edges
+- Camille's engine consumes topology snapshots via Nest
+- graph engine returns analysis results
+- Nathan handles backend orchestration / analyses API and realtime delivery
+- reconnect/state recovery remains backend-owned
+
+### With Pierre-Antoine
+
+- Pierre-Antoine owns the React application shell and topology UI
+- Camille owns analysis behaviour and helps wire analyses into the UI
+
+### With Tigran
+
+- security/infrastructure facts originate from the infrastructure side
+- graph algorithms can use this information for risk/attack-path analysis
+
+---
+
+# 3b. Pierre-Antoine — Frontend application
 
 ## Primary ownership
 
@@ -174,29 +210,20 @@ Nathan owns topology construction; Camille's Python service should remain analys
 | React + TypeScript + Vite | Frontend framework/tooling | **Primary** |
 | Tailwind / shadcn UI | Frontend styling/component layer | **Primary** |
 | React Flow | Interactive infrastructure topology visualization | **Primary** |
-| Graph visualization | Nodes, edges, statuses, risk overlays, blast-radius visualization | **Primary** |
-| Python graph engine | Separate analysis microservice | **Primary** |
-| FastAPI / NetworkX service | Graph-analysis service implementation | **Primary** |
-| Blast-radius algorithm | Graph-based incident impact calculation | **Primary** |
-| Attack-path analysis | Graph traversal / attack-path calculations | **Primary** |
-| Critical-node analysis | Ranking / detection of critical infrastructure nodes | **Primary** |
-| Graph-analysis contracts | Analysis input/output structures together with backend | **Shared / Lead focus** |
-| Auth / profile UI | User-facing auth/profile screens | **Primary frontend side** |
+| Graph visualization | Nodes, edges, statuses, overlays | **Primary** |
+| Auth / profile / social UI | User-facing screens (auth, profile, friends, messaging, etc.) | **Primary frontend side** |
+| Dashboard & incident UI | Application pages consuming Nest APIs | **Primary** |
 
 ## Shared interfaces
 
 ### With Nathan
 
-- Nathan provides topology nodes/edges
-- Camille consumes topology snapshots
-- graph engine returns analysis results
-- Nathan handles backend orchestration and realtime delivery
-- reconnect/state recovery remains backend-owned
+- consumes REST + Socket.IO from Nest
+- auth session cookie and realtime subscribe flows
 
-### With Tigran
+### With Camille
 
-- security/infrastructure facts originate from the infrastructure side
-- graph algorithms can use this information for risk/attack-path analysis
+- displays analysis results; Camille leads Graph Engine behaviour
 
 ---
 
@@ -211,7 +238,7 @@ Some features intentionally span multiple domains and should not be treated as b
 | Infrastructure/security facts | **Tigran** |
 | Topology representation and backend delivery | **Nathan** |
 | Attack-path / graph analysis | **Camille** |
-| Frontend visualization | **Camille** |
+| Frontend visualization | **Pierre-Antoine** (analyses wiring **shared with Camille**) |
 | Realtime updates | **Nathan** |
 
 Conceptual flow:
@@ -229,8 +256,8 @@ Attack-path / risk analysis
 Nathan
 Realtime result delivery
         ↓
-Camille
-Risk-map visualization
+Pierre-Antoine (+ Camille for analyses)
+Risk-map / topology visualization
 ```
 
 ---
@@ -244,7 +271,7 @@ Risk-map visualization
 | Event ingestion | **Nathan** |
 | Topology node/edge construction | **Nathan** |
 | Realtime synchronization | **Nathan** |
-| React Flow visualization | **Camille** |
+| React Flow visualization | **Pierre-Antoine** |
 
 ---
 
@@ -256,7 +283,7 @@ Risk-map visualization
 | Incident state/orchestration | **Nathan** |
 | Blast-radius computation | **Camille** |
 | Result delivery | **Nathan** |
-| Visualization | **Camille** |
+| Visualization | **Pierre-Antoine** (analyses wiring **shared with Camille**) |
 
 ---
 
@@ -267,34 +294,31 @@ Risk-map visualization
 | Realtime backend | **Nathan** |
 | Timeline/event synchronization | **Nathan** |
 | Collaboration state | **Nathan** |
-| Frontend UI | **Camille / shared frontend work** |
+| Frontend UI | **Pierre-Antoine** |
 | Infrastructure events feeding timeline | **Tigran** |
 
 ---
 
-# 5. Currently Unassigned / Needs Explicit Decision
+# 5. Still open / lightly owned
 
-These areas are required, planned, or likely necessary, but do not currently have a confirmed primary owner.
+Most product surfaces now have a primary owner. What remains is either out of scope for the claimed modules, future work, or intentionally shared.
 
 | Area | Current status | Notes |
 |---|---|---|
-| Organization / Workspace system | **Unassigned** | Backend, membership model and UI need ownership |
-| RBAC / Advanced Permissions | **Unassigned** | Security design + backend enforcement + UI |
-| User profile backend | **Partially assigned** | UI naturally fits Camille; backend owner not explicitly fixed |
-| Chat / Friends / User Interactions | **Unassigned** | Likely intersects Nathan's realtime work but not formally assigned |
-| Incident Replay | **Unassigned** | Important architectural feature; needs explicit owner split |
-| Replay event storage | **Unassigned** | Append-only history / topology revisions / reconstruction |
-| Incident detection engine | **Unassigned** | Rules for crashes, restart loops, CPU spikes, security events, etc. |
-| Event correlation / root cause | **Unassigned / Future** | Could become part of graph/analysis work |
-| Metrics collection | **Unassigned** | Naturally close to Tigran's DevOps area, but not formally assigned |
-| Monitoring / observability | **Unassigned** | Could include Prometheus/Grafana later |
-| Shared TypeScript contracts package | **Shared / No owner** | Events, REST types and WebSocket messages |
-| Integration Setup UI | **Unassigned** | Docker configuration page |
-| Overview / Workspace UI | **Unassigned** | Standard dashboard/admin work |
-| CI/CD | **Unassigned** | Build/test/deploy automation |
-| Cross-service integration testing | **Shared / No coordinator** | Collector ↔ Nest, Nest ↔ Python, WAF ↔ Socket.IO, Nest ↔ PostgreSQL |
-| Notifications | **Unassigned / Future** | Possible module/bonus feature |
-| Domain DB models beyond User | **Shared / Unassigned by domain** | Incident, topology, event, organization, membership, etc. |
+| Organization / Workspace system | **Unassigned / Future** | Not part of the current claimed module set |
+| RBAC / Advanced Permissions | **Unassigned / Future** | Not claimed as a Major permissions module |
+| User profile backend | **Nathan** (API) · **Pierre-Antoine** (UI) | Delivered in user-management track |
+| Chat / Friends / User Interactions | **Nathan** (API/realtime) · **Pierre-Antoine** (UI) | Delivered |
+| Incident Replay | **Unassigned / Future** | Nice-to-have beyond current incident room |
+| Replay event storage | **Unassigned / Future** | Tied to replay |
+| Incident detection engine | **Unassigned / Future** | Manual / demo-driven incidents today |
+| Event correlation / root cause | **Unassigned / Future** | Could extend graph/analysis work |
+| Metrics / monitoring | **Tigran** | Prometheus + Grafana delivered |
+| Shared contracts | **Shared** | Docs + TypeScript types owned per surface (Nest / FE) |
+| CI/CD | **Tigran** (pipeline) · **Shared** quality gate | GitHub Actions / unified tests |
+| Cross-service integration testing | **Shared** | Collector ↔ Nest, Nest ↔ Graph Engine, WAF ↔ Socket.IO |
+| Notifications | **Unassigned / Future** | Possible bonus |
+| Domain DB models | **Nathan** (Prisma domains in use) | Incidents, users, sessions, etc. |
 
 ---
 
@@ -397,8 +421,8 @@ The important rule is:
 6. **Unassigned work should stay visibly unassigned until the team agrees.**  
    Do not silently assume ownership based only on technical proximity.
 
-7. **Revisit this document when a fourth team member joins.**  
-   Prefer giving the new member a coherent independent vertical rather than breaking already-working ownership boundaries unless the team explicitly wants to rebalance them.
+7. **Revisit this document when ownership shifts again.**  
+   Prefer coherent verticals (infra / backend / graph engine / frontend) over scattering the same surface across everyone.
 
 ---
 
@@ -414,7 +438,9 @@ Security / Infrastructure / DevSecOps
 ├── ModSecurity / WAF
 ├── WAF + WebSocket infra side
 ├── Vault / secrets
+├── monitoring (Prometheus / Grafana)
 ├── container/network hardening
+├── CI / guarded startup
 └── platform architecture
 
 NATHAN
@@ -429,33 +455,35 @@ Application Backend / Real-Time Systems
 ├── topology construction
 ├── realtime synchronization
 ├── reconnect / recovery
+├── analyses API gateway
+├── user management / friends / messaging APIs
 └── incident response backend
 
 CAMILLE
-Frontend / Algorithms
+Graph Engine & Analyses
 │
-├── React frontend
-├── React Flow
-├── graph visualization
 ├── Python graph engine
 ├── blast radius
 ├── attack paths
 ├── critical nodes
-└── auth/profile frontend
+├── analysis contracts
+└── analyses FE wiring (shared with Pierre-Antoine)
 
-UNASSIGNED / TO DECIDE
+PIERRE-ANTOINE
+Frontend application
+│
+├── React frontend
+├── React Flow / topology UI
+├── dashboard / incidents UI
+├── auth / profile / social UI
+└── design system consistency
+
+FUTURE / OUT OF CURRENT CLAIMED SCOPE
 │
 ├── Organizations / workspaces
-├── RBAC
-├── chat / friends
-├── profile backend
-├── incident replay
-├── incident detection
-├── metrics / observability
-├── CI/CD
-├── notifications
-├── shared contracts ownership
-└── cross-service testing coordination
+├── RBAC (advanced permissions module)
+├── incident replay / auto detection
+└── notifications
 ```
 
 ---
@@ -464,8 +492,6 @@ UNASSIGNED / TO DECIDE
 
 This matrix should be reviewed again:
 
-- after the fourth member's role is known;
-- after the first Collector ↔ Nest contract is agreed;
-- after the WAF + WebSocket spike;
+- before claiming new modules that need a new owner split;
 - before implementing Incident Replay;
 - whenever ownership changes significantly.
