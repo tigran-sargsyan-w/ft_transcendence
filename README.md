@@ -110,6 +110,79 @@ Primary claim for grading: **18 pts** (+ custom majors above as modules of choic
 - **`cafabre` (Camille)** — Graph Engine (FastAPI/NetworkX): blast radius, attack paths, critical nodes, contracts/fixtures/CI; early FE auth/React Flow bootstrap and analyses wiring; shared PM.
 - **`prigaudi` (Pierre-Antoine)** — Frontend Tech Lead: React app (dashboard, topology, incidents, social UI), design-system consistency, integration of Nest realtime and analysis results.
 
+## Database Schema
+
+PostgreSQL via Prisma. Source of truth: [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma).  
+Live Docker topology is **not** persisted here — Nest keeps it in memory from the Collector and feeds the Graph Engine over HTTP.
+
+```mermaid
+erDiagram
+  direction LR
+
+  User {
+    string id PK
+    string email
+    string displayName
+  }
+
+  User ||--o{ Session : has
+  User ||--o{ OAuthIdentity : links
+  User ||--o| TwoFactorCredential : enables
+  User ||--o| UserAvatar : has
+  User ||--o{ Friendship : pairs
+  User ||--o{ DirectMessage : sends
+  User ||--o{ Incident : creates
+  User ||--o{ IncidentEvent : acts
+
+  TwoFactorCredential ||--o{ TwoFactorRecoveryCode : has
+  Incident ||--o{ IncidentEvent : timeline
+  User ||--o{ Incident : commands
+
+  Session {
+    string id PK
+    string userId FK
+  }
+  OAuthIdentity {
+    string id PK
+    string userId FK
+  }
+  TwoFactorCredential {
+    string id PK
+    string userId FK
+  }
+  TwoFactorRecoveryCode {
+    string selector PK
+    string credentialId FK
+  }
+  UserAvatar {
+    string userId PK
+  }
+  Friendship {
+    string id PK
+    string status
+  }
+  DirectMessage {
+    string id PK
+    string senderId FK
+  }
+  Incident {
+    string id PK
+    string status
+    int version
+  }
+  IncidentEvent {
+    string id PK
+    string incidentId FK
+    string type
+  }
+```
+
+| Area | Tables | Notes |
+|------|--------|--------|
+| Auth | `users`, `sessions`, `oauth_identities`, `two_factor_*` | Opaque session cookie; OAuth + 2FA optional |
+| Social | `friendships`, `direct_messages`, `user_avatars` | Pair-ordered friendships; DM history |
+| Incidents | `incidents`, `incident_events` | Optimistic locking (`version`); append-only timeline |
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
