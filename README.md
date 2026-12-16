@@ -183,6 +183,37 @@ erDiagram
 | Social | `friendships`, `direct_messages`, `user_avatars` | Pair-ordered friendships; DM history |
 | Incidents | `incidents`, `incident_events` | Optimistic locking (`version`); append-only timeline |
 
+## Resources
+
+### Project docs (start here)
+
+| Topic | Link |
+|-------|------|
+| Architecture index | [`docs/architecture/`](docs/architecture/) |
+| ADRs | [`docs/adr/`](docs/adr/) |
+| Team ownership | [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md) |
+| Dev commands | [`COMMANDS.md`](COMMANDS.md) |
+| Graph contract / analyses | [`docs/architecture/graph-contract.md`](docs/architecture/graph-contract.md), [`graph-engine-analyses.md`](docs/architecture/graph-engine-analyses.md) |
+| CI / tests | [`docs/architecture/ci-pipeline.md`](docs/architecture/ci-pipeline.md), [`docs/development/unified-test-runner.md`](docs/development/unified-test-runner.md) |
+
+### External references
+
+| Topic | Link |
+|-------|------|
+| React | https://react.dev/ |
+| NestJS | https://docs.nestjs.com/ |
+| Prisma | https://www.prisma.io/docs |
+| Socket.IO | https://socket.io/docs/v4/ |
+| NetworkX | https://networkx.org/documentation/stable/ |
+| FastAPI | https://fastapi.tiangolo.com/ |
+| HashiCorp Vault | https://developer.hashicorp.com/vault/docs |
+| OWASP CRS / ModSecurity | https://coreruleset.org/ · https://github.com/owasp-modsecurity/ModSecurity |
+
+### AI usage
+
+AI assistants were used to speed up the comprehension of new concepts, languages and other team member's code as well as drafting (docs, boilerplate, refactors) and to explore APIs/errors.  
+All generated output was **reviewed, tested, and adapted** by the team member who owned that area.
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
