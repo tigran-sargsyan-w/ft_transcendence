@@ -1,6 +1,16 @@
-# ft_transcendence
+*This project has been created as part of the 42 curriculum by tsargsya, nagaudey, prigaudi, cafabre.*
 
-An infrastructure intelligence / real-time incident platform built for the 42 `ft_transcendence` project. The development stack uses a React/Vite frontend, NestJS backend, PostgreSQL/Prisma, Docker Socket Proxy, Collector, Graph Engine, Nginx HTTPS and a separate Vault server with a runtime Vault Agent. Operational monitoring uses Prometheus and Grafana with a dedicated Vault Agent.
+# IIP
+
+### Infrastructure intelligence / real-time incident platform
+
+## Description
+
+IIP watches a Docker-based infrastructure, maintains a live service topology, streams updates in real time, supports incident response, and runs graph analyses (blast radius, attack paths, critical nodes).
+
+**Key features:** live topology · real-time updates · incident room · graph analyses · authenticated multi-user access · hardened HTTPS edge (WAF) · Vault-backed secrets · monitoring (Prometheus / Grafana).
+
+Deep specs live under [`docs/`](docs/). This README is the entry point for evaluation and day-to-day setup.
 
 ## Automated regression testing
 
