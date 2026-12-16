@@ -32,6 +32,21 @@ All four members are **Developers**. On a 4-person team, PO / PM / Tech Lead are
 
 Work is split by ownership in the responsibility matrix: infra (Tigran), Nest/realtime (Nathan), Graph Engine (Camille), frontend app (Pierre-Antoine), with explicit hand-offs at the Nest ↔ engine and Nest ↔ UI boundaries.
 
+## Technical Stack
+
+| Layer | Choice | Why (short) |
+|-------|--------|-------------|
+| Frontend | React 19, Vite, TypeScript, Tailwind, React Flow, Socket.IO client | Component UI + typed SPA; React Flow for the live topology graph |
+| Backend | NestJS (TypeScript), Socket.IO | Modular API + realtime gateway in one app framework |
+| Database | PostgreSQL + Prisma | Relational model (users, sessions, incidents, …) with an ORM and migrations |
+| Graph Engine | Python, FastAPI, NetworkX | Dedicated service for graph algorithms (ADR 0001) |
+| Infra edge | Nginx, HTTPS, ModSecurity / OWASP CRS | Single browser entry, TLS, WAF |
+| Secrets | HashiCorp Vault + Vault Agent | Encrypted, isolated secret delivery (not plain compose secrets only) |
+| Observability | Prometheus, Grafana | Metrics and dashboards for the running stack |
+| Runtime | Docker Compose, guarded `make` / bootstrap | One-command trusted startup on the school Linux VM |
+
+Major decisions are recorded under [`docs/adr/`](docs/adr/) and [`docs/architecture/`](docs/architecture/).
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
