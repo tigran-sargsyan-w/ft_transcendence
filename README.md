@@ -23,6 +23,15 @@ All four members are **Developers**. On a 4-person team, PO / PM / Tech Lead are
 | `cafabre` | Camille | **PM**, Developer | Helps track progress and sync; Graph Engine (blast radius, attack paths, critical nodes), analysis contracts, FE wiring for analyses |
 | `prigaudi` | Pierre-Antoine | **Tech Lead**, Developer | Frontend architecture and review bar; React UI (dashboard, topology, user flows), design system consistency |
 
+## Project Management
+
+- **Task tracking:** GitHub Issues and the GitHub Project board (one issue ≈ one vertical; branches named from the issue).
+- **Code review:** pull requests with at least one teammate review on important changes.
+- **Communication:** Discord for day-to-day sync; occasional in-person sessions at school (especially at kickoff, when Pierre-Antoine joined, and near the end / integration).
+- **Cadence:** no fixed weekly meeting slot — short Discord check-ins most of the time, roughly every 3–4 days, plus ad-hoc pings when blocked.
+
+Work is split by ownership in the responsibility matrix: infra (Tigran), Nest/realtime (Nathan), Graph Engine (Camille), frontend app (Pierre-Antoine), with explicit hand-offs at the Nest ↔ engine and Nest ↔ UI boundaries.
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
