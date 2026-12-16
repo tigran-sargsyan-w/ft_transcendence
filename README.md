@@ -12,6 +12,17 @@ IIP watches a Docker-based infrastructure, maintains a live service topology, st
 
 Deep specs live under [`docs/`](docs/). This README is the entry point for evaluation and day-to-day setup.
 
+## Team Information
+
+All four members are **Developers**. On a 4-person team, PO / PM / Tech Lead are shared rather than full-time titles: we use them to cover product decisions, coordination, and technical direction, while day-to-day work follows technical ownership (see [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md)).
+
+| Login | Name | Role(s) | Responsibilities |
+|-------|------|---------|------------------|
+| `tsargsya` | Tigran | **PO**, **PM**, Developer | Product vision and priorities; facilitates planning and unblocks the team; security / infra / DevOps (Collector, Nginx + WAF, Vault, monitoring, guarded startup) |
+| `nagaudey` | Nathan | **PO**, Developer | Shares product calls with Tigran; NestJS backend, auth/sessions, realtime topology, analyses gateway, incidents |
+| `cafabre` | Camille | **PM**, Developer | Helps track progress and sync; Graph Engine (blast radius, attack paths, critical nodes), analysis contracts, FE wiring for analyses |
+| `prigaudi` | Pierre-Antoine | **Tech Lead**, Developer | Frontend architecture and review bar; React UI (dashboard, topology, user flows), design system consistency |
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
