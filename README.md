@@ -86,6 +86,23 @@ Subject v21.2: **Major = 2 pts**, **Minor = 1 pt**. Minimum to pass modules: **1
 
 Primary claim for grading: **18 pts** (+ custom majors above as modules of choice). Extra rows are complete enough to present if the evaluation goes beyond that set.
 
+## Features List
+
+| Feature | Who | What it does |
+|---------|-----|----------------|
+| Auth (register / login / logout / session) | `nagaudey`, `prigaudi` (+ early UI `cafabre`) | Email/password sessions; Privacy & Terms pages |
+| OAuth & 2FA | `nagaudey` | Remote login and two-factor protection |
+| User profiles, avatars, friends, presence | `nagaudey`, `prigaudi` | Standard user management + online status |
+| Direct messaging | `nagaudey`, `prigaudi` | Private chat between users |
+| Advanced user search | `nagaudey`, `prigaudi` | Filters, sorting, pagination |
+| Live infrastructure topology | `tsargsya`, `nagaudey`, `prigaudi`, `cafabre` | Collector → Nest graph → React Flow UI |
+| Graph analyses | `cafabre`, `nagaudey`, `prigaudi` | Blast radius, attack paths, critical nodes via Nest |
+| Dashboard | `prigaudi`, `nagaudey` | KPIs / incidents overview on real data |
+| Incident room | `nagaudey`, `prigaudi` | Incidents, timeline, notes, live updates |
+| Hardened HTTPS edge + secrets | `tsargsya` | Nginx, WAF/CRS, Vault Agent delivery |
+| Monitoring | `tsargsya` | Prometheus metrics + Grafana dashboards |
+| Guarded one-command runtime | `tsargsya` | `make initialize` / `make up` on Ubuntu VM |
+
 ## Automated regression testing
 
 Run `make test` for the supported isolated automated regression, or
