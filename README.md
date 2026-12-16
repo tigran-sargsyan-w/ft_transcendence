@@ -214,71 +214,71 @@ erDiagram
 AI assistants were used to speed up the comprehension of new concepts, languages and other team member's code as well as drafting (docs, boilerplate, refactors) and to explore APIs/errors.  
 All generated output was **reviewed, tested, and adapted** by the team member who owned that area.
 
-## Automated regression testing
+## Instructions
 
-Run `make test` for the supported isolated automated regression, or
-`make test-plan` to inspect the suite inventory. `make test-live` checks the
-existing deployed runtime; it does not deploy the current checkout.
-See [Unified Test Runner](docs/development/unified-test-runner.md) for scope,
-prerequisites, report locations and safety boundaries.
+Target runtime: **native Ubuntu Linux VM** (school submission). Prefer the guarded `make` entry points — **do not** use raw `docker compose up` for the trusted stack.
 
-GitHub Actions runs the same source suites in parallel component profiles.
-The required `Unified / quality gate` validates the complete regression before
-merging. See [CI pipeline](docs/architecture/ci-pipeline.md) for the workflow,
-report artifacts and troubleshooting.
+### Prerequisites
 
-## Operational monitoring
+| Need | Notes |
+|------|--------|
+| Ubuntu Linux | Supported host for `make initialize` / `make up` |
+| Git + GNU Make | Required |
+| Docker | Installed/configured by `make initialize` when missing |
+| Browser | Latest stable **Google Chrome** (required by the subject) |
+| Public config | Template [`config/.env.example`](config/.env.example) → local Git-ignored `config/.env` (created on first install). **No root `.env`.** Secrets stay in Vault. |
 
-Prometheus collects real Collector and monitoring pipeline metrics.
-Grafana provides two provisioned custom dashboards, historical
-metrics and visibility into alert states.
-
-- Grafana: the configured application origin followed by `/grafana/`.
-- [Monitoring architecture, operations and evaluation](docs/dev-monitoring.md)
-
-Monitoring is included in the guarded startup and recovery workflow.
-See the [Prometheus readiness policy](docs/dev-prometheus-readiness.md) for bounded checks and failure diagnostics.
-
-## Development startup (Ubuntu VM)
-
-On an **already initialized, unsealed** development VM, run **one command** from the repository root:
+### First install (new VM)
 
 ```sh
-make up
-# Equivalent: ./scripts/bootstrap.sh --start
-```
-
-The guarded entry point verifies the existing Vault-backed stack and starts only known, trusted stopped containers. It does not initialize Vault, create database credentials, run Prisma migrations or recreate persistent volumes. Open the URL printed by `python3 -m scripts.dev.configuration origin` in the browser configured for that VM.
-
-Public defaults are tracked in [`config/.env.example`](config/.env.example); the active public configuration is the Git-ignored `config/.env`. No root `.env` is required. Runtime secrets remain in Vault and protected bootstrap state. On a new installation, `make initialize` creates the missing local file from the validated template. Existing settings are never overwritten automatically. **Upgrading from the old configuration layout?** Follow the [configuration migration guide](docs/development/env-configuration.md) before updating the checkout. Configuration changes require a reviewed runtime cutover; `make up` does not recreate existing containers.
-
-For a new Ubuntu development VM, clone the repository, ensure Git and
-GNU Make are available, then run **one guarded first-install command**:
-
-```sh
+git clone <repo-url> && cd ft_transcendence
 make initialize
 ```
 
-It prepares missing system/Docker prerequisites and required images, then
-runs the guarded host, Vault, database, application and monitoring stages.
-No bootstrap approval prompts are required on supported native Ubuntu Linux;
-normal sudo authentication may still be necessary. Docker group membership
-may be configured automatically; log out and back in if instructed. Interactive
-terminals show live stage progress; CI and redirected logs are plain text.
+Runs host/Docker prerequisites, Vault, database, application and monitoring stages. Do **not** use `sudo make initialize`. Open the HTTPS origin printed by:
 
-Do not use `sudo make initialize`. Existing installations and upgrades
-require separate review; see [localhost cutover](docs/development/localhost-cutover.md) for the original hostname; initial setup is not a replacement for recovery.
+```sh
+python3 -m scripts.dev.configuration origin
+```
 
-After reboot, single-node Vault using Shamir 2-of-3 normally needs **manual unseal**; run `make recover` from a real terminal, and enter two distinct shares into the hidden Vault CLI prompts. Never provide shares in command arguments, Git, chat, screenshots or logs. This is development-only operator-assisted recovery, **not unattended Auto Unseal**.
+### Daily start (already initialized + unsealed)
 
-Vault Web UI is [optional and on-demand](docs/dev-vault-ui-on-demand.md): `make vault-ui-enable`, `make vault-ui-disable`, `make vault-ui-status`.
+```sh
+make up
+# equivalent: ./scripts/bootstrap.sh --start
+```
 
-Prisma Studio is an [optional, on-demand development database UI](docs/dev-prisma-ui-on-demand.md): `make prisma-ui-enable`, `make prisma-ui-disable`, `make prisma-ui-status`. It uses local HTTPS (default `https://localhost:5555/`).
+Starts trusted stopped containers only. It does **not** re-init Vault, recreate volumes, or redeploy secrets.
 
-Useful commands: `make health` (read-only health/diagnostics), `make check-all` (read-only readiness), `make plan` (resource inventory), `make acceptance` (three non-destructive repeated-start checks on an already healthy VM). Do not use raw `docker compose up`, `make down` or `make clean` to troubleshoot the trusted runtime.
+| After | Command |
+|-------|---------|
+| Reboot / sealed Vault | `make recover` (interactive Shamir shares — never paste shares in chat/Git/args) |
+| Health check | `make health` · `make check-all` |
+| Demo users | `make demo-seed` · `make demo-seed-status` |
 
-**New to the project?** [Team quick start — Vault](docs/dev-team-quickstart.md) (short version) · [Developer commands](COMMANDS.md) (command reference).
+Optional UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md) · [Prisma Studio](docs/dev-prisma-ui-on-demand.md) (`make vault-ui-*` / `make prisma-ui-*`).
 
-**Operator documentation:** [Development onboarding and operational commands](docs/dev-getting-started.md). For details see [reboot recovery](docs/dev-reboot-recovery.md), [health report](docs/dev-health-report.md), [idempotency acceptance](docs/dev-startup-idempotency.md), and [final acceptance checklist](docs/dev-final-acceptance.md).
+### Tests & CI
 
-For user-interaction demonstrations, use [demo user data seeding](docs/dev-demo-user-seeding.md): `make demo-seed` and `make demo-seed-status`. The dataset is created explicitly over the local HTTPS application API, independently of Demo Lab.
+| Command | Purpose |
+|---------|---------|
+| `make test` | Isolated automated regression |
+| `make test-plan` | Suite inventory |
+| `make test-live` | Checks an **already deployed** runtime (does not deploy this checkout) |
+
+GitHub Actions: required **`Unified / quality gate`**. Details: [unified-test-runner](docs/development/unified-test-runner.md) · [ci-pipeline](docs/architecture/ci-pipeline.md).
+
+### Monitoring
+
+Prometheus + Grafana ship with the guarded stack. Grafana: application origin + `/grafana/`.  
+Docs: [dev-monitoring](docs/dev-monitoring.md) · [prometheus readiness](docs/dev-prometheus-readiness.md).
+
+### More operator docs
+
+| Doc | Link |
+|-----|------|
+| Team quick start | [`docs/dev-team-quickstart.md`](docs/dev-team-quickstart.md) |
+| Command reference | [`COMMANDS.md`](COMMANDS.md) |
+| Full onboarding | [`docs/dev-getting-started.md`](docs/dev-getting-started.md) |
+| Reboot / health / acceptance | [`docs/dev-reboot-recovery.md`](docs/dev-reboot-recovery.md) · [`docs/dev-health-report.md`](docs/dev-health-report.md) · [`docs/dev-final-acceptance.md`](docs/dev-final-acceptance.md) |
+| Config migration | [`docs/development/env-configuration.md`](docs/development/env-configuration.md) |
