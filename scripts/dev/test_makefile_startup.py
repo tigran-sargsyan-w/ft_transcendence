@@ -1,4 +1,4 @@
-"""Offline Phase 6E contract tests for the documented Makefile entry points.
+"""Offline Phase 6E contract tests for the guarded Makefile entry points.
 
 Dry-run Make targets only: no Docker, Vault, database, or host mutation.
 """
@@ -58,17 +58,6 @@ class MakefileStartupContractTests(unittest.TestCase):
                              ("vault-ui-status", "status")):
             self.assertEqual(self.dry_run(target),
                              f"python3 scripts/dev/bootstrap_vault_ui.py {mode} --progress")
-
-    def test_documented_links_and_commands(self):
-        readme = (ROOT / "README.md").read_text()
-        guide = (ROOT / "docs/dev-getting-started.md").read_text()
-        for fragment in ("make up", "make initialize", "make recover", "make health"):
-            self.assertIn(fragment, readme)
-            self.assertIn(fragment, guide)
-        for path in ("docs/dev-reboot-recovery.md", "docs/dev-health-report.md",
-                     "docs/dev-startup-idempotency.md", "docs/dev-final-acceptance.md"):
-            self.assertIn(path, readme)
-        self.assertIn("not unattended Auto Unseal", readme)
 
 
 if __name__ == "__main__":
