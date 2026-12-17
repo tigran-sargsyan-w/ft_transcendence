@@ -6,7 +6,6 @@ This document defines the current ownership boundaries for the **Infrastructure 
 
 The goal is to make responsibilities explicit, reduce duplicated work, clarify cross-team dependencies, and make it easier to plan tasks with deadlines so that one person's work does not block another person's progress.
 
-
 ---
 
 ## Product Direction
@@ -18,7 +17,22 @@ The project combines four main engineering areas:
 - **Algorithms / Graph Engine**
 - **Frontend application**
 
-The platform should connect to an infrastructure such as Docker, discover services and dependencies, maintain a live topology, stream infrastructure events, detect incidents and security risks, analyze blast radius and attack paths, and support real-time incident response workflows.
+The platform discovers Docker services and dependencies, maintains a live topology, streams infrastructure observations, analyzes blast radius, attack paths and critical nodes, and supports real-time collaboration on manually created incidents. Automatic incident creation, incident replay and root-cause correlation are not part of the current implementation.
+
+---
+
+## Team roles and governance
+
+The team follows the role definitions in the 42 subject. Product ownership is shared by all four developers; product vision, priorities, backlog and scope are decided collectively, with each member contributing their domain expertise.
+
+| Member | Assigned roles | Scope |
+|---|---|---|
+| Tigran (`tsargsya`) | **Technical Lead / Architect**, **Product Owner (shared)**, **Project Manager**, Developer | Coordinates project-wide architecture, stack, engineering standards, critical integration decisions, planning, deadlines and blockers; leads infrastructure, security and DevOps |
+| Nathan (`nagaudey`) | **Backend Lead**, **Product Owner (shared)**, Developer | Leads application backend, APIs, persistence and real-time systems |
+| Camille (`cafabre`) | **Graph Engine Lead**, **Product Owner (shared)**, Developer | Leads graph-analysis service, algorithms and analysis contracts |
+| Pierre-Antoine (`prigaudi`) | **Frontend Lead**, **Product Owner (shared)**, Developer | Leads frontend architecture, UI/UX and application integration |
+
+Tigran coordinates project-wide technical direction and project management with the domain leads. Each domain lead is accountable for the implementation and technical decisions in their area; changes to cross-domain contracts, priorities or ownership are discussed and agreed by the affected members. All developers participate in implementation, testing, documentation and peer reviews.
 
 ---
 
@@ -52,7 +66,13 @@ The platform should connect to an infrastructure such as Docker, discover servic
 | Vault Agent | Inject secrets into files/config without coupling the app directly to Vault SDK | **Primary** |
 | Container hardening | Least privilege, isolation and infrastructure security controls | **Primary** |
 | Network hardening | Service/network boundaries and infrastructure exposure | **Primary** |
-| Platform / microservices architecture | Infrastructure/service boundary design | **Shared / Lead focus** |
+| Platform / microservices architecture | Project-wide architecture, stack, service boundaries, integration standards and critical technical reviews, coordinated with domain leads | **Primary (Technical Lead / Architect)** |
+| Project management | Planning, task coordination, progress, deadlines, risks and blockers | **Primary (Project Manager)** |
+| Guarded runtime and deployment | Host setup, first installation, safe start/recovery, refresh and health tooling | **Primary** |
+| Database operational deployment | Vault-backed PostgreSQL provisioning, restricted DB roles and guarded deployment of approved migrations | **Primary / shared migration interface with Nathan** |
+| Monitoring and observability | Prometheus metrics, Grafana dashboards, alerting rules and secured access | **Primary** |
+| CI/CD and unified test runner | GitHub Actions, common regression orchestration and quality gate; component test ownership remains with domain leads | **Primary / shared quality gate** |
+| Demo tooling | Isolated Demo Lab and user-interaction demo seeding for evaluation | **Primary** |
 
 ## Shared interfaces
 
@@ -98,12 +118,12 @@ Collector / backend topology data
 Camille: graph analysis
 ```
 
-## Explicitly outside Tigran's primary ownership
+## Explicitly outside Tigran's primary implementation ownership
 
-The following are not Tigran's main responsibility unless explicitly reassigned later:
+Project-wide technical leadership does not replace domain ownership. The following implementations remain owned by their respective domain leads unless explicitly reassigned:
 
 - application-level login/logout/session logic
-- JWT/session implementation
+- application session-token implementation
 - current-user endpoint
 - NestJS Socket.IO gateway internals
 - graph algorithms
@@ -124,7 +144,7 @@ The following are not Tigran's main responsibility unless explicitly reassigned 
 | Application authentication | Login/logout/session/current-user flow | **Primary** |
 | Credential verification | Password verification and application auth logic | **Primary** |
 | Prisma runtime integration | Application-side DB integration | **Primary** |
-| Prisma migration deploy | Ensure migrations are applied when required | **Primary** |
+| Prisma schema and migrations | Application data model and migration design; guarded runtime deployment and database grants coordinated with Tigran | **Primary / shared deployment interface** |
 | API response conventions | Global exception filter / interceptor / API format | **Primary** |
 | Socket.IO gateway | Backend real-time gateway | **Primary** |
 | WebSocket auth handshake | Authentication at Socket.IO/Nest level | **Primary** |
@@ -133,7 +153,10 @@ The following are not Tigran's main responsibility unless explicitly reassigned 
 | Reconnect / recovery | Restore correct client state after reconnect | **Primary** |
 | Event ordering | Prevent stale or out-of-order realtime state | **Primary** |
 | Topology construction | Convert normalized infrastructure events into nodes/edges | **Primary** |
-| Incident response room | Realtime coordination, timeline, runbooks and collaboration backend | **Primary** |
+| Incident response room | Manual incident creation, state, timeline, notes, versioned updates and real-time coordination | **Primary** |
+| OAuth 2.0 and 2FA | Application-side GitHub OAuth and two-factor authentication workflows | **Primary** |
+| User management and social APIs | Profiles, avatars, friends, presence, direct messaging and advanced user search | **Primary** |
+| Graph analyses gateway | Validate requests, call Graph Engine and deliver results through Nest APIs | **Primary** |
 
 ## Shared interfaces
 
@@ -160,7 +183,12 @@ analysis results
 Nathan: backend orchestration / realtime delivery
 ```
 
-Nathan owns topology construction; Camille's Python service should remain analysis-focused.
+Nathan owns topology construction; Camille's Python service remains analysis-focused.
+
+### With Pierre-Antoine
+
+- agree REST and Socket.IO contracts for application screens, auth, topology, analysis results, user interactions and incidents
+- coordinate frontend integration, error handling and multi-client behavior
 
 ---
 
@@ -177,6 +205,7 @@ Nathan owns topology construction; Camille's Python service should remain analys
 | Critical-node analysis | Ranking / detection of critical infrastructure nodes | **Primary** |
 | Graph-analysis contracts | Analysis input/output structures together with backend | **Shared / Lead focus** |
 | Analyses FE wiring | Client/UI hooks that call Nest analyses and show results | **Shared with Pierre-Antoine** |
+| Graph Engine quality | Algorithm tests, fixtures and service-level regression checks | **Primary** |
 
 ## Shared interfaces
 
@@ -231,7 +260,7 @@ Nathan owns topology construction; Camille's Python service should remain analys
 
 Some features intentionally span multiple domains and should not be treated as belonging entirely to one person.
 
-## Security Risk Map
+## Topology risk and graph analysis
 
 | Part | Owner |
 |---|---|
@@ -257,7 +286,7 @@ Nathan
 Realtime result delivery
         ↓
 Pierre-Antoine (+ Camille for analyses)
-Risk-map / topology visualization
+Topology visualization and analysis overlays
 ```
 
 ---
@@ -279,7 +308,7 @@ Risk-map / topology visualization
 
 | Part | Owner |
 |---|---|
-| Infrastructure incident event | **Tigran / Nathan interface** |
+| Infrastructure topology / failure observations | **Tigran (Collector) / Nathan (topology)** |
 | Incident state/orchestration | **Nathan** |
 | Blast-radius computation | **Camille** |
 | Result delivery | **Nathan** |
@@ -295,30 +324,29 @@ Risk-map / topology visualization
 | Timeline/event synchronization | **Nathan** |
 | Collaboration state | **Nathan** |
 | Frontend UI | **Pierre-Antoine** |
-| Infrastructure events feeding timeline | **Tigran** |
+| Infrastructure observations used to assess incident | **Tigran** (Collector) · **Nathan** (topology) |
+
+Incidents are created manually. Infrastructure/topology updates do not automatically create incident timeline entries; timeline events come from supported incident actions and notes.
 
 ---
 
-# 5. Still open / lightly owned
+# 5. Future scope and shared responsibilities
 
-Most product surfaces now have a primary owner. What remains is either out of scope for the claimed modules, future work, or intentionally shared.
+Implemented capabilities are assigned in the domain ownership tables above. The items below are either outside the current claimed module scope, future work, or intentionally shared.
 
 | Area | Current status | Notes |
 |---|---|---|
 | Organization / Workspace system | **Unassigned / Future** | Not part of the current claimed module set |
 | RBAC / Advanced Permissions | **Unassigned / Future** | Not claimed as a Major permissions module |
-| User profile backend | **Nathan** (API) · **Pierre-Antoine** (UI) | Delivered in user-management track |
-| Chat / Friends / User Interactions | **Nathan** (API/realtime) · **Pierre-Antoine** (UI) | Delivered |
 | Incident Replay | **Unassigned / Future** | Nice-to-have beyond current incident room |
 | Replay event storage | **Unassigned / Future** | Tied to replay |
 | Incident detection engine | **Unassigned / Future** | Manual / demo-driven incidents today |
 | Event correlation / root cause | **Unassigned / Future** | Could extend graph/analysis work |
-| Metrics / monitoring | **Tigran** | Prometheus + Grafana delivered |
-| Shared contracts | **Shared** | Docs + TypeScript types owned per surface (Nest / FE) |
-| CI/CD | **Tigran** (pipeline) · **Shared** quality gate | GitHub Actions / unified tests |
+| Shared product ownership | **All four members** | Product vision, backlog, priorities and scope |
+| Shared contracts | **Shared** | REST, Socket.IO and graph-analysis contracts owned by the relevant domain leads |
+| CI quality gate | **Shared** | Tigran owns pipeline orchestration; each domain lead owns relevant component checks |
 | Cross-service integration testing | **Shared** | Collector ↔ Nest, Nest ↔ Graph Engine, WAF ↔ Socket.IO |
 | Notifications | **Unassigned / Future** | Possible bonus |
-| Domain DB models | **Nathan** (Prisma domains in use) | Incidents, users, sessions, etc. |
 
 ---
 
@@ -335,7 +363,7 @@ normalized infrastructure events
 Nathan
 NestJS ingestion + topology state
      ↓
-     ├──────────────→ Socket.IO → Frontend
+     ├──────────────→ Socket.IO → Pierre-Antoine / Frontend
      │
      └──────────────→ Camille Graph Engine
                            ↓
@@ -343,7 +371,7 @@ NestJS ingestion + topology state
                            ↓
                         Nathan
                            ↓
-                        Frontend
+                        Pierre-Antoine / Frontend
 ```
 
 Infrastructure entry path:
@@ -415,13 +443,16 @@ The important rule is:
 4. **Keep the Python graph engine analysis-only.**  
    Topology state construction remains in the backend; the graph engine consumes topology snapshots and returns analysis.
 
-5. **Do not over-expand the POC.**  
-   The current goal is to prove the core end-to-end flow first, then harden and extend it.
+5. **Protect the agreed project and evaluation scope.**  
+   Prioritize complete, verifiable features and claimed modules; agree product scope changes collectively before extending the project.
 
 6. **Unassigned work should stay visibly unassigned until the team agrees.**  
    Do not silently assume ownership based only on technical proximity.
 
-7. **Revisit this document when ownership shifts again.**  
+7. **Keep project-wide and domain responsibilities distinct.**  
+   The Technical Lead / Architect coordinates project-wide decisions with domain leads; the Project Manager coordinates delivery, and the shared Product Owners decide product priorities together.
+
+8. **Revisit this document when ownership shifts again.**  
    Prefer coherent verticals (infra / backend / graph engine / frontend) over scattering the same surface across everyone.
 
 ---
@@ -429,7 +460,11 @@ The important rule is:
 # 9. Current High-Level Team Split
 
 ```text
+ALL FOUR MEMBERS
+Shared Product Ownership / Developers
+
 TIGRAN
+Technical Lead / Architect · Project Manager
 Security / Infrastructure / DevSecOps
 │
 ├── Docker Collector
@@ -440,10 +475,12 @@ Security / Infrastructure / DevSecOps
 ├── Vault / secrets
 ├── monitoring (Prometheus / Grafana)
 ├── container/network hardening
-├── CI / guarded startup
-└── platform architecture
+├── CI / guarded startup / demo tooling
+├── project-wide architecture / technical integration
+└── planning / coordination / blockers
 
 NATHAN
+Backend Lead · Shared Product Owner
 Application Backend / Real-Time Systems
 │
 ├── NestJS backend
@@ -460,6 +497,7 @@ Application Backend / Real-Time Systems
 └── incident response backend
 
 CAMILLE
+Graph Engine Lead · Shared Product Owner
 Graph Engine & Analyses
 │
 ├── Python graph engine
@@ -470,6 +508,7 @@ Graph Engine & Analyses
 └── analyses FE wiring (shared with Pierre-Antoine)
 
 PIERRE-ANTOINE
+Frontend Lead · Shared Product Owner
 Frontend application
 │
 ├── React frontend

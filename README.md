@@ -166,14 +166,14 @@ All generated output was **reviewed, tested, and adapted** by the team member wh
 
 ## Team Information
 
-All four members are **Developers**. On a 4-person team, PO / PM / Tech Lead are shared rather than full-time titles: we use them to cover product decisions, coordination, and technical direction, while day-to-day work follows technical ownership (see [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md)).
+All four members are **Developers** and share the **Product Owner** role: the team collectively defines the product vision, feature priorities, and scope. Tigran coordinates project-wide architecture, technical standards and cross-team integration as **Technical Lead / Architect**, and planning, progress and blockers as **Project Manager**. Each domain lead owns decisions and delivery within their assigned engineering area, with cross-team interfaces agreed together (see [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md)).
 
 | Login | Name | Role(s) | Responsibilities |
 |-------|------|---------|------------------|
-| `tsargsya` | Tigran | **PO**, **PM**, Developer | Product vision and priorities; facilitates planning and unblocks the team; security / infra / DevOps (Collector, Nginx + WAF, Vault, monitoring, guarded startup) |
-| `nagaudey` | Nathan | **PO**, Developer | Shares product calls with Tigran; NestJS backend, auth/sessions, realtime topology, analyses gateway, incidents |
-| `cafabre` | Camille | **PM**, Developer | Helps track progress and sync; Graph Engine (blast radius, attack paths, critical nodes), analysis contracts, FE wiring for analyses |
-| `prigaudi` | Pierre-Antoine | **Tech Lead**, Developer | Frontend architecture and review bar; React UI (dashboard, topology, user flows), design system consistency |
+| `tsargsya` | Tigran | **Technical Lead / Architect**, **Product Owner (shared)**, **Project Manager**, Developer | Project-wide technical architecture, stack and engineering standards; planning, coordination, risks and blockers; security / infra / DevOps (Collector, Nginx + WAF, Vault, monitoring, CI/CD and guarded startup) |
+| `nagaudey` | Nathan | **Backend Lead**, **Product Owner (shared)**, Developer | Leads NestJS backend architecture and implementation; auth/sessions, realtime topology, analyses gateway, incidents, user and messaging services |
+| `cafabre` | Camille | **Graph Engine Lead**, **Product Owner (shared)**, Developer | Leads Graph Engine architecture and implementation (blast radius, attack paths, critical nodes), analysis contracts and integration of analysis results with the frontend |
+| `prigaudi` | Pierre-Antoine | **Frontend Lead**, **Product Owner (shared)**, Developer | Leads frontend architecture and quality; React UI (dashboard, topology, incidents, user flows), design system and backend integration |
 
 ## Project Management
 
@@ -184,7 +184,7 @@ All four members are **Developers**. On a 4-person team, PO / PM / Tech Lead are
 | Communication | Discord day-to-day; occasional in-person sessions at school (kickoff, when Pierre-Antoine joined, end / integration) |
 | Cadence | No fixed weekly slot — short Discord check-ins roughly every 3–4 days, plus ad-hoc pings when blocked |
 
-Work is split by ownership in the responsibility matrix: infra (Tigran), Nest/realtime (Nathan), Graph Engine (Camille), frontend app (Pierre-Antoine), with explicit hand-offs at the Nest ↔ engine and Nest ↔ UI boundaries.
+Product decisions are shared by all four members. Tigran coordinates project-wide planning and technical integration; day-to-day engineering work is split by ownership in the responsibility matrix: infra (Tigran), Nest/realtime (Nathan), Graph Engine (Camille), frontend app (Pierre-Antoine), with explicit hand-offs at the Collector ↔ Nest, Nest ↔ engine and Nest ↔ UI boundaries.
 
 ## Technical Stack
 
@@ -332,7 +332,7 @@ Primary claim for grading: **18 pts** (+ custom majors above as modules of choic
 
 ## Individual Contributions
 
-- **`tsargsya` (Tigran)** — Infra and security vertical: Collector, Docker proxy, Nginx/HTTPS/WAF, Vault, monitoring, guarded startup/`make` tooling; shared PO/PM coordination.
-- **`nagaudey` (Nathan)** — NestJS backend: auth/sessions, OAuth/2FA, topology construction, Socket.IO, analyses gateway, incidents APIs, user/friends/messaging backends; shared PO.
-- **`cafabre` (Camille)** — Graph Engine (FastAPI/NetworkX): blast radius, attack paths, critical nodes, contracts/fixtures/CI; early FE auth/React Flow bootstrap and analyses wiring; shared PM.
-- **`prigaudi` (Pierre-Antoine)** — Frontend Tech Lead: React app (dashboard, topology, incidents, social UI), design-system consistency, integration of Nest realtime and analysis results.
+- **`tsargsya` (Tigran)** — Infra and security vertical: Collector, Docker proxy, Nginx/HTTPS/WAF, Vault, monitoring, guarded startup/`make` tooling; project-wide Technical Lead / Architect and Project Manager; shared Product Owner.
+- **`nagaudey` (Nathan)** — NestJS backend: auth/sessions, OAuth/2FA, topology construction, Socket.IO, analyses gateway, incidents APIs, user/friends/messaging backends; Backend Lead and shared Product Owner.
+- **`cafabre` (Camille)** — Graph Engine (FastAPI/NetworkX): blast radius, attack paths, critical nodes, contracts/fixtures/CI; early FE auth/React Flow bootstrap and analyses wiring; Graph Engine Lead and shared Product Owner.
+- **`prigaudi` (Pierre-Antoine)** — Frontend Lead: React app (dashboard, topology, incidents, social UI), design-system consistency, integration of Nest realtime and analysis results; shared Product Owner.
