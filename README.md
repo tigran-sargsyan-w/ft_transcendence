@@ -364,42 +364,71 @@ Timestamp columns use PostgreSQL `TIMESTAMP(3)`. Composite unique constraints ar
 
 ## Modules
 
-Subject v21.2: **Major = 2 pts**, **Minor = 1 pt**. Minimum to pass modules: **14**. Extra modules beyond 14 count as bonus (cap **+5** → **19** max counted).
+Subject v21.2: **Major = 2 pts**, **Minor = 1 pt**. The mandatory minimum is **14 points**, with up to **5 additional bonus points** (19 credited points maximum). The primary selection follows the team's internal module validation of 10 December 2026. Internal validation is not an official evaluation result: every claimed module must be demonstrated and accepted by the evaluators.
 
-### Claimed for evaluation (18 pts)
+### Primary modules (19 pts)
 
-| Module (subject) | Type | Pts | Lead(s) | How it shows up in IIP |
-|------------------|------|-----|---------|-------------------------|
-| Framework frontend + backend | Major | 2 | `prigaudi`, `nagaudey`, `cafabre` | React + NestJS; early FE shell / React Flow topology foundation (`cafabre`), app UI scale-up (`prigaudi`), Nest API (`nagaudey`) |
-| Real-time features | Major | 2 | `nagaudey` (+ `tsargsya` edge) | Socket.IO topology / live updates through Nginx |
-| User interaction | Major | 2 | `nagaudey`, `prigaudi` | Friends, profiles, direct messaging |
-| Standard user management | Major | 2 | `nagaudey`, `prigaudi` | Profile, avatar, friends, online status |
-| WAF/ModSecurity + HashiCorp Vault | Major | 2 | `tsargsya` | Hardened Nginx CRS + Vault Agent secrets |
-| Monitoring (Prometheus + Grafana) | Major | 2 | `tsargsya` | Metrics + custom Grafana dashboards |
-| Backend as microservices | Major | 2 | `tsargsya`, `nagaudey`, `cafabre` | Isolated services: Collector/proxy (`tsargsya`), Nest (`nagaudey`), Graph Engine (`cafabre`) |
-| ORM | Minor | 1 | `nagaudey` | Prisma + PostgreSQL |
-| Advanced search | Minor | 1 | `nagaudey`, `prigaudi` | User search: filters, sort, pagination |
-| OAuth 2.0 | Minor | 1 | `nagaudey` | Remote auth (e.g. GitHub) on top of email/password |
-| Two-Factor Authentication | Minor | 1 | `nagaudey` | Complete 2FA for users |
+| Subject section | Module | Type | Pts | Contributors and responsibilities | Implementation and evidence |
+|---|---|---|---:|---|---|
+| IV.1 — Web | Framework for frontend and backend | Major | 2 | `cafabre` — initial React and React Flow foundation; `prigaudi` — application UI; `nagaudey` — NestJS backend; `tsargsya` — architecture and integration | React frontend and NestJS API, with [documented service boundaries](docs/architecture/principles.md). |
+| IV.1 — Web | Real-time features | Major | 2 | `nagaudey` — Socket.IO and topology state; `cafabre` — initial graph visualization; `prigaudi` — topology UI; `tsargsya` — secure routing and real-data integration | Live topology and application updates across connected clients, with broadcasting, reconnection and state resynchronization. See [real-time topology](docs/architecture/realtime-topology.md). |
+| IV.1 — Web | User interaction | Major | 2 | `nagaudey` — initial user profile backend; `tsargsya` — user management extension, friendships, UI and direct messaging | Users can exchange persistent private messages, upload avatars (with a default avatar), add friends, see online status and view profiles. See [user management](docs/architecture/user-management-v1.md) and [direct messaging](docs/architecture/direct-messaging-v1.md). |
+| IV.1 — Web | ORM | Minor | 1 | `nagaudey` — initial Prisma schema and persistence; `tsargsya` — schema extensions and migrations | Prisma ORM with PostgreSQL for application data, relations and versioned migrations. |
+| IV.1 — Web | Real-time collaborative features | Minor | 1 | `nagaudey` — incident backend and lifecycle; `prigaudi` — Incident Room UI; `tsargsya` — integration and regression validation | Shared Incident Room with live incident updates, timeline and notes, versioned edits, conflict handling and reconnection. See [Incident Room acceptance](docs/architecture/incident-room-acceptance.md). |
+| IV.1 — Web | Advanced search | Minor | 1 | `tsargsya` | Server-side user search with relationship filters, sorting and pagination, integrated into the frontend. See [advanced search](docs/architecture/advanced-search.md). |
+| IV.3 — User Management | Standard user management and authentication | Major | 2 | `nagaudey` — initial authentication and profile backend; `cafabre` — initial auth UI; `prigaudi` — auth UI redesign; `tsargsya` — security, user management extension, UI and integration | Secure registration, sessions, editable profiles, avatars, friends and online presence. See [authentication](docs/architecture/auth-and-users.md) and [user management acceptance](docs/architecture/user-management-acceptance.md). |
+| IV.3 — User Management | OAuth 2.0 | Minor | 1 | `tsargsya` | GitHub Authorization Code Flow with PKCE, account linking and Vault-backed provider secrets. See [GitHub OAuth](docs/architecture/github-oauth.md). |
+| IV.3 — User Management | Two-Factor Authentication | Minor | 1 | `tsargsya` | TOTP enrollment and verification, single-use recovery codes and second-factor enforcement for password and GitHub logins. See [2FA](docs/architecture/two-factor-authentication.md). |
+| IV.5 — Cybersecurity | Hardened WAF/ModSecurity + HashiCorp Vault | Major | 2 | `tsargsya` | Strict WAF configuration with OWASP CRS, isolated encrypted secret storage, scoped AppRole policies and Vault Agent delivery. See [WAF](docs/development/waf-modsecurity.md) and [secret delivery](docs/architecture/vault-secret-delivery.md). |
+| IV.7 — DevOps | Monitoring with Prometheus and Grafana | Major | 2 | `tsargsya` | Custom Collector exporter for real Demo Lab service health, Prometheus scraping and alerting rules, custom Grafana dashboards and secured access. See [monitoring](docs/dev-monitoring.md). |
+| IV.7 — DevOps | Backend as microservices | Major | 2 | `tsargsya` — service architecture, Collector and infrastructure; `nagaudey` — Nest API; `cafabre` — Graph Engine | Independently scoped Collector, NestJS backend and Python/FastAPI Graph Engine, communicating through defined internal HTTP/JSON interfaces. See [Collector contract](docs/architecture/collector-contract.md) and [Graph Engine contract](docs/architecture/graph-contract.md). |
 
-**Subtotal: 7×Major + 4×Minor = 18** (14 mandatory module pts covered + 4 bonus headroom).
+**Primary total: 7 Major + 5 Minor = 19 points** (14 mandatory + up to 5 bonus, subject to evaluation).
 
-### Modules of choice (extra headroom)
+### Reserve modules (6 potential pts)
 
-| Module | Type | Pts | Lead(s) | Justification |
-|--------|------|-----|---------|---------------|
-| Custom **Graph Analysis Engine** | Major | 2 | `cafabre` (+ `nagaudey` Nest gateway, `prigaudi` UI) | Dedicated Python/FastAPI/NetworkX service: blast radius, attack paths, critical nodes; contract, fixtures, CI; Nest analyses API + topology UI wiring. Central to IIP, not a listed subject module. |
-| Custom **Live Infrastructure Discovery** | Major | 2 | `tsargsya` | Docker Socket Proxy + Collector, normalized events, live topology feed into Nest. Independent infra vertical beyond “just Docker Compose”. |
+These modules are additional candidates, not part of the 19-point primary total. Their eligibility remains conditional on complete demonstrations and, for custom modules, acceptance of the justification below.
 
-### Further modules (implemented; not in the primary tally above)
+| Subject section | Module | Type | Pts | Contributors and responsibilities | Validation status |
+|---|---|---|---:|---|---|---|
+| IV.1 — Web | Custom-made design system | Minor | 1 | `prigaudi` — application design system and reusable UI; `cafabre` — initial frontend foundation | The [UI component directory](frontend/src/components/ui) contains 15 component files, with project-specific [color and typography tokens](frontend/src/index.css) and Lucide icons on a Tailwind/shadcn foundation. Demonstration of at least 10 reusable components and custom design compliance pending. |
+| IV.2 — Accessibility and Internationalization | Additional browser support | Minor | 1 | Team | Full functional validation pending. Chrome and Opera have partial feature-acceptance evidence in the [Incident Room record](docs/architecture/incident-room-acceptance.md); [local HTTPS checks](docs/development/local-https.md) are not full cross-browser acceptance. Before claiming this module, test all features in Chrome and at least two additional browsers, resolve incompatibilities and document any limitations. |
+| IV.10 — Modules of choice | Infrastructure Intelligence & Graph Analysis Engine | Major | 2 | `tsargsya` — Collector, secure Docker access, Demo Lab and real-data integration; `nagaudey` — topology construction and analysis API; `cafabre` — Graph Engine and algorithms; `prigaudi` — analysis UI | Custom module justification provided below; final demonstration and evaluator acceptance pending. |
+| IV.10 — Modules of choice | Infrastructure Automation & Quality Assurance Platform | Major | 2 | `tsargsya` — infrastructure automation, test orchestration, CI and quality gate; all developers — component-level validation | Custom module justification provided below; final demonstration and evaluator acceptance pending. |
 
-| Module | Type | Pts | Lead(s) | Notes |
-|--------|------|-----|---------|--------|
-| Custom design system | Minor | 1 | `prigaudi` | Reusable Tailwind / shadcn components, palette and typography |
-| Real-time collaborative features | Minor | 1 | `nagaudey`, `prigaudi` | Incident room: shared state, live timeline and notes |
-| Additional browser support | Minor | 1 | Team | Chrome is required; Firefox / Safari / Edge validation documented for evaluation |
+### Custom module justification (IV.10)
 
-Primary claim for grading: **18 pts** (+ custom majors above as modules of choice). Extra rows are complete enough to present if the evaluation goes beyond that set.
+#### Infrastructure Intelligence & Graph Analysis Engine — Major (2 pts)
+
+- **Why we chose it:** IIP needs to turn real infrastructure dependencies into actionable information for incident analysis, rather than display a static or manually maintained network diagram.
+- **Technical challenges:** Discovering Docker/Compose resources through restricted read-only access, normalizing lifecycle events, building a consistent dependency topology with stable node identities, synchronizing snapshots and events, and implementing directional graph traversal and criticality scoring. The Graph Engine uses Python, FastAPI and NetworkX to calculate blast radius, attack paths and critical nodes.
+- **Project value:** Users can inspect a live infrastructure topology, evaluate the consequences of a service failure or compromise, and identify critical dependencies before prioritizing incident response. The isolated Demo Lab provides reproducible discovery, failure and recovery scenarios.
+- **Why Major:** The combination of discovery, event reconciliation, topology construction and graph algorithms is a substantive product-specific capability with independently testable logic. The claim covers discovery and analysis, not the WebSocket transport or service decomposition already counted under the real-time and microservices modules. Demo Lab is supporting demonstration evidence, not a separate module.
+
+Evidence: [Collector contract](docs/architecture/collector-contract.md), [topology mapping](docs/architecture/topology-mapping.md), [Graph Engine](services/graph-engine/README.md), [analysis API](docs/architecture/analysis-api.md), and [Demo Lab](demo-lab/README.md).
+
+#### Infrastructure Automation & Quality Assurance Platform — Major (2 pts)
+
+- **Why we chose it:** IIP's interconnected services, secrets, certificates and database state make repeatable startup, safe lifecycle operations and reliable regression validation essential.
+- **Technical challenges:** Implementing guarded initialization and startup, state-aware readiness checks, controlled recovery after reboot, idempotency verification and benchmarking; designing a custom suite registry and test runner with isolated regression environments; generating a CI component matrix from the same registry; validating structured reports and enforcing an aggregate quality gate.
+- **Project value:** Developers and evaluators can use consistent commands to prepare and inspect the runtime, run reproducible component and integration tests, diagnose failures and detect regressions before merging changes.
+- **Why Major:** The claim covers the original orchestration, state-aware safeguards, validation, report integrity and regression enforcement logic as a unified engineering platform. It goes beyond basic Docker Compose deployment, ordinary CI configuration, security, monitoring and microservice decomposition. The GitHub Actions workflow performs continuous integration, not automated deployment. No additional credit is claimed for functionality already counted in the standard modules.
+
+Evidence: [initialization reliability](docs/dev-initialize-reliability.md), [reboot recovery](docs/dev-reboot-recovery.md), [startup idempotency](docs/dev-startup-idempotency.md), [benchmarks](tests/benchmarks/README.md), [Unified Test Runner](docs/development/unified-test-runner.md), and [CI pipeline](docs/architecture/ci-pipeline.md).
+
+### Points summary
+
+| Category | Primary pts | Reserve pts | Potential pts |
+|---|---:|---:|---:|
+| IV.1 — Web | 9 | 1 | 10 |
+| IV.2 — Accessibility and Internationalization | 0 | 1 | 1 |
+| IV.3 — User Management | 4 | 0 | 4 |
+| IV.5 — Cybersecurity | 2 | 0 | 2 |
+| IV.7 — DevOps | 4 | 0 | 4 |
+| IV.10 — Modules of choice | 0 | 4 | 4 |
+| **Total** | **19** | **6** | **25** |
+
+The 25 points represent the potential module inventory, not a grading claim. The maximum credited total remains **19 points**. Reserve modules may be presented for evaluation if their requirements are fully met; custom module credit is conditional on evaluator acceptance without double-counting, and bonus credit requires validation of the mandatory part.
 
 ## Individual Contributions
 
