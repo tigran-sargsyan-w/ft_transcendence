@@ -322,20 +322,45 @@ Timestamp columns use PostgreSQL `TIMESTAMP(3)`. Composite unique constraints ar
 
 ## Features List
 
-| Feature | Who | What it does |
-|---------|-----|----------------|
-| Auth (register / login / logout / session) | `nagaudey`, `prigaudi` (+ early UI `cafabre`) | Email/password sessions; Privacy & Terms pages |
-| OAuth & 2FA | `nagaudey` | Remote login and two-factor protection |
-| User profiles, avatars, friends, presence | `nagaudey`, `prigaudi` | Standard user management + online status |
-| Direct messaging | `nagaudey`, `prigaudi` | Private chat between users |
-| Advanced user search | `nagaudey`, `prigaudi` | Filters, sorting, pagination |
-| Live infrastructure topology | `tsargsya`, `nagaudey`, `prigaudi`, `cafabre` | Collector → Nest graph → React Flow UI |
-| Graph analyses | `cafabre`, `nagaudey`, `prigaudi` | Blast radius, attack paths, critical nodes via Nest |
-| Dashboard | `prigaudi`, `nagaudey` | KPIs / incidents overview on real data |
-| Incident room | `nagaudey`, `prigaudi` | Incidents, timeline, notes, live updates |
-| Hardened HTTPS edge + secrets | `tsargsya` | Nginx, WAF/CRS, Vault Agent delivery |
-| Monitoring | `tsargsya` | Prometheus metrics + Grafana dashboards |
-| Guarded one-command runtime | `tsargsya` | `make initialize` / `make up` on Ubuntu VM |
+### Application features
+
+| Feature | Contributors and responsibilities | Description |
+|---|---|---|
+| Authentication | `nagaudey` — backend authentication; `cafabre` — initial auth UI; `prigaudi` — frontend redesign; `tsargsya` — security and validation improvements | Secure registration, login, logout and session management. |
+| GitHub OAuth 2.0 | `tsargsya` | GitHub authentication, account linking and Vault-backed secret provisioning. |
+| Two-Factor Authentication | `tsargsya` | TOTP enrollment, verification, recovery codes and integration with authentication flows. |
+| User management | `nagaudey` — initial user profile backend; `tsargsya` — backend extension, UI implementation and integration | Editable profiles, avatars, public profiles, friendships and online presence. |
+| Direct messaging | `tsargsya` | Persistent private messaging, real-time delivery, conversation history and access control. |
+| Advanced user search | `tsargsya` | Server-side filtering, sorting and pagination integrated into the frontend. |
+| Live infrastructure discovery | `tsargsya` — Collector and Docker access; `nagaudey` — backend topology construction | Automatic Docker service and dependency discovery with continuous infrastructure updates. |
+| Real-time topology | `nagaudey` — Socket.IO and topology state; `cafabre` — initial visualization; `prigaudi` — topology UI; `tsargsya` — real-data integration | Interactive infrastructure graph, live service health, dependency visualization and reconnection handling. |
+| Graph analyses | `cafabre` — Graph Engine and algorithms; `nagaudey` — backend analysis API; `prigaudi` — analysis UI; `tsargsya` — real-data integration | Blast radius, attack paths and critical-node analysis. |
+| Dashboard | `prigaudi` — UI implementation; `nagaudey` and `cafabre` — underlying data services; `tsargsya` — real-data integration | Live infrastructure health, incident statistics, critical services and online users. |
+| Incident Room | `nagaudey` — backend and lifecycle; `prigaudi` — UI implementation; `tsargsya` — integration and regression validation | Manual incident creation, severity and status management, commander assignment, timeline, notes and live collaboration. |
+| UI and navigation | `prigaudi` — application layout and design system; `cafabre` — initial frontend foundation; `tsargsya` — integration and structural refactoring | Reusable interface components, responsive navigation and authenticated application routes. |
+| Privacy Policy & Terms of Service | `nagaudey` — initial implementation; `tsargsya` — content updates and navigation improvements | Accessible legal pages reflecting the implemented application functionality. |
+
+### Security and infrastructure
+
+| Feature | Contributors | Description |
+|---|---|---|
+| HTTPS and reverse proxy | `tsargsya` | Nginx, TLS configuration, certificate trust and secure routing. |
+| WAF / ModSecurity | `tsargsya` | OWASP CRS integration, request filtering, security hardening and WebSocket compatibility. |
+| Vault secret management | `tsargsya` | Isolated secret storage, AppRole policies and Vault Agent delivery. |
+| Infrastructure isolation | `tsargsya` | Restricted Docker access, network segmentation and container hardening. |
+| Monitoring and alerting | `tsargsya` | Prometheus metrics, custom Grafana dashboards, alerting rules and secured access. |
+
+### Development and evaluation tooling
+
+| Feature | Contributors | Description |
+|---|---|---|
+| Guarded deployment | `tsargsya` | Automated initialization, daily startup, reboot recovery and controlled runtime refresh. |
+| Health diagnostics | `tsargsya` | Readiness verification, resource inspection and startup idempotency checks. |
+| Isolated Demo Lab | `tsargsya` | Reproducible infrastructure failure, discovery and recovery scenarios using disposable Docker workloads. |
+| Demo User Data Seeding | `tsargsya` | Reproducible synthetic accounts, avatars, friendships and messaging history for evaluation. |
+| Unified Test Runner | `tsargsya` — orchestration; all developers — component-level tests | Isolated automated regression testing through a single command. |
+| CI/CD | `tsargsya` — pipeline and quality gate; all developers — component validation | Parallel GitHub Actions checks, automated regression reports and merge quality gate. |
+| Optional administrative interfaces | `tsargsya` | On-demand, secured Vault Web UI and Prisma Studio access. |
 
 ## Modules
 
