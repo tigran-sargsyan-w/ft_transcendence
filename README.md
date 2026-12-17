@@ -432,7 +432,84 @@ The 25 points represent the potential module inventory, not a grading claim. The
 
 ## Individual Contributions
 
-- **`tsargsya` (Tigran)** — Infra and security vertical: Collector, Docker proxy, Nginx/HTTPS/WAF, Vault, monitoring, guarded startup/`make` tooling; project-wide Technical Lead / Architect and Project Manager; shared Product Owner.
-- **`nagaudey` (Nathan)** — NestJS backend: auth/sessions, OAuth/2FA, topology construction, Socket.IO, analyses gateway, incidents APIs, user/friends/messaging backends; Backend Lead and shared Product Owner.
-- **`cafabre` (Camille)** — Graph Engine (FastAPI/NetworkX): blast radius, attack paths, critical nodes, contracts/fixtures/CI; early FE auth/React Flow bootstrap and analyses wiring; Graph Engine Lead and shared Product Owner.
-- **`prigaudi` (Pierre-Antoine)** — Frontend Lead: React app (dashboard, topology, incidents, social UI), design-system consistency, integration of Nest realtime and analysis results; shared Product Owner.
+### Tigran — `tsargsya`
+
+**Roles:** Technical Lead / Architect, Product Owner (shared), Project Manager, Developer.
+
+**Technical Contributions:**
+
+- Project-wide architecture, technical decisions, engineering standards, team coordination and cross-component integration.
+- Docker infrastructure, Collector, restricted Docker Socket Proxy, live infrastructure discovery and the isolated Demo Lab.
+- Nginx, HTTPS, ModSecurity/WAF, HashiCorp Vault and infrastructure security hardening.
+- Prometheus monitoring, custom Grafana dashboards and alerting rules.
+- Automated infrastructure initialization, lifecycle management, readiness checks, recovery, idempotency verification and benchmarking.
+- Standard User Management backend and frontend, direct messaging, advanced search, GitHub OAuth 2.0 and Two-Factor Authentication.
+- Live-data integration for the topology, graph analyses, dashboard and Incident Room.
+- Unified Test Runner, isolated regression environments, dynamic CI matrix, automated quality gate, demo user data seeding and evaluation tooling.
+
+**Challenges and Solutions:**
+
+- Secured communication between services through restricted network access, TLS and isolated Vault secret delivery.
+- Made infrastructure operations and regression validation reproducible through guarded startup, state-aware checks, automated idempotency verification and structured test reports.
+- Integrated live backend data into the application interfaces, including synchronization, reconnection, stale-result handling and concurrent updates.
+
+### Nathan — `nagaudey`
+
+**Roles:** Backend Lead, Product Owner (shared), Developer.
+
+**Technical Contributions:**
+
+- NestJS backend architecture, API conventions and error handling.
+- Initial authentication, session management and user profile implementation.
+- PostgreSQL persistence and initial Prisma database schema.
+- Collector integration, dynamic topology construction and infrastructure state management.
+- Authenticated Socket.IO gateway and real-time topology broadcasting.
+- Graph Engine integration through the backend analyses API.
+- Incident lifecycle management, incident APIs, timeline, notes and real-time incident collaboration.
+- Backend unit and integration testing, API contracts and technical documentation.
+
+**Challenges and Solutions:**
+
+- Maintained consistent infrastructure state through snapshot and event synchronization, authenticated real-time communication and state resynchronization.
+- Prevented conflicting incident updates through optimistic locking and version-controlled requests.
+- Ensured reliable graph analysis responses through revision validation and analysis freshness indicators.
+
+### Camille — `cafabre`
+
+**Roles:** Graph Engine Lead, Product Owner (shared), Developer.
+
+**Technical Contributions:**
+
+- Architecture and implementation of the Python/FastAPI Graph Engine.
+- Blast Radius, Attack Paths and Critical Nodes algorithms using NetworkX.
+- Graph traversal policies, dependency analysis and criticality scoring.
+- Graph Engine API contracts, reusable topology fixtures and reference analysis results.
+- Containerization, automated testing and initial Graph Engine CI integration.
+- Initial React authentication interface and React Flow topology visualization.
+- Graph analysis integration guidelines and technical documentation.
+
+**Challenges and Solutions:**
+
+- Handled infrastructure graphs containing different dependency types through analysis-specific edge selection and traversal directions.
+- Improved critical-node ranking through weighted betweenness centrality and transitive dependency analysis.
+- Validated algorithm behavior using mixed-topology, cyclic and multi-seed test fixtures.
+
+### Pierre-Antoine — `prigaudi`
+
+**Roles:** Frontend Lead, Product Owner (shared), Developer.
+
+**Technical Contributions:**
+
+- React frontend architecture, application layout and navigation.
+- Homepage and authentication interface redesign.
+- Custom design system, reusable UI components, typography and visual styling.
+- Dashboard interface, infrastructure statistics and health visualization.
+- Interactive topology visualization, service details and dependency representation.
+- Incident list and Incident Room interfaces, including timeline, severity indicators and impact visualization.
+- Frontend API client foundations and responsive interface design.
+
+**Challenges and Solutions:**
+
+- Improved interface consistency through reusable components and shared design conventions.
+- Simplified complex infrastructure visualization through automatic graph layout, synchronized graph and service-list selection, and touch-friendly interactions.
+- Designed integration-ready frontend components with data-driven interfaces and clear separation between presentation and data.
