@@ -161,8 +161,17 @@ Optional local administrative UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md
 
 ### AI usage
 
-AI assistants were used to speed up understanding new concepts, languages and teammates’ code, as well as drafting (docs, boilerplate, refactors) and exploring APIs/errors.  
-All generated output was **reviewed, tested, and adapted** by the team member who owned that area.
+AI assistants, including ChatGPT, were used as development aids for learning, planning, drafting code and documentation, reviewing changes, and debugging. Examples of their use in this project include:
+
+| Part of the project | How AI was used |
+|---------------------|-----------------|
+| Product and architecture planning | Compare technical alternatives for React, NestJS, PostgreSQL/Prisma and Docker Compose, explore service boundaries and document architecture decisions. |
+| Infrastructure and security (`infra/`, `scripts/dev/`) | Explore Docker access and isolation, Vault secret delivery and recovery, Nginx/HTTPS and WAF integration; investigate configuration and startup failures, draft implementation changes and review failure scenarios. |
+| Application integration (`backend/`, `frontend/`) | Understand existing code and service/API contracts, explore framework behavior and error messages, suggest implementation and refactoring approaches, and assist with code review. |
+| Automated testing and CI (`scripts/testing/`, `scripts/dev/`, `.github/workflows/`) | Identify regression cases, interpret failing checks, draft or refine tests, and troubleshoot CI issues. For example, isolate Makefile startup contract checks from README wording so documentation edits do not create false functional regressions. |
+| Documentation (`README.md`, `docs/`) | Draft and refine technical guides, setup and recovery instructions, review descriptions against implementation, and check the README against the 42 subject requirements. |
+
+AI-generated suggestions and drafts were reviewed and adapted by the responsible developers, with applicable changes checked against repository contracts and validated through targeted, automated or manual tests. The team remains responsible for every decision and submitted change, and each member must be able to explain their implementation during evaluation. AI assistance in development is not a claimed runtime AI module.
 
 ## Team Information
 
