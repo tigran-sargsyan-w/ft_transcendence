@@ -203,76 +203,122 @@ Major decisions are recorded under [`docs/adr/`](docs/adr/) and [`docs/architect
 
 ## Database Schema
 
-PostgreSQL via Prisma. Source of truth: [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma).  
-Live Docker topology is **not** persisted here — Nest keeps it in memory from the Collector and feeds the Graph Engine over HTTP.
+IIP uses PostgreSQL via Prisma. The source of truth is [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma), with the corresponding SQL constraints in [`backend/prisma/migrations/`](backend/prisma/migrations/). The ER diagram uses Prisma model and field names, PostgreSQL column types, and the actual PK, FK and single-column unique (UK) constraints.
+
+Live Docker topology is **not** persisted here: Nest maintains it in memory from the Collector and sends snapshots to the Graph Engine over HTTP. Incidents persist their selected origin nodes and opening topology epoch/revision, not the full topology.
 
 ```mermaid
 erDiagram
   direction LR
 
-  User {
-    string id PK
-    string email
-    string displayName
-  }
-
-  User ||--o{ Session : has
-  User ||--o{ OAuthIdentity : links
-  User ||--o| TwoFactorCredential : enables
+  User ||..o{ Session : has
+  User ||..o{ OAuthIdentity : links
+  User ||..o| TwoFactorCredential : enables
+  TwoFactorCredential ||..o{ TwoFactorRecoveryCode : has
   User ||--o| UserAvatar : has
-  User ||--o{ Friendship : pairs
-  User ||--o{ DirectMessage : sends
-  User ||--o{ Incident : creates
-  User ||--o{ IncidentEvent : acts
+  User ||..o{ Friendship : low_member
+  User ||..o{ Friendship : high_member
+  User ||..o{ Friendship : requests
+  User ||..o{ DirectMessage : sends
+  User ||..o{ DirectMessage : receives
+  User ||..o{ Incident : creates
+  User ||..o{ Incident : commands
+  Incident ||..o{ IncidentEvent : timeline
+  User ||..o{ IncidentEvent : acts
 
-  TwoFactorCredential ||--o{ TwoFactorRecoveryCode : has
-  Incident ||--o{ IncidentEvent : timeline
-  User ||--o{ Incident : commands
-
+  User {
+    uuid id PK
+    text email UK
+    text passwordHash "nullable"
+    text displayName
+    text avatarUrl "nullable"
+    timestamp createdAt
+    timestamp updatedAt
+  }
   Session {
-    string id PK
-    string userId FK
+    uuid id PK
+    uuid userId FK
+    text tokenHash UK
+    timestamp createdAt
+    timestamp expiresAt
   }
   OAuthIdentity {
-    string id PK
-    string userId FK
+    uuid id PK
+    uuid userId FK
+    text provider
+    text providerUserId
+    timestamp createdAt
   }
   TwoFactorCredential {
-    string id PK
-    string userId FK
+    uuid id PK
+    uuid userId FK, UK
+    text encryptedSecret
+    integer lastUsedStep
+    timestamp enabledAt
   }
   TwoFactorRecoveryCode {
-    string selector PK
-    string credentialId FK
+    text selector PK
+    uuid credentialId FK
+    text codeHash
   }
   UserAvatar {
-    string userId PK
+    uuid userId PK, FK
+    bytea data
+    varchar mimeType "max 32 characters"
+    timestamp updatedAt
   }
   Friendship {
-    string id PK
-    string status
+    uuid id PK
+    uuid userLowId FK
+    uuid userHighId FK
+    uuid requestedById FK
+    text status
+    timestamp createdAt
+    timestamp acceptedAt "nullable"
   }
   DirectMessage {
-    string id PK
-    string senderId FK
+    uuid id PK
+    uuid senderId FK
+    uuid recipientId FK
+    uuid clientMessageId
+    varchar content "max 2000 characters"
+    timestamp createdAt
   }
   Incident {
-    string id PK
-    string status
-    int version
+    uuid id PK
+    text environmentId
+    text title
+    text severity
+    text status
+    text[] seedNodeIds
+    uuid createdById FK
+    uuid commanderId FK
+    text openedAtEpoch
+    integer openedAtRevision
+    integer version
+    timestamp createdAt
+    timestamp updatedAt
   }
   IncidentEvent {
-    string id PK
-    string incidentId FK
-    string type
+    uuid id PK
+    integer seq "autoincrement"
+    uuid incidentId FK
+    integer version
+    text type
+    uuid actorId FK
+    jsonb data
+    timestamp createdAt
   }
 ```
 
-| Area | Tables | Notes |
-|------|--------|--------|
-| Auth | `users`, `sessions`, `oauth_identities`, `two_factor_*` | Opaque session cookie; OAuth + 2FA optional |
-| Social | `friendships`, `direct_messages`, `user_avatars` | Pair-ordered friendships; DM history |
-| Incidents | `incidents`, `incident_events` | Optimistic locking (`version`); append-only timeline |
+| Area | PostgreSQL tables | Purpose and key constraints |
+|------|-------------------|-----------------------------|
+| Identity and sessions | `users`, `sessions`, `oauth_identities` | Unique email and session token hash; external identities are unique by `(provider, providerUserId)` and `(userId, provider)`; the raw session token is not stored. |
+| Two-factor authentication | `two_factor_credentials`, `two_factor_recovery_codes` | At most one enrolled credential per user; multiple recovery codes per credential; encrypted TOTP secret and hashed recovery-code verifier. |
+| Social | `friendships`, `direct_messages`, `user_avatars` | Canonical friendship pair `(userLowId, userHighId)` is unique; the requester is one member of the pair. Direct messages use unique `(senderId, clientMessageId)` for idempotency. Avatar bytes are stored separately from the user row. |
+| Incidents | `incidents`, `incident_events` | Separate creator and commander relations; optimistic locking via `version`; append-only incident timeline ordered by `seq`, with recorded actor and JSON event data. |
+
+Timestamp columns use PostgreSQL `TIMESTAMP(3)`. Composite unique constraints are listed in the table rather than marking their individual columns as independently unique. Additional indexes, referential actions and CHECK constraints are defined in the Prisma schema and SQL migrations.
 
 ## Features List
 
