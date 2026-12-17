@@ -14,47 +14,88 @@ Deep specs live under [`docs/`](docs/). This README is the entry point for evalu
 
 ## Instructions
 
-Target runtime: **native Ubuntu Linux VM** (school submission). Prefer the guarded `make` entry points — **do not** use raw `docker compose up` for the trusted stack.
+Run commands from the repository root on a **native Ubuntu 26.04 (amd64) VM** with a local Docker Engine. The supported workflow uses guarded `make` entry points; do not use raw Docker Compose commands to bypass the startup and recovery checks.
 
 ### Prerequisites
 
 | Need | Notes |
 |------|--------|
-| Ubuntu Linux | Supported host for `make initialize` / `make up` |
-| Git + GNU Make | Required |
-| Docker | Installed/configured by `make initialize` when missing |
-| Browser | Latest stable **Google Chrome** (required by the subject) |
-| Public config | Template [`config/.env.example`](config/.env.example) → local Git-ignored `config/.env` (created on first install). **No root `.env`.** Secrets stay in Vault. |
+| Ubuntu 26.04 (amd64) | Native Linux VM; Windows/WSL and remote Docker daemons are not part of this verified setup |
+| Git + GNU Make + Python 3 | Clone the repository and invoke the host orchestration |
+| Normal user with sudo access | Use an interactive terminal; do not run `make initialize` as root |
+| Internet access | Required to install missing host dependencies and download/build container images |
+| Docker Engine + Compose | Missing prerequisites are installed/configured by `make initialize` |
+| Google Chrome | Latest stable version, required by the subject; use the browser on the configured VM |
+| Public configuration | Tracked [`config/.env.example`](config/.env.example) → ignored `config/.env`. No root `.env`. |
+| GitHub OAuth credentials | For the OAuth module, the configured public Client ID must have a matching Client Secret available privately to the authorized operator |
 
-### First install (new VM)
+### First install (new VM only)
 
-```sh
-git clone <repo-url> && cd ft_transcendence
-make initialize
-```
+1. Clone the repository with an account that has access:
 
-Runs host/Docker prerequisites, Vault, database, application and monitoring stages. Do **not** use `sudo make initialize`. Open the HTTPS origin printed by:
+   ```sh
+   git clone https://github.com/tigran-sargsyan-w/ft_transcendence.git
+   cd ft_transcendence
+   ```
 
-```sh
-python3 -m scripts.dev.configuration origin
-```
+2. Public defaults are prepared automatically from `config/.env.example` if `config/.env` is absent on a genuinely new installation. Existing valid local settings are retained. To customize the public endpoints or GitHub Client ID before installation, follow the [configuration guide](docs/development/env-configuration.md#new-installation).
 
-### Daily start (already initialized + unsealed)
+   The template includes a public GitHub Client ID. For an independent OAuth App, use its own Client ID and register the matching callback URL as described in the [GitHub OAuth setup guide](docs/architecture/github-oauth.md#provider-registration-and-public-configuration). Keep its Client Secret available privately; never add credentials to either dotenv file.
+
+3. Start the guarded first-time provisioning in an interactive terminal:
+
+   ```sh
+   make initialize
+   ```
+
+   This installs missing host/Docker prerequisites, prepares local TLS trust, Vault, PostgreSQL, database roles and migrations, application services, and monitoring. Normal sudo authentication may be needed. **Do not use `sudo make initialize`.** If Docker group membership changes, log out and back in, then rerun the same command.
+
+   During first-time Vault provisioning, if the configured GitHub OAuth credential is missing, enter the matching Client Secret only at the hidden terminal prompt. The secret is stored in Vault; it must never be passed through Git, environment variables, command arguments, screenshots, logs or chat. See [OAuth secret provisioning](docs/architecture/github-oauth.md#initial-secret-provisioning).
+
+4. Securely back up the generated Vault recovery material outside the VM. Vault uses **Shamir 2-of-3**; retain two distinct shares in approved secure storage for recovery. Never print or share the root token, shares or protected `vault-init.json`.
+
+5. Verify the runtime and obtain the application origin:
+
+   ```sh
+   make health
+   make check-all
+   python3 -m scripts.dev.configuration origin
+   ```
+
+   Open the printed HTTPS origin in Chrome on the VM. By default, the application is at **https://localhost:8443**; `http://localhost:8080` redirects to HTTPS. Both listeners are bound to VM loopback. Confirm login and real-time UI behavior separately from the infrastructure health report.
+
+### Daily start and reboot recovery
+
+For an already initialized, unsealed VM:
 
 ```sh
 make up
-# equivalent: ./scripts/bootstrap.sh --start
+make health
 ```
 
-Starts trusted stopped containers only. It does **not** re-init Vault, recreate volumes, or redeploy secrets.
+`make up` (equivalent to `./scripts/bootstrap.sh --start`) checks and resumes only existing trusted containers. It does not rebuild images, apply migrations, recreate volumes, rotate credentials or reinitialize Vault.
 
-| After | Command |
-|-------|---------|
-| Reboot / sealed Vault | `make recover` (interactive Shamir shares — never paste shares in chat/Git/args) |
-| Health check | `make health` · `make check-all` |
-| Demo users | `make demo-seed` · `make demo-seed-status` |
+If Vault is sealed after a reboot, run `make recover` from a real interactive terminal and enter two distinct Shamir shares at the hidden prompts, then run `make health`. This is operator-assisted recovery, **not unattended Auto Unseal**; see the [reboot recovery runbook](docs/dev-reboot-recovery.md).
 
-Optional UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md) · [Prisma Studio](docs/dev-prisma-ui-on-demand.md) (`make vault-ui-*` / `make prisma-ui-*`).
+| Command | Purpose |
+|---------|---------|
+| `make health` | Read-only full-stack diagnostics |
+| `make check-all` | Read-only readiness verification |
+| `make plan` | Read-only resource inventory |
+| `make acceptance` | Three guarded startup/idempotency checks on an already healthy VM |
+
+**Safety boundary:** do not use `make initialize`, raw `docker compose up`, `make down`, `make clean`, `docker compose down -v`, or `vault operator init` as troubleshooting/recovery shortcuts for an existing deployment. Stop and diagnose the failing stage instead.
+
+### Updating an existing installation
+
+`make up` does not deploy changes from `git pull`. For supported changes on an already initialized, healthy runtime, coordinate with the team and use the explicit maintenance workflow:
+
+```sh
+make refresh
+make health
+```
+
+Refresh rebuilds/recreates supported runtime services and may cause downtime; it preserves the trusted Vault/PostgreSQL containers and persistent data. New migrations, stateful/external image upgrades and unsupported configuration changes require separately reviewed maintenance. Before updating a legacy configuration layout, follow the [configuration migration guide](docs/development/env-configuration.md). See [`COMMANDS.md`](COMMANDS.md) for the full refresh and migration boundaries.
 
 ### Tests & CI
 
@@ -64,12 +105,23 @@ Optional UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md) · [Prisma Studio](
 | `make test-plan` | Suite inventory |
 | `make test-live` | Checks an **already deployed** runtime (does not deploy this checkout) |
 
-GitHub Actions: required **`Unified / quality gate`**. Details: [unified-test-runner](docs/development/unified-test-runner.md) · [ci-pipeline](docs/architecture/ci-pipeline.md).
+GitHub Actions runs the same component suites in parallel; the required **`Unified / quality gate`** validates the complete regression before merging. See [Unified Test Runner](docs/development/unified-test-runner.md) and [CI pipeline](docs/architecture/ci-pipeline.md).
 
-### Monitoring
+### Demonstration and optional operator interfaces
 
-Prometheus + Grafana ship with the guarded stack. Grafana: application origin + `/grafana/`.  
-Docs: [dev-monitoring](docs/dev-monitoring.md) · [prometheus readiness](docs/dev-prometheus-readiness.md).
+Use the existing synthetic demo account dataset and the isolated Demo Lab only after the guarded stack is healthy:
+
+| Command | Purpose |
+|---------|---------|
+| `make demo-seed` / `make demo-seed-status` | Create or inspect explicit user-interaction demo data |
+| `make demo-up` / `make demo-status` | Start and inspect the disposable Docker workload for topology, graph analysis, incident response and monitoring demonstrations |
+| `make demo-down` | Stop/remove only the disposable Demo Lab resources |
+
+See [demo user data seeding](docs/dev-demo-user-seeding.md) and [Demo Lab usage and scenarios](demo-lab/README.md). Never inject faults into the actual application, Vault, PostgreSQL, Nginx, Collector or Docker proxy.
+
+Prometheus and Grafana are included in the guarded stack. Open Grafana at the configured application origin followed by `/grafana/` and use the authorized operator credentials. See [monitoring operations and evaluation](docs/dev-monitoring.md) and [Prometheus readiness](docs/dev-prometheus-readiness.md).
+
+Optional local administrative UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md) (`make vault-ui-enable`, `make vault-ui-disable`, `make vault-ui-status`) and [Prisma Studio](docs/dev-prisma-ui-on-demand.md) (`make prisma-ui-enable`, `make prisma-ui-disable`, `make prisma-ui-status`). Enable them only when needed.
 
 ### More operator docs
 
@@ -78,7 +130,7 @@ Docs: [dev-monitoring](docs/dev-monitoring.md) · [prometheus readiness](docs/de
 | Team quick start | [`docs/dev-team-quickstart.md`](docs/dev-team-quickstart.md) |
 | Command reference | [`COMMANDS.md`](COMMANDS.md) |
 | Full onboarding | [`docs/dev-getting-started.md`](docs/dev-getting-started.md) |
-| Reboot / health / acceptance | [`docs/dev-reboot-recovery.md`](docs/dev-reboot-recovery.md) · [`docs/dev-health-report.md`](docs/dev-health-report.md) · [`docs/dev-final-acceptance.md`](docs/dev-final-acceptance.md) |
+| Reboot / health / acceptance | [Recovery](docs/dev-reboot-recovery.md) · [Health report](docs/dev-health-report.md) · [Startup idempotency](docs/dev-startup-idempotency.md) · [Final acceptance](docs/dev-final-acceptance.md) |
 | Config migration | [`docs/development/env-configuration.md`](docs/development/env-configuration.md) |
 
 ## Resources
