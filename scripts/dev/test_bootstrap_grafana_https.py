@@ -256,13 +256,35 @@ class GrafanaHTTPSTests(unittest.TestCase):
         check.assert_called_once_with()
         sleep.assert_not_called()
 
+    def test_ready_recovers_beyond_original_retry_limit(self):
+        temporary = https.GrafanaHTTPSReadinessError("temporary")
+        with patch.object(https, "check", side_effect=[
+            temporary, temporary, temporary, temporary, None,
+        ]) as check, patch.object(https.time, "sleep") as sleep:
+            https.check_ready()
+
+        self.assertEqual(check.call_count, 5)
+        self.assertEqual(sleep.call_count, 4)
+
     def test_ready_persistent_upstream_failure_refused(self):
-        with patch.object(https, "check", side_effect=https.GrafanaHTTPSReadinessError(
-            "temporary")) as check, patch.object(https.time, "sleep") as sleep:
+        clock = [0]
+
+        def advance(seconds):
+            clock[0] += seconds
+
+        with (
+            patch.object(https, "check",
+                side_effect=https.GrafanaHTTPSReadinessError("temporary")) as check,
+            patch.object(https.time, "monotonic",
+                side_effect=lambda: clock[0]),
+            patch.object(https.time, "sleep", side_effect=advance) as sleep,
+        ):
             with self.assertRaises(https.GrafanaHTTPSReadinessError):
                 https.check_ready()
-        self.assertEqual(check.call_count, 3)
-        self.assertEqual(sleep.call_count, 2)
+
+        self.assertEqual(clock[0], 60)
+        self.assertEqual(check.call_count, 20)
+        self.assertEqual(sleep.call_count, 20)
 
     def test_check_order(self):
         calls = []
