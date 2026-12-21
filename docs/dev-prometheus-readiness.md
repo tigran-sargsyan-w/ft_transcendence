@@ -51,7 +51,8 @@ check returns. Initialization uses its existing safe progress renderer.
 | Scrape not yet healthy | COLLECTOR_SCRAPE_PENDING, COLLECTOR_SCRAPE_DOWN | Retry |
 | Expected series not collected | METRIC_NOT_AVAILABLE | Retry |
 | HTTP protocol/status error | READY_HTTP_INVALID, TARGETS_HTTP_INVALID, METRICS_HTTP_INVALID | Fail |
-| Target response | INVALID_TARGETS_RESPONSE, COLLECTOR_TARGET_MISSING, COLLECTOR_TARGET_DUPLICATED, INVALID_TARGET_HEALTH | Fail |
+| Initial collector discovery | COLLECTOR_TARGET_MISSING | Retry only immediately after an authorized Prometheus start; otherwise fail |
+| Target response | INVALID_TARGETS_RESPONSE, COLLECTOR_TARGET_DUPLICATED, INVALID_TARGET_HEALTH | Fail |
 | Metric response | INVALID_METRICS_RESPONSE, INVALID_METRIC_VALUE | Fail |
 | Identity and security | TRUST_IDENTITY_INVALID, TRUST_PRIVILEGES_OR_NETWORK_INVALID, TRUST_MOUNTS_INVALID, TRUST_CREDENTIALS_INVALID | Fail |
 | Dependencies | PREREQUISITE_RESOURCES_MISSING, PREREQUISITE_SUPPORT_FAILED, TRUST_OR_DEPENDENCY_FAILED | Fail |
@@ -61,8 +62,12 @@ check returns. Initialization uses its existing safe progress renderer.
 
 Only explicitly recognized temporary network/HTTP failures, unhealthy
 collector scrapes and empty valid result vectors are retried. Unknown
-errors, missing/duplicated collector targets, malformed JSON, invalid
+errors, duplicated collector targets, malformed JSON, invalid
 response shapes or non-binary presence values are refused immediately.
+A missing collector target is retried within the existing deadline only
+when the guarded apply workflow has just started Prometheus.
+For an already-running container or a normal read-only check, it remains
+an immediate failure.
 A valid presence metric must be a single Prometheus vector sample with
 a finite numeric timestamp and a string value of "0" or "1"; null,
 booleans and empty strings are not accepted as zero.
