@@ -47,6 +47,8 @@ PUBLIC_ERRORS = frozenset(REASON_CODES) | {
 }
 # Only exact reviewed messages may be forwarded from child output.
 DIAGNOSTICS = {
+    b"WAIT: Prometheus readiness: COLLECTOR_TARGET_MISSING":
+        "WAIT: Prometheus readiness: COLLECTOR_TARGET_MISSING",
     **{("WAIT: Prometheus readiness: " + reason).encode("ascii"):
        "WAIT: Prometheus readiness: " + reason for reason in TRANSIENT_REASONS},
     **{("ERROR: Prometheus readiness: " + reason).encode("ascii"):

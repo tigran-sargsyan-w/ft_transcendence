@@ -245,9 +245,8 @@ def probe_http():
     raise PrometheusBootstrapError("PROBE_PROTOCOL_INVALID")
 
 
-def wait_ready():
-    # Initialization uses the same complete read-only check and deadline.
-    check_ready()
+def wait_ready(*, allow_pending_collector=False):
+    check_ready(allow_pending_collector=allow_pending_collector)
 
 
 def start_or_keep(env):
@@ -259,7 +258,7 @@ def start_or_keep(env):
 
         if status == "running":
             print(f"KEEP: {NAME}", flush=True)
-            return
+            return False
 
         if status not in ("created", "exited"):
             raise PrometheusBootstrapError("Unexpected Prometheus state")
@@ -273,7 +272,7 @@ def start_or_keep(env):
 
         verify_identity(after)
         print(f"START: {NAME}", flush=True)
-        return
+        return True
 
     command = agent.app_compose(
         "--profile", "monitoring",
@@ -287,6 +286,7 @@ def start_or_keep(env):
 
     verify_identity(created)
     print(f"CREATED: {NAME}", flush=True)
+    return True
 
 
 def apply():
@@ -304,8 +304,8 @@ def apply():
         if existing is not None:
             verify_identity(existing)
 
-        start_or_keep(agent.safe_env())
-        wait_ready()
+        started = start_or_keep(agent.safe_env())
+        wait_ready(allow_pending_collector=started)
 
     print("RESULT: PROMETHEUS READY (apply)", flush=True)
 
@@ -383,7 +383,7 @@ def run_attempt(deadline):
         signal.signal(signal.SIGTERM, previous)
 
 
-def check_ready():
+def check_ready(*, allow_pending_collector=False):
     """One monotonic deadline; only known transient outcomes are retried."""
     deadline = time.monotonic() + policy.READINESS_BUDGET
     last_reason = None
@@ -404,7 +404,11 @@ def check_ready():
                 raise PrometheusBootstrapError("CONTAINER_STATE_INVALID")
             raise PrometheusNotStartedError("NOT_STARTED")
         reason = policy.WORKER_REASONS.get(code, "WORKER_EXEC_FAILED")
-        if reason not in policy.TRANSIENT_REASONS:
+        discovery_pending = (
+            allow_pending_collector
+            and reason == "COLLECTOR_TARGET_MISSING"
+        )
+        if reason not in policy.TRANSIENT_REASONS and not discovery_pending:
             raise PrometheusBootstrapError(reason)
         last_reason = reason
         print("WAIT: Prometheus readiness: " + reason, flush=True)

@@ -28,7 +28,7 @@ class Clock:
 
 
 class ReadinessPolicyTests(unittest.TestCase):
-    def exercise(self, outcomes, duration=0):
+    def exercise(self, outcomes, duration=0, *, allow_pending_collector=False):
         clock = Clock()
         results = iter(outcomes)
         deadlines = []
@@ -43,7 +43,9 @@ class ReadinessPolicyTests(unittest.TestCase):
              patch.object(prometheus, "run_attempt", side_effect=worker), \
              contextlib.redirect_stdout(io.StringIO()) as output:
             try:
-                prometheus.check_ready()
+                prometheus.check_ready(
+                    allow_pending_collector=allow_pending_collector
+                )
                 error = None
             except prometheus.PrometheusBootstrapError as exc:
                 error = str(exc)
@@ -64,6 +66,32 @@ class ReadinessPolicyTests(unittest.TestCase):
         self.assertEqual(clock.sleeps, [3, 3])
         self.assertIn("COLLECTOR_SCRAPE_PENDING", output)
         self.assertIn("PASS: Prometheus HTTP readiness retry", output)
+
+    def test_initial_discovery_recovers(self):
+        code = policy.REASON_CODES["COLLECTOR_TARGET_MISSING"]
+        error, clock, deadlines, output = self.exercise(
+            [code, 0], allow_pending_collector=True
+        )
+        self.assertIsNone(error)
+        self.assertEqual(clock.sleeps, [3])
+        self.assertEqual(deadlines, [160.0, 160.0])
+        self.assertIn("COLLECTOR_TARGET_MISSING", output)
+
+    def test_initial_discovery_exhausts_deadline(self):
+        code = policy.REASON_CODES["COLLECTOR_TARGET_MISSING"]
+        error, clock, _, _ = self.exercise(
+            [code, code], 28, allow_pending_collector=True
+        )
+        self.assertEqual(error, "READINESS_DEADLINE_EXCEEDED")
+        self.assertEqual(clock.now, 160)
+
+    def test_duplicate_target_remains_hard_during_startup(self):
+        code = policy.REASON_CODES["COLLECTOR_TARGET_DUPLICATED"]
+        error, clock, _, _ = self.exercise(
+            [code], allow_pending_collector=True
+        )
+        self.assertEqual(error, "COLLECTOR_TARGET_DUPLICATED")
+        self.assertEqual(clock.sleeps, [])
 
     def test_deadline_includes_child_execution_and_bounds_sleep(self):
         code = policy.REASON_CODES["METRIC_NOT_AVAILABLE"]
