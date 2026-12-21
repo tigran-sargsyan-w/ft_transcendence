@@ -220,17 +220,24 @@ def check():
 
 
 def check_ready():
-    for attempt in range(3):
+    deadline = time.monotonic() + 60
+    retried = False
+
+    while True:
         try:
             check()
-            if attempt:
+            if retried:
                 print("PASS: Grafana HTTPS readiness retry", flush=True)
             return
         except GrafanaHTTPSReadinessError:
-            if attempt == 2:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 raise
             print("RETRY: Grafana HTTPS upstream readiness", flush=True)
-            time.sleep(3)
+            time.sleep(min(3, remaining))
+            if time.monotonic() >= deadline:
+                raise
+            retried = True
 
 
 def main(argv=None):
