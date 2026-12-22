@@ -1,515 +1,619 @@
-*This project has been created as part of the 42 curriculum by tsargsya, nagaudey, prigaudi, cafabre.*
+# ft_transcendence – Infrastructure Intelligence Platform
 
-# IIP
+✅ **Status**: Completed  
+🏫 **School**: 42 Lyon · Final Common Core project  
+🏅 **Score**: 125/100  
+👥 **Team**: 4 developers · December 2026  
+🧰 **Stack**: TypeScript · React · NestJS · Socket.IO · Python · PostgreSQL · Docker
 
-### Infrastructure intelligence / real-time incident platform
+> When a database goes down, which services should you check first? IIP maps a running Docker environment, follows changes in real time and gives the team a shared room to investigate the incident.
 
-## Description
+<p align="center">
+  <a href="docs/demo/01-topology.png"><img src="docs/demo/01-topology.png" alt="The service graph shows health and dependencies across the local Docker environment." width="1000"></a>
+  <br><em>The service graph shows health and dependencies across the local Docker environment.</em>
+</p>
 
-IIP watches a Docker-based infrastructure, maintains a live service topology, streams updates in real time, supports incident response, and runs graph analyses (blast radius, attack paths, critical nodes).
+[Quick start](#instructions) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Original 42 submission](README_Subject.md)
 
-**Key features:** live topology · real-time updates · incident room · graph analyses · authenticated multi-user access · hardened HTTPS edge (WAF) · Vault-backed secrets · monitoring (Prometheus / Grafana).
+## 📚 Contents
 
-Deep specs live under [`docs/`](docs/). This README is the entry point for evaluation and day-to-day setup.
+| Explore the product | Understand the system | Run it locally |
+| --- | --- | --- |
+| [Overview](#overview) | [Architecture](#architecture) | [Getting started](#instructions) |
+| [Platform tour](#showcase) | [Technology stack](#stack) | [Demo Lab](#demo-lab) |
+| [Graph analysis](#analysis) | [Discovery and live updates](#discovery) | [Vault UI and Prisma Studio](#operator-tools) |
+| [Incident Room](#incidents) | [Security](#security) | [Monitoring](#monitoring) |
+| [Profiles and messaging](#people) | [Engineering lessons](#lessons) | [Testing and CI](#testing) |
 
-## Instructions
+[Repository layout](#layout) · [Team and contributions](#team) · [Documentation](#documentation)
 
-Run commands from the repository root on a **native Ubuntu 26.04 (amd64) VM** with a local Docker Engine. The supported workflow uses guarded `make` entry points; do not use raw Docker Compose commands to bypass the startup and recovery checks.
+<a id="overview"></a>
+## 📝 Overview
 
-### Prerequisites
+The Demo Lab runs three small services. The web service depends on the API, and the API depends on the database. A single failure in `db` can turn all three health checks red. Three red indicators alone cannot tell an operator where to start.
 
-| Need | Notes |
-|------|--------|
-| Ubuntu 26.04 (amd64) | Native Linux VM; Windows/WSL and remote Docker daemons are not part of this verified setup |
-| Git + GNU Make + Python 3 | Clone the repository and invoke the host orchestration |
-| Normal user with sudo access | Use an interactive terminal; do not run `make initialize` as root |
-| Internet access | Required to install missing host dependencies and download/build container images |
-| Docker Engine + Compose | Missing prerequisites are installed/configured by `make initialize` |
-| Google Chrome | Latest stable version, required by the subject; use the browser on the configured VM |
-| Public configuration | Tracked [`config/.env.example`](config/.env.example) → ignored `config/.env`. No root `.env`. |
-| GitHub OAuth credentials | For the OAuth module, the configured public Client ID must have a matching Client Secret available privately to the authorized operator |
+IIP brings three kinds of evidence together.
 
-### First install (new VM only)
+- **Observed health.** The Collector reads Docker state. The dashboard and topology show which services have actually changed state.
+- **Potential impact.** The Graph Engine follows dependencies from a selected node. Starting at `db`, it finds `api` and then `web`, even before their health checks fail.
+- **Team decisions.** An operator opens an incident, records the suspected origin and assigns a commander. The team adds notes and tracks the response through resolution.
 
-1. Clone the repository with an account that has access:
+The graph includes the application and the disposable lab on **one Docker Engine**. The lab runs on a separate network. It gives operators a way to reproduce the failure without touching the application database.
 
-   ```sh
-   git clone https://github.com/tigran-sargsyan-w/ft_transcendence.git
-   cd ft_transcendence
-   ```
+<a id="showcase"></a>
+## 🖥️ Platform tour
 
-2. Public defaults are prepared automatically from `config/.env.example` if `config/.env` is absent on a genuinely new installation. Existing valid local settings are retained. To customize the public endpoints or GitHub Client ID before installation, follow the [configuration guide](docs/development/env-configuration.md#new-installation).
+### From sign-in to the dashboard
 
-   The template includes a public GitHub Client ID. For an independent OAuth App, use its own Client ID and register the matching callback URL as described in the [GitHub OAuth setup guide](docs/architecture/github-oauth.md#provider-registration-and-public-configuration). Keep its Client Secret available privately; never add credentials to either dotenv file.
+Sign in with a local account or GitHub. The dashboard combines active incidents, service health, critical nodes and online friends. Open Topology to investigate a service, or go straight to an existing incident.
 
-3. Start the guarded first-time provisioning in an interactive terminal:
+<p align="center">
+  <a href="docs/demo/02-dashboard.png"><img src="docs/demo/02-dashboard.png" alt="The dashboard puts active incidents alongside current service health." width="1000"></a>
+  <br><em>The dashboard puts active incidents alongside current service health.</em>
+</p>
 
-   ```sh
-   make initialize
-   ```
+<details>
+<summary>Sign-in and account security</summary>
 
-   This installs missing host/Docker prerequisites, prepares local TLS trust, Vault, PostgreSQL, database roles and migrations, application services, and monitoring. Normal sudo authentication may be needed. **Do not use `sudo make initialize`.** If Docker group membership changes, log out and back in, then rerun the same command.
+<p align="center">
+  <a href="docs/demo/03-login.png"><img src="docs/demo/03-login.png" alt="The home page offers local sign-in and GitHub authentication." width="1000"></a>
+  <br><em>The home page offers local sign-in and GitHub authentication.</em>
+</p>
 
-   During first-time Vault provisioning, if the configured GitHub OAuth credential is missing, enter the matching Client Secret only at the hidden terminal prompt. The secret is stored in Vault; it must never be passed through Git, environment variables, command arguments, screenshots, logs or chat. See [OAuth secret provisioning](docs/architecture/github-oauth.md#initial-secret-provisioning).
+<p align="center">
+  <a href="docs/demo/04-account.png"><img src="docs/demo/04-account.png" alt="Profile settings let users manage GitHub linking and two-factor authentication." width="1000"></a>
+  <br><em>Profile settings let users manage GitHub linking and two-factor authentication.</em>
+</p>
 
-4. Securely back up the generated Vault recovery material outside the VM. Vault uses **Shamir 2-of-3**; retain two distinct shares in approved secure storage for recovery. Never print or share the root token, shares or protected `vault-init.json`.
+</details>
 
-5. Verify the runtime and obtain the application origin:
+### From a service to its dependencies
 
-   ```sh
-   make health
-   make check-all
-   python3 -m scripts.dev.configuration origin
-   ```
+Select `api` in the graph. The selected node shows its Compose project, service identity, image and connections. An outgoing dependency points to `db`. An incoming dependency comes from `web`.
 
-   Open the printed HTTPS origin in Chrome on the VM. By default, the application is at **https://localhost:8443**; `http://localhost:8080` redirects to HTTPS. Both listeners are bound to VM loopback. Confirm login and real-time UI behavior separately from the infrastructure health report.
+<p align="center">
+  <a href="docs/demo/05-selected-node.png"><img src="docs/demo/05-selected-node.png" alt="The API sits between its caller and its database." width="1000"></a>
+  <br><em>The API sits between its caller and its database.</em>
+</p>
 
-### Daily start and reboot recovery
+<details>
+<summary>Full infrastructure view</summary>
 
-For an already initialized, unsealed VM:
+<p align="center">
+  <a href="docs/demo/06-infrastructure.png"><img src="docs/demo/06-infrastructure.png" alt="The full graph also represents the host, networks, named volumes and external exposure where applicable." width="1000"></a>
+  <br><em>The full graph also represents the host, networks, named volumes and external exposure where applicable.</em>
+</p>
 
-```sh
-make up
-make health
+</details>
+
+<a id="analysis"></a>
+## 🧠 Graph analysis
+
+The browser requests an analysis through NestJS. The backend attaches a snapshot of the current topology and sends it to the stateless Python Graph Engine. Each answer carries the revision it describes. If the graph changes while a request is running, the UI hides outdated findings until a fresh result is available.
+
+| Question | Analysis | How it works |
+| --- | --- | --- |
+| What could fail if this node stops? | **Blast radius** | Walks dependency, mount and host relationships in reverse to find dependents. |
+| What can this starting node reach? | **Attack paths** | Follows exposure and dependency edges forward within depth and path limits. |
+| Which nodes deserve attention first? | **Critical nodes** | Combines betweenness centrality (60%) with transitive dependents (40%). No starting node is required. |
+
+<p align="center">
+  <a href="docs/demo/07-blast-radius.png"><img src="docs/demo/07-blast-radius.png" alt="Starting at the database reveals both direct and indirect dependents." width="1000"></a>
+  <br><em>Starting at the database reveals both direct and indirect dependents.</em>
+</p>
+
+<details>
+<summary>Compare forward paths and criticality rankings</summary>
+
+<p align="center">
+  <a href="docs/demo/08-paths.png"><img src="docs/demo/08-paths.png" alt="Forward paths describe possible routes through the model. A path alone does not establish exploitability." width="1000"></a>
+  <br><em>Forward paths describe possible routes through the model. A path alone does not establish exploitability.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/09-critical.png"><img src="docs/demo/09-critical.png" alt="The ranking covers the current environment, including services outside the lab." width="1000"></a>
+  <br><em>The ranking covers the current environment, including services outside the lab.</em>
+</p>
+
+</details>
+
+[Analysis API](docs/architecture/analysis-api.md) · [Graph contract](docs/architecture/graph-contract.md) · [Graph Engine implementation](services/graph-engine/)
+
+<a id="incidents"></a>
+## 🚨 Incident Room
+
+An incident starts with a human decision. In **Incidents**, create *Demo Lab database unavailable*, choose a severity and select the lab `db` as the origin. Open the room and run **Blast radius** from the Impact card.
+
+<p align="center">
+  <a href="docs/demo/10-impact.png"><img src="docs/demo/10-impact.png" alt="The room keeps the recorded origin separate from services that could be affected now." width="1000"></a>
+  <br><em>The room keeps the recorded origin separate from services that could be affected now.</em>
+</p>
+
+<details>
+<summary>Follow an incident from creation to resolution</summary>
+
+<p align="center">
+  <a href="docs/demo/11-create-incident.png"><img src="docs/demo/11-create-incident.png" alt="The operator records a suspected origin when opening the incident." width="1000"></a>
+  <br><em>The operator records a suspected origin when opening the incident.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/12-timeline.png"><img src="docs/demo/12-timeline.png" alt="The timeline records who changed the incident and what the team observed." width="1000"></a>
+  <br><em>The timeline records who changed the incident and what the team observed.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/13-resolution.png"><img src="docs/demo/13-resolution.png" alt="Restoring a service and closing an incident are separate actions." width="1000"></a>
+  <br><em>Restoring a service and closing an incident are separate actions.</em>
+</p>
+
+</details>
+
+PostgreSQL stores the origin IDs, opening topology epoch and revision, incident changes and notes. The Impact card recomputes against the **current** graph. The timeline preserves the response history without storing a complete historical graph. [Incident design decision](docs/adr/0004-incident-events-and-topology-history.md)
+
+<a id="people"></a>
+## 👥 Profiles and messaging
+
+Operators can edit profiles, upload avatars, search the user directory, manage friend requests and see presence. Accepted friends can exchange private messages. Incident notes stay in the shared room so the next commander can follow the investigation.
+
+<details>
+<summary>Populate the local directory and walk through a conversation</summary>
+
+On an initialized, healthy development VM, these commands create synthetic accounts, avatars, relationships and messages, then verify the dataset. This writes to the local application database independently of the infrastructure lab. Decline any offer to print credentials while capturing output.
+
+```bash
+make demo-seed
+make demo-seed-status
 ```
 
-`make up` (equivalent to `./scripts/bootstrap.sh --start`) checks and resumes only existing trusted containers. It does not rebuild images, apply migrations, recreate volumes, rotate credentials or reinitialize Vault.
+<p align="center">
+  <a href="docs/demo/14-seed.png"><img src="docs/demo/14-seed.png" alt="The seed tool verifies synthetic users, friendships and messages through the application API." width="1000"></a>
+  <br><em>The seed tool verifies synthetic users, friendships and messages through the application API.</em>
+</p>
 
-If Vault is sealed after a reboot, run `make recover` from a real interactive terminal and enter two distinct Shamir shares at the hidden prompts, then run `make health`. This is operator-assisted recovery, **not unattended Auto Unseal**; see the [reboot recovery runbook](docs/dev-reboot-recovery.md).
+<p align="center">
+  <a href="docs/demo/15-friends.png"><img src="docs/demo/15-friends.png" alt="Directory search supports server-side filtering, ordering and pagination." width="1000"></a>
+  <br><em>Directory search supports server-side filtering, ordering and pagination.</em>
+</p>
 
-| Command | Purpose |
-|---------|---------|
-| `make health` | Read-only full-stack diagnostics |
-| `make check-all` | Read-only readiness verification |
-| `make plan` | Read-only resource inventory |
-| `make acceptance` | Three guarded startup/idempotency checks on an already healthy VM |
+<p align="center">
+  <a href="docs/demo/16-profile.png"><img src="docs/demo/16-profile.png" alt="A public profile connects the directory to a private conversation." width="1000"></a>
+  <br><em>A public profile connects the directory to a private conversation.</em>
+</p>
 
-**Safety boundary:** do not use `make initialize`, raw `docker compose up`, `make down`, `make clean`, `docker compose down -v`, or `vault operator init` as troubleshooting/recovery shortcuts for an existing deployment. Stop and diagnose the failing stage instead.
+<p align="center">
+  <a href="docs/demo/17-messages.png"><img src="docs/demo/17-messages.png" alt="Friends can continue an existing conversation across sessions." width="1000"></a>
+  <br><em>Friends can continue an existing conversation across sessions.</em>
+</p>
 
-### Updating an existing installation
+[Demo data guide](docs/dev-demo-user-seeding.md) · [Directory search](docs/architecture/advanced-search.md) · [Messaging](docs/architecture/direct-messaging-v1.md)
 
-`make up` does not deploy changes from `git pull`. For supported changes on an already initialized, healthy runtime, coordinate with the team and use the explicit maintenance workflow:
+</details>
 
-```sh
-make refresh
-make health
-```
-
-Refresh rebuilds/recreates supported runtime services and may cause downtime; it preserves the trusted Vault/PostgreSQL containers and persistent data. New migrations, stateful/external image upgrades and unsupported configuration changes require separately reviewed maintenance. Before updating a legacy configuration layout, follow the [configuration migration guide](docs/development/env-configuration.md). See [`COMMANDS.md`](COMMANDS.md) for the full refresh and migration boundaries.
-
-### Tests & CI
-
-| Command | Purpose |
-|---------|---------|
-| `make test` | Isolated automated regression |
-| `make test-plan` | Suite inventory |
-| `make test-live` | Checks an **already deployed** runtime (does not deploy this checkout) |
-
-GitHub Actions runs the same component suites in parallel; the required **`Unified / quality gate`** validates the complete regression before merging. See [Unified Test Runner](docs/development/unified-test-runner.md) and [CI pipeline](docs/architecture/ci-pipeline.md).
-
-### Demonstration and optional operator interfaces
-
-Use the existing synthetic demo account dataset and the isolated Demo Lab only after the guarded stack is healthy:
-
-| Command | Purpose |
-|---------|---------|
-| `make demo-seed` / `make demo-seed-status` | Create or inspect explicit user-interaction demo data |
-| `make demo-up` / `make demo-status` | Start and inspect the disposable Docker workload for topology, graph analysis, incident response and monitoring demonstrations |
-| `make demo-down` | Stop/remove only the disposable Demo Lab resources |
-
-See [demo user data seeding](docs/dev-demo-user-seeding.md) and [Demo Lab usage and scenarios](demo-lab/README.md). Never inject faults into the actual application, Vault, PostgreSQL, Nginx, Collector or Docker proxy.
-
-Prometheus and Grafana are included in the guarded stack. Open Grafana at the configured application origin followed by `/grafana/` and use the authorized operator credentials. See [monitoring operations and evaluation](docs/dev-monitoring.md) and [Prometheus readiness](docs/dev-prometheus-readiness.md).
-
-Optional local administrative UIs: [Vault Web UI](docs/dev-vault-ui-on-demand.md) (`make vault-ui-enable`, `make vault-ui-disable`, `make vault-ui-status`) and [Prisma Studio](docs/dev-prisma-ui-on-demand.md) (`make prisma-ui-enable`, `make prisma-ui-disable`, `make prisma-ui-status`). Enable them only when needed.
-
-### More operator docs
-
-| Doc | Link |
-|-----|------|
-| Team quick start | [`docs/dev-team-quickstart.md`](docs/dev-team-quickstart.md) |
-| Command reference | [`COMMANDS.md`](COMMANDS.md) |
-| Full onboarding | [`docs/dev-getting-started.md`](docs/dev-getting-started.md) |
-| Reboot / health / acceptance | [Recovery](docs/dev-reboot-recovery.md) · [Health report](docs/dev-health-report.md) · [Startup idempotency](docs/dev-startup-idempotency.md) · [Final acceptance](docs/dev-final-acceptance.md) |
-| Config migration | [`docs/development/env-configuration.md`](docs/development/env-configuration.md) |
-
-## Resources
-
-### Project docs (start here)
-
-| Topic | Link |
-|-------|------|
-| Architecture index | [`docs/architecture/`](docs/architecture/) |
-| ADRs | [`docs/adr/`](docs/adr/) |
-| Team ownership | [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md) |
-| Dev commands | [`COMMANDS.md`](COMMANDS.md) |
-| Graph contract / analyses | [`docs/architecture/graph-contract.md`](docs/architecture/graph-contract.md), [`graph-engine-analyses.md`](docs/architecture/graph-engine-analyses.md) |
-| CI / tests | [`docs/architecture/ci-pipeline.md`](docs/architecture/ci-pipeline.md), [`docs/development/unified-test-runner.md`](docs/development/unified-test-runner.md) |
-
-### External references
-
-| Topic | Link |
-|-------|------|
-| React | https://react.dev/ |
-| NestJS | https://docs.nestjs.com/ |
-| Prisma | https://www.prisma.io/docs |
-| Socket.IO | https://socket.io/docs/v4/ |
-| NetworkX | https://networkx.org/documentation/stable/ |
-| FastAPI | https://fastapi.tiangolo.com/ |
-| HashiCorp Vault | https://developer.hashicorp.com/vault/docs |
-| OWASP CRS / ModSecurity | https://coreruleset.org/ · https://github.com/owasp-modsecurity/ModSecurity |
-
-### AI usage
-
-AI assistants were used to speed up understanding new concepts, languages and teammates’ code, as well as drafting (docs, boilerplate, refactors) and exploring APIs/errors.  
-All generated output was **reviewed, tested, and adapted** by the team member who owned that area.
-
-## Team Information
-
-All four members are **Developers** and share the **Product Owner** role: the team collectively defines the product vision, feature priorities, and scope. Tigran coordinates project-wide architecture, technical standards and cross-team integration as **Technical Lead / Architect**, and planning, progress and blockers as **Project Manager**. Each domain lead owns decisions and delivery within their assigned engineering area, with cross-team interfaces agreed together (see [`docs/team/responsibility-matrix.md`](docs/team/responsibility-matrix.md)).
-
-| Login | Name | Role(s) | Responsibilities |
-|-------|------|---------|------------------|
-| `tsargsya` | Tigran | **Technical Lead / Architect**, **Product Owner (shared)**, **Project Manager**, Developer | Project-wide technical architecture, stack and engineering standards; planning, coordination, risks and blockers; security / infra / DevOps (Collector, Nginx + WAF, Vault, monitoring, CI/CD and guarded startup) |
-| `nagaudey` | Nathan | **Backend Lead**, **Product Owner (shared)**, Developer | Leads NestJS backend architecture and implementation; auth/sessions, realtime topology, analyses gateway, incidents, user and messaging services |
-| `cafabre` | Camille | **Graph Engine Lead**, **Product Owner (shared)**, Developer | Leads Graph Engine architecture and implementation (blast radius, attack paths, critical nodes), analysis contracts and integration of analysis results with the frontend |
-| `prigaudi` | Pierre-Antoine | **Frontend Lead**, **Product Owner (shared)**, Developer | Leads frontend architecture and quality; React UI (dashboard, topology, incidents, user flows), design system and backend integration |
-
-## Project Management
-
-| Practice | How we work |
-|----------|-------------|
-| Task tracking | GitHub Issues + Project board (one issue ≈ one vertical; branches named from the issue) |
-| Code review | Pull requests with at least one teammate review on important changes |
-| Communication | Discord day-to-day; occasional in-person sessions at school (kickoff, when Pierre-Antoine joined, end / integration) |
-| Cadence | No fixed weekly slot — short Discord check-ins roughly every 3–4 days, plus ad-hoc pings when blocked |
-
-Product decisions are shared by all four members. Tigran coordinates project-wide planning and technical integration; day-to-day engineering work is split by ownership in the responsibility matrix: infra (Tigran), Nest/realtime (Nathan), Graph Engine (Camille), frontend app (Pierre-Antoine), with explicit hand-offs at the Collector ↔ Nest, Nest ↔ engine and Nest ↔ UI boundaries.
-
-## Technical Stack
-
-| Layer | Choice | Why (short) |
-|-------|--------|-------------|
-| Frontend | React 19, Vite, TypeScript, Tailwind, React Flow, Socket.IO client | Component UI + typed SPA; React Flow for the live topology graph |
-| Backend | NestJS (TypeScript), Socket.IO | Modular API + realtime gateway in one app framework |
-| Database | PostgreSQL + Prisma | Relational model (users, sessions, incidents, …) with an ORM and migrations |
-| Graph Engine | Python, FastAPI, NetworkX | Dedicated service for graph algorithms (ADR 0001) |
-| Infra edge | Nginx, HTTPS, ModSecurity / OWASP CRS | Single browser entry, TLS, WAF |
-| Secrets | HashiCorp Vault + Vault Agent | Encrypted, isolated secret delivery (not plain compose secrets only) |
-| Observability | Prometheus, Grafana | Metrics and dashboards for the running stack |
-| Runtime | Docker Compose, guarded `make` / bootstrap | One-command trusted startup on the school Linux VM |
-
-Major decisions are recorded under [`docs/adr/`](docs/adr/) and [`docs/architecture/`](docs/architecture/).
-
-## Database Schema
-
-IIP uses PostgreSQL via Prisma. The source of truth is [`backend/prisma/schema.prisma`](backend/prisma/schema.prisma), with the corresponding SQL constraints in [`backend/prisma/migrations/`](backend/prisma/migrations/). The ER diagram uses Prisma model and field names, PostgreSQL column types, and the actual PK, FK and single-column unique (UK) constraints.
-
-Live Docker topology is **not** persisted here: Nest maintains it in memory from the Collector and sends snapshots to the Graph Engine over HTTP. Incidents persist their selected origin nodes and opening topology epoch/revision, not the full topology.
+<a id="architecture"></a>
+## 🏗️ Architecture
 
 ```mermaid
-erDiagram
-  direction LR
-
-  User ||..o{ Session : has
-  User ||..o{ OAuthIdentity : links
-  User ||..o| TwoFactorCredential : enables
-  TwoFactorCredential ||..o{ TwoFactorRecoveryCode : has
-  User ||--o| UserAvatar : has
-  User ||..o{ Friendship : low_member
-  User ||..o{ Friendship : high_member
-  User ||..o{ Friendship : requests
-  User ||..o{ DirectMessage : sends
-  User ||..o{ DirectMessage : receives
-  User ||..o{ Incident : creates
-  User ||..o{ Incident : commands
-  Incident ||..o{ IncidentEvent : timeline
-  User ||..o{ IncidentEvent : acts
-
-  User {
-    uuid id PK
-    text email UK
-    text passwordHash "nullable"
-    text displayName
-    text avatarUrl "nullable"
-    timestamp createdAt
-    timestamp updatedAt
-  }
-  Session {
-    uuid id PK
-    uuid userId FK
-    text tokenHash UK
-    timestamp createdAt
-    timestamp expiresAt
-  }
-  OAuthIdentity {
-    uuid id PK
-    uuid userId FK
-    text provider
-    text providerUserId
-    timestamp createdAt
-  }
-  TwoFactorCredential {
-    uuid id PK
-    uuid userId FK, UK
-    text encryptedSecret
-    integer lastUsedStep
-    timestamp enabledAt
-  }
-  TwoFactorRecoveryCode {
-    text selector PK
-    uuid credentialId FK
-    text codeHash
-  }
-  UserAvatar {
-    uuid userId PK, FK
-    bytea data
-    varchar mimeType "max 32 characters"
-    timestamp updatedAt
-  }
-  Friendship {
-    uuid id PK
-    uuid userLowId FK
-    uuid userHighId FK
-    uuid requestedById FK
-    text status
-    timestamp createdAt
-    timestamp acceptedAt "nullable"
-  }
-  DirectMessage {
-    uuid id PK
-    uuid senderId FK
-    uuid recipientId FK
-    uuid clientMessageId
-    varchar content "max 2000 characters"
-    timestamp createdAt
-  }
-  Incident {
-    uuid id PK
-    text environmentId
-    text title
-    text severity
-    text status
-    text[] seedNodeIds
-    uuid createdById FK
-    uuid commanderId FK
-    text openedAtEpoch
-    integer openedAtRevision
-    integer version
-    timestamp createdAt
-    timestamp updatedAt
-  }
-  IncidentEvent {
-    uuid id PK
-    integer seq "autoincrement"
-    uuid incidentId FK
-    integer version
-    text type
-    uuid actorId FK
-    jsonb data
-    timestamp createdAt
-  }
+flowchart TD
+    UI["React dashboard"] <-->|HTTPS and Socket.IO| Edge["Nginx and ModSecurity"]
+    Edge <--> API["NestJS API and realtime gateway"]
+    API -->|Sessions and incidents| DB["PostgreSQL via Prisma"]
+    API -->|Snapshot for analysis| Engine["Python Graph Engine"]
+    API -->|Snapshot and event requests| Collector["Docker Collector"]
+    Collector -->|Restricted reads| Proxy["Docker socket proxy"]
+    Proxy --> Host["Local Docker Engine"]
 ```
 
-| Area | PostgreSQL tables | Purpose and key constraints |
-|------|-------------------|-----------------------------|
-| Identity and sessions | `users`, `sessions`, `oauth_identities` | Unique email and session token hash; external identities are unique by `(provider, providerUserId)` and `(userId, provider)`; the raw session token is not stored. |
-| Two-factor authentication | `two_factor_credentials`, `two_factor_recovery_codes` | At most one enrolled credential per user; multiple recovery codes per credential; encrypted TOTP secret and hashed recovery-code verifier. |
-| Social | `friendships`, `direct_messages`, `user_avatars` | Canonical friendship pair `(userLowId, userHighId)` is unique; the requester is one member of the pair. Direct messages use unique `(senderId, clientMessageId)` for idempotency. Avatar bytes are stored separately from the user row. |
-| Incidents | `incidents`, `incident_events` | Separate creator and commander relations; optimistic locking via `version`; append-only incident timeline ordered by `seq`, with recorded actor and JSON event data. |
+The browser connects to one HTTPS origin. Nginx routes API and Socket.IO traffic to NestJS. Nest owns the live topology in memory, calls the Graph Engine over HTTP and persists application records in PostgreSQL. Vault Agents deliver secrets to services. Prometheus collects metrics for Grafana.
 
-Timestamp columns use PostgreSQL `TIMESTAMP(3)`. Composite unique constraints are listed in the table rather than marking their individual columns as independently unique. Additional indexes, referential actions and CHECK constraints are defined in the Prisma schema and SQL migrations.
+<a id="stack"></a>
+## 🧰 Technology stack
 
-## Features List
+| Layer | Tools | Responsibility |
+| --- | --- | --- |
+| Browser | React 19, TypeScript, Vite, Tailwind CSS, React Flow | Interactive graph, dashboard, incident rooms and user workflows |
+| Application | NestJS, Socket.IO | HTTP API, authenticated connections, event streams and topology state |
+| Discovery | TypeScript Collector, Docker Engine API | Normalized container snapshots and lifecycle events |
+| Analysis | Python, FastAPI, NetworkX | Dependency traversal, path scoring and criticality ranking |
+| Persistence | PostgreSQL, Prisma | Accounts, sessions, friendships, messages, incidents and their timelines |
+| Edge and secrets | Nginx, ModSecurity, OWASP CRS, HashiCorp Vault | HTTPS routing, request filtering and scoped secret delivery |
+| Monitoring | Prometheus, Grafana | Time series, alert rules and two provisioned dashboards |
+| Development | Docker Compose, GNU Make, Python, GitHub Actions | Provisioning, recovery, isolated regression suites and CI |
 
-### Application features
+<a id="discovery"></a>
+## 📡 Discovery and real-time updates
 
-| Feature | Contributors and responsibilities | Description |
-|---|---|---|
-| Authentication | `nagaudey` — backend authentication; `cafabre` — initial auth UI; `prigaudi` — frontend redesign; `tsargsya` — security and validation improvements | Secure registration, login, logout and session management. |
-| GitHub OAuth 2.0 | `tsargsya` | GitHub authentication, account linking and Vault-backed secret provisioning. |
-| Two-Factor Authentication | `tsargsya` | TOTP enrollment, verification, recovery codes and integration with authentication flows. |
-| User management | `nagaudey` — initial user profile backend; `tsargsya` — backend extension, UI implementation and integration | Editable profiles, avatars, public profiles, friendships and online presence. |
-| Direct messaging | `tsargsya` | Persistent private messaging, real-time delivery, conversation history and access control. |
-| Advanced user search | `tsargsya` | Server-side filtering, sorting and pagination integrated into the frontend. |
-| Live infrastructure discovery | `tsargsya` — Collector and Docker access; `nagaudey` — backend topology construction | Automatic Docker service and dependency discovery with continuous infrastructure updates. |
-| Real-time topology | `nagaudey` — Socket.IO and topology state; `cafabre` — initial visualization; `prigaudi` — topology UI; `tsargsya` — real-data integration | Interactive infrastructure graph, live service health, dependency visualization and reconnection handling. |
-| Graph analyses | `cafabre` — Graph Engine and algorithms; `nagaudey` — backend analysis API; `prigaudi` — analysis UI; `tsargsya` — real-data integration | Blast radius, attack paths and critical-node analysis. |
-| Dashboard | `prigaudi` — UI implementation; `nagaudey` and `cafabre` — underlying data services; `tsargsya` — real-data integration | Live infrastructure health, incident statistics, critical services and online users. |
-| Incident Room | `nagaudey` — backend and lifecycle; `prigaudi` — UI implementation; `tsargsya` — integration and regression validation | Manual incident creation, severity and status management, commander assignment, timeline, notes and live collaboration. |
-| UI and navigation | `prigaudi` — application layout and design system; `cafabre` — initial frontend foundation; `tsargsya` — integration and structural refactoring | Reusable interface components, responsive navigation and authenticated application routes. |
-| Privacy Policy & Terms of Service | `nagaudey` — initial implementation; `tsargsya` — content updates and navigation improvements | Accessible legal pages reflecting the implemented application functionality. |
+1. **Observe.** The Collector reads the Docker Engine through a restricted proxy. It exposes a snapshot and a numbered event stream to NestJS.
+2. **Model.** Nest groups containers by Compose project and service. Recreating the lab API changes its container ID while keeping the logical node `svc:ft-demo-lab:api`.
+3. **Synchronize.** An authenticated client receives a snapshot followed by incremental updates over Socket.IO. Epoch and revision numbers let it detect gaps and resynchronize.
+4. **Analyze.** A user requests an analysis over HTTP. The response goes to that user, while other clients keep receiving shared topology changes.
 
-### Security and infrastructure
+[Collector contract](docs/architecture/collector-contract.md) · [Topology mapping](docs/architecture/topology-mapping.md) · [Real-time protocol](docs/architecture/realtime-topology.md)
 
-| Feature | Contributors | Description |
-|---|---|---|
-| HTTPS and reverse proxy | `tsargsya` | Nginx, TLS configuration, certificate trust and secure routing. |
-| WAF / ModSecurity | `tsargsya` | OWASP CRS integration, request filtering, security hardening and WebSocket compatibility. |
-| Vault secret management | `tsargsya` | Isolated secret storage, AppRole policies and Vault Agent delivery. |
-| Infrastructure isolation | `tsargsya` | Restricted Docker access, network segmentation and container hardening. |
-| Monitoring and alerting | `tsargsya` | Prometheus metrics, custom Grafana dashboards, alerting rules and secured access. |
+<a id="security"></a>
+## 🛡️ Security
 
-### Development and evaluation tooling
+| Boundary | Implementation |
+| --- | --- |
+| Browser to edge | Local HTTPS, Nginx and ModSecurity with OWASP Core Rule Set. Socket.IO supports both WebSocket and HTTP long polling. |
+| Identity | Server-side sessions, GitHub OAuth account linking and optional TOTP with recovery codes. The database stores session token hashes. |
+| Services to secrets | Vault AppRole policies and Vault Agents scope access to credentials. Public endpoint settings live separately in `config/.env`. |
+| Collector to host | A restricted socket proxy mediates Docker access. The Collector has no direct Docker socket mount. |
+| Administrative access | Separate loopback gateways for Vault UI and Prisma Studio, explicitly enabled by an operator. |
 
-| Feature | Contributors | Description |
-|---|---|---|
-| Guarded deployment | `tsargsya` | Automated initialization, daily startup, reboot recovery and controlled runtime refresh. |
-| Health diagnostics | `tsargsya` | Readiness verification, resource inspection and startup idempotency checks. |
-| Isolated Demo Lab | `tsargsya` | Reproducible infrastructure failure, discovery and recovery scenarios using disposable Docker workloads. |
-| Demo User Data Seeding | `tsargsya` | Reproducible synthetic accounts, avatars, friendships and messaging history for evaluation. |
-| Unified Test Runner | `tsargsya` — orchestration; all developers — component-level tests | Isolated automated regression testing through a single command. |
-| CI/CD | `tsargsya` — pipeline and quality gate; all developers — component validation | Parallel GitHub Actions checks, automated regression reports and merge quality gate. |
-| Optional administrative interfaces | `tsargsya` | On-demand, secured Vault Web UI and Prisma Studio access. |
+[OAuth setup](docs/architecture/github-oauth.md) · [Two-factor authentication](docs/architecture/two-factor-authentication.md) · [Vault delivery](docs/architecture/vault-secret-delivery.md) · [Nginx routing](docs/architecture/nginx-routing.md)
 
-## Modules
+<a id="instructions"></a>
+## 🚀 Getting started
 
-Subject v21.2: **Major = 2 pts**, **Minor = 1 pt**. The mandatory minimum is **14 points**, with up to **5 additional bonus points** (19 credited points maximum). The primary selection follows the team's internal module validation of 10 December 2026. Internal validation is not an official evaluation result: every claimed module must be demonstrated and accepted by the evaluators.
+Use a **native Ubuntu 26.04 amd64 VM** with a local Docker Engine. Start with Git, GNU Make, Python 3, internet access and an ordinary user with sudo access. Open Chrome inside the VM. The default endpoints listen on loopback.
 
-### Primary modules (19 pts)
+### First installation
 
-| Subject section | Module | Type | Pts | Contributors and responsibilities | Implementation and evidence |
-|---|---|---|---:|---|---|
-| IV.1 — Web | Framework for frontend and backend | Major | 2 | `cafabre` — initial React and React Flow foundation; `prigaudi` — application UI; `nagaudey` — NestJS backend; `tsargsya` — architecture and integration | React frontend and NestJS API, with [documented service boundaries](docs/architecture/principles.md). |
-| IV.1 — Web | Real-time features | Major | 2 | `nagaudey` — Socket.IO and topology state; `cafabre` — initial graph visualization; `prigaudi` — topology UI; `tsargsya` — secure routing and real-data integration | Live topology and application updates across connected clients, with broadcasting, reconnection and state resynchronization. See [real-time topology](docs/architecture/realtime-topology.md). |
-| IV.1 — Web | User interaction | Major | 2 | `nagaudey` — initial user profile backend; `tsargsya` — user management extension, friendships, UI and direct messaging | Users can exchange persistent private messages, upload avatars (with a default avatar), add friends, see online status and view profiles. See [user management](docs/architecture/user-management-v1.md) and [direct messaging](docs/architecture/direct-messaging-v1.md). |
-| IV.1 — Web | ORM | Minor | 1 | `nagaudey` — initial Prisma schema and persistence; `tsargsya` — schema extensions and migrations | Prisma ORM with PostgreSQL for application data, relations and versioned migrations. |
-| IV.1 — Web | Real-time collaborative features | Minor | 1 | `nagaudey` — incident backend and lifecycle; `prigaudi` — Incident Room UI; `tsargsya` — integration and regression validation | Shared Incident Room with live incident updates, timeline and notes, versioned edits, conflict handling and reconnection. See [Incident Room acceptance](docs/architecture/incident-room-acceptance.md). |
-| IV.1 — Web | Advanced search | Minor | 1 | `tsargsya` | Server-side user search with relationship filters, sorting and pagination, integrated into the frontend. See [advanced search](docs/architecture/advanced-search.md). |
-| IV.3 — User Management | Standard user management and authentication | Major | 2 | `nagaudey` — initial authentication and profile backend; `cafabre` — initial auth UI; `prigaudi` — auth UI redesign; `tsargsya` — security, user management extension, UI and integration | Secure registration, sessions, editable profiles, avatars, friends and online presence. See [authentication](docs/architecture/auth-and-users.md) and [user management acceptance](docs/architecture/user-management-acceptance.md). |
-| IV.3 — User Management | OAuth 2.0 | Minor | 1 | `tsargsya` | GitHub Authorization Code Flow with PKCE, account linking and Vault-backed provider secrets. See [GitHub OAuth](docs/architecture/github-oauth.md). |
-| IV.3 — User Management | Two-Factor Authentication | Minor | 1 | `tsargsya` | TOTP enrollment and verification, single-use recovery codes and second-factor enforcement for password and GitHub logins. See [2FA](docs/architecture/two-factor-authentication.md). |
-| IV.5 — Cybersecurity | Hardened WAF/ModSecurity + HashiCorp Vault | Major | 2 | `tsargsya` | Strict WAF configuration with OWASP CRS, isolated encrypted secret storage, scoped AppRole policies and Vault Agent delivery. See [WAF](docs/development/waf-modsecurity.md) and [secret delivery](docs/architecture/vault-secret-delivery.md). |
-| IV.7 — DevOps | Monitoring with Prometheus and Grafana | Major | 2 | `tsargsya` | Custom Collector exporter for real Demo Lab service health, Prometheus scraping and alerting rules, custom Grafana dashboards and secured access. See [monitoring](docs/dev-monitoring.md). |
-| IV.7 — DevOps | Backend as microservices | Major | 2 | `tsargsya` — service architecture, Collector and infrastructure; `nagaudey` — Nest API; `cafabre` — Graph Engine | Independently scoped Collector, NestJS backend and Python/FastAPI Graph Engine, communicating through defined internal HTTP/JSON interfaces. See [Collector contract](docs/architecture/collector-contract.md) and [Graph Engine contract](docs/architecture/graph-contract.md). |
+```bash
+git clone https://github.com/tigran-sargsyan-w/ft_transcendence.git
+cd ft_transcendence
+```
 
-**Primary total: 7 Major + 5 Minor = 19 points** (14 mandatory + up to 5 bonus, subject to evaluation).
+Before initialization, check the [public configuration](docs/development/env-configuration.md) and [GitHub OAuth callback](docs/architecture/github-oauth.md). For an independent installation, configure your own OAuth app and have its matching Client Secret ready. Supply it only at the hidden prompt. Keep secrets out of dotenv files, shell history and screenshots.
 
-### Reserve modules (6 potential pts)
+Run this **only on a new VM**. Start from the repository root as the ordinary user, without `sudo make`.
 
-These modules are additional candidates, not part of the 19-point primary total. Their eligibility remains conditional on complete demonstrations and, for custom modules, acceptance of the justification below.
+```bash
+make initialize
+```
 
-| Subject section | Module | Type | Pts | Contributors and responsibilities | Validation status |
-|---|---|---|---|---|---|
-| IV.1 — Web | Custom-made design system | Minor | 1 | `prigaudi` — application design system and reusable UI; `cafabre` — initial frontend foundation | Implemented — the [UI component directory](frontend/src/components/ui) contains 15 component files, with project-specific [color and typography tokens](frontend/src/index.css) and Lucide icons on a Tailwind/shadcn foundation. |
-| IV.2 — Accessibility and Internationalization | Additional browser support | Minor | 1 | Team | Implemented — cross-browser support with Chrome and Opera feature checks documented in the [Incident Room record](docs/architecture/incident-room-acceptance.md), and Chrome, Edge and Opera [local HTTPS checks](docs/development/local-https.md). |
-| IV.10 — Modules of choice | Infrastructure Intelligence & Graph Analysis Engine | Major | 2 | `tsargsya` — Collector, secure Docker access, Demo Lab and real-data integration; `nagaudey` — topology construction and analysis API; `cafabre` — Graph Engine and algorithms; `prigaudi` — analysis UI | Custom module justification provided below; final demonstration and evaluator acceptance pending. |
-| IV.10 — Modules of choice | Infrastructure Automation & Quality Assurance Platform | Major | 2 | `tsargsya` — infrastructure automation, test orchestration, CI and quality gate; all developers — component-level validation | Custom module justification provided below; final demonstration and evaluator acceptance pending. |
+The workflow installs missing prerequisites, prepares TLS trust, provisions Vault and PostgreSQL, applies migrations and starts the application and monitoring. If Docker group membership changes, sign out, sign in again and resume initialization. Back up the Vault recovery material securely outside the VM. Recovery requires two distinct shares out of three.
 
-### Custom module justification (IV.10)
+<details>
+<summary>First installation and readiness checks</summary>
 
-#### Infrastructure Intelligence & Graph Analysis Engine — Major (2 pts)
+<p align="center">
+  <a href="docs/demo/18-initialize.png"><img src="docs/demo/18-initialize.png" alt="The first run prepares the local environment and starts the application." width="1000"></a>
+  <br><em>The first run prepares the local environment and starts the application.</em>
+</p>
 
-- **Why we chose it:** IIP needs to turn real infrastructure dependencies into actionable information for incident analysis, rather than display a static or manually maintained network diagram.
-- **Technical challenges:** Discovering Docker/Compose resources through restricted read-only access, normalizing lifecycle events, building a consistent dependency topology with stable node identities, synchronizing snapshots and events, and implementing directional graph traversal and criticality scoring. The Graph Engine uses Python, FastAPI and NetworkX to calculate blast radius, attack paths and critical nodes.
-- **Project value:** Users can inspect a live infrastructure topology, evaluate the consequences of a service failure or compromise, and identify critical dependencies before prioritizing incident response. The isolated Demo Lab provides reproducible discovery, failure and recovery scenarios.
-- **Why Major:** The combination of discovery, event reconciliation, topology construction and graph algorithms is a substantive product-specific capability with independently testable logic. The claim covers discovery and analysis, not the WebSocket transport or service decomposition already counted under the real-time and microservices modules. Demo Lab is supporting demonstration evidence, not a separate module.
+</details>
 
-Evidence: [Collector contract](docs/architecture/collector-contract.md), [topology mapping](docs/architecture/topology-mapping.md), [Graph Engine](services/graph-engine/README.md), [analysis API](docs/architecture/analysis-api.md), and [Demo Lab](demo-lab/README.md).
+### Verify and open the application
 
-#### Infrastructure Automation & Quality Assurance Platform — Major (2 pts)
+```bash
+make health
+make check-all
+python3 -m scripts.dev.configuration origin
+```
 
-- **Why we chose it:** IIP's interconnected services, secrets, certificates and database state make repeatable startup, safe lifecycle operations and reliable regression validation essential.
-- **Technical challenges:** Implementing guarded initialization and startup, state-aware readiness checks, controlled recovery after reboot, idempotency verification and benchmarking; designing a custom suite registry and test runner with isolated regression environments; generating a CI component matrix from the same registry; validating structured reports and enforcing an aggregate quality gate.
-- **Project value:** Developers and evaluators can use consistent commands to prepare and inspect the runtime, run reproducible component and integration tests, diagnose failures and detect regressions before merging changes.
-- **Why Major:** The claim covers the original orchestration, state-aware safeguards, validation, report integrity and regression enforcement logic as a unified engineering platform. It goes beyond basic Docker Compose deployment, ordinary CI configuration, security, monitoring and microservice decomposition. The GitHub Actions workflow performs continuous integration, not automated deployment. No additional credit is claimed for functionality already counted in the standard modules.
+Open the printed HTTPS origin in Chrome, normally `https://localhost:8443`. Register a test account or sign in. Visit `/topology` to confirm that the browser receives live data.
 
-Evidence: [initialization reliability](docs/dev-initialize-reliability.md), [reboot recovery](docs/dev-reboot-recovery.md), [startup idempotency](docs/dev-startup-idempotency.md), [benchmarks](tests/benchmarks/README.md), [Unified Test Runner](docs/development/unified-test-runner.md), and [CI pipeline](docs/architecture/ci-pipeline.md).
+<p align="center">
+  <a href="docs/demo/19-health.png"><img src="docs/demo/19-health.png" alt="Readiness checks identify failing dependencies before a browser session starts." width="1000"></a>
+  <br><em>Readiness checks identify failing dependencies before a browser session starts.</em>
+</p>
 
-### Points summary
+<details>
+<summary>Daily startup, reboot recovery and maintenance</summary>
 
-| Category | Primary pts | Reserve pts | Potential pts |
-|---|---:|---:|---:|
-| IV.1 — Web | 9 | 1 | 10 |
-| IV.2 — Accessibility and Internationalization | 0 | 1 | 1 |
-| IV.3 — User Management | 4 | 0 | 4 |
-| IV.5 — Cybersecurity | 2 | 0 | 2 |
-| IV.7 — DevOps | 4 | 0 | 4 |
-| IV.10 — Modules of choice | 0 | 4 | 4 |
-| **Total** | **19** | **6** | **25** |
+| Situation | Command | What it does |
+| --- | --- | --- |
+| Existing unsealed installation | `make` or `make up` | Verifies and resumes trusted containers with no rebuild or migration. |
+| Sealed Vault after reboot | `make recover` | Requests two shares interactively and resumes the existing stack. |
+| Inspect existing resources | `make plan` | Reports current inventory and pending setup without changing state. |
+| Check repeated startup | `make acceptance` | Runs three guarded starts on an already healthy installation. |
+| Apply supported code changes | `make refresh` | Rebuilds and recreates services with downtime. Review [maintenance instructions](COMMANDS.md) and backups first. |
 
-The 25 points represent the potential module inventory, not a grading claim. The maximum credited total remains **19 points**. Reserve modules may be presented for evaluation if their requirements are fully met; custom module credit is conditional on evaluator acceptance without double-counting, and bonus credit requires validation of the mandatory part.
+<p align="center">
+  <a href="docs/demo/20-startup.png"><img src="docs/demo/20-startup.png" alt="Daily startup reuses the existing deployment and data." width="1000"></a>
+  <br><em>Daily startup reuses the existing deployment and data.</em>
+</p>
 
-## Individual Contributions
+<p align="center">
+  <a href="docs/demo/21-plan.png"><img src="docs/demo/21-plan.png" alt="The plan shows what already exists before the operator changes anything." width="1000"></a>
+  <br><em>The plan shows what already exists before the operator changes anything.</em>
+</p>
 
-### Tigran — `tsargsya`
+For a failed check, start with [health diagnostics](docs/dev-health-report.md) and [reboot recovery](docs/dev-reboot-recovery.md). Avoid raw Compose lifecycle commands and reinitialization as repair steps.
 
-**Roles:** Technical Lead / Architect, Product Owner (shared), Project Manager, Developer.
+</details>
 
-**Technical Contributions:**
+<a id="demo-lab"></a>
+## 🧪 Demo Lab
 
-- Project-wide architecture, technical decisions, engineering standards, team coordination and cross-component integration.
-- Docker infrastructure, Collector, restricted Docker Socket Proxy, live infrastructure discovery and the isolated Demo Lab.
-- Nginx, HTTPS, ModSecurity/WAF, HashiCorp Vault and infrastructure security hardening.
-- Prometheus monitoring, custom Grafana dashboards and alerting rules.
-- Automated infrastructure initialization, lifecycle management, readiness checks, recovery, idempotency verification and benchmarking.
-- Standard User Management backend and frontend, direct messaging, advanced search, GitHub OAuth 2.0 and Two-Factor Authentication.
-- Live-data integration for the topology, graph analyses, dashboard and Incident Room.
-- Unified Test Runner, isolated regression environments, dynamic CI matrix, automated quality gate, demo user data seeding and evaluation tooling.
+The lab runs disposable HTTP services in the `ft-demo-lab` Compose project. The mock `db` service simulates a database dependency. **Only use the lab commands below for failure demonstrations.** Keep the application, PostgreSQL, Vault and the Collector running.
 
-**Challenges and Solutions:**
+### 1. Establish a healthy baseline
 
-- Secured communication between services through restricted network access, TLS and isolated Vault secret delivery.
-- Made infrastructure operations and regression validation reproducible through guarded startup, state-aware checks, automated idempotency verification and structured test reports.
-- Integrated live backend data into the application interfaces, including synchronization, reconnection, stale-result handling and concurrent updates.
+```bash
+make demo-up
+make demo-status
+```
 
-### Nathan — `nagaudey`
+Open `/topology` and locate the three lab services. The graph also includes other workloads on this Docker Engine.
 
-**Roles:** Backend Lead, Product Owner (shared), Developer.
+<p align="center">
+  <a href="docs/demo/22-baseline.png"><img src="docs/demo/22-baseline.png" alt="The lab starts with three healthy services in a separate Compose project." width="1000"></a>
+  <br><em>The lab starts with three healthy services in a separate Compose project.</em>
+</p>
 
-**Technical Contributions:**
+### 2. Follow a database failure
 
-- NestJS backend architecture, API conventions and error handling.
-- Initial authentication, session management and user profile implementation.
-- PostgreSQL persistence and initial Prisma database schema.
-- Collector integration, dynamic topology construction and infrastructure state management.
-- Authenticated Socket.IO gateway and real-time topology broadcasting.
-- Graph Engine integration through the backend analyses API.
-- Incident lifecycle management, incident APIs, timeline, notes and real-time incident collaboration.
-- Backend unit and integration testing, API contracts and technical documentation.
+```bash
+make demo-fail SERVICE=db
+make demo-status
+```
 
-**Challenges and Solutions:**
+The mock database now returns HTTP 503 on its health endpoint. The API checks the database, and the web service checks the API. Wait for Docker health checks and the Collector to catch up, then repeat `make demo-status`. Leave the failure active while inspecting the graph, [opening an incident](#incidents) and [watching the alert](#monitoring).
 
-- Maintained consistent infrastructure state through snapshot and event synchronization, authenticated real-time communication and state resynchronization.
-- Prevented conflicting incident updates through optimistic locking and version-controlled requests.
-- Ensured reliable graph analysis responses through revision validation and analysis freshness indicators.
+<p align="center">
+  <a href="docs/demo/23-failure-cli.png"><img src="docs/demo/23-failure-cli.png" alt="The mock database failure propagates through the lab's own health checks." width="1000"></a>
+  <br><em>The mock database failure propagates through the lab's own health checks.</em>
+</p>
 
-### Camille — `cafabre`
+<p align="center">
+  <a href="docs/demo/24-failure-graph.png"><img src="docs/demo/24-failure-graph.png" alt="The browser receives status changes through the live topology stream." width="1000"></a>
+  <br><em>The browser receives status changes through the live topology stream.</em>
+</p>
 
-**Roles:** Graph Engine Lead, Product Owner (shared), Developer.
+### 3. Recover and verify
 
-**Technical Contributions:**
+```bash
+make demo-recover SERVICE=db
+make demo-status
+```
 
-- Architecture and implementation of the Python/FastAPI Graph Engine.
-- Blast Radius, Attack Paths and Critical Nodes algorithms using NetworkX.
-- Graph traversal policies, dependency analysis and criticality scoring.
-- Graph Engine API contracts, reusable topology fixtures and reference analysis results.
-- Containerization, automated testing and initial Graph Engine CI integration.
-- Initial React authentication interface and React Flow topology visualization.
-- Graph analysis integration guidelines and technical documentation.
+Wait for the services to recover. Verify the dashboard and graph, then record a note and resolve the incident. A service can remain in the blast radius of `db` even when all health checks are green. Its dependency still exists.
 
-**Challenges and Solutions:**
+<p align="center">
+  <a href="docs/demo/25-recovery.png"><img src="docs/demo/25-recovery.png" alt="Recovery clears the simulated fault while preserving the dependency graph." width="1000"></a>
+  <br><em>Recovery clears the simulated fault while preserving the dependency graph.</em>
+</p>
 
-- Handled infrastructure graphs containing different dependency types through analysis-specific edge selection and traversal directions.
-- Improved critical-node ranking through weighted betweenness centrality and transitive dependency analysis.
-- Validated algorithm behavior using mixed-topology, cyclic and multi-seed test fixtures.
+<details>
+<summary>Live terminal observer, dynamic discovery and container replacement</summary>
 
-### Pierre-Antoine — `prigaudi`
+For the optional terminal observer, install Node.js 22 and the backend dependencies as described in the [lab guide](demo-lab/README.md). Run `make demo-watch` in a second terminal and authenticate with a test account. Use `make demo-watch-plain` for topology events alone.
 
-**Roles:** Frontend Lead, Product Owner (shared), Developer.
+<p align="center">
+  <a href="docs/demo/26-watch.png"><img src="docs/demo/26-watch.png" alt="The authenticated observer follows the same environment as the browser." width="1000"></a>
+  <br><em>The authenticated observer follows the same environment as the browser.</em>
+</p>
 
-**Technical Contributions:**
+Add the optional worker, inspect its edge to `api`, then remove it.
 
-- React frontend architecture, application layout and navigation.
-- Homepage and authentication interface redesign.
-- Custom design system, reusable UI components, typography and visual styling.
-- Dashboard interface, infrastructure statistics and health visualization.
-- Interactive topology visualization, service details and dependency representation.
-- Incident list and Incident Room interfaces, including timeline, severity indicators and impact visualization.
-- Frontend API client foundations and responsive interface design.
+```bash
+make demo-add-worker
+make demo-status
+```
 
-**Challenges and Solutions:**
+<p align="center">
+  <a href="docs/demo/27-worker.png"><img src="docs/demo/27-worker.png" alt="The Collector discovers the additional worker without restarting IIP." width="1000"></a>
+  <br><em>The Collector discovers the additional worker without restarting IIP.</em>
+</p>
 
-- Improved interface consistency through reusable components and shared design conventions.
-- Simplified complex infrastructure visualization through automatic graph layout, synchronized graph and service-list selection, and touch-friendly interactions.
-- Designed integration-ready frontend components with data-driven interfaces and clear separation between presentation and data.
+```bash
+make demo-remove-worker
+make demo-recreate SERVICE=api
+make demo-status
+```
+
+<p align="center">
+  <a href="docs/demo/28-recreate.png"><img src="docs/demo/28-recreate.png" alt="Container replacement preserves the service identity used by the graph." width="1000"></a>
+  <br><em>Container replacement preserves the service identity used by the graph.</em>
+</p>
+
+For a hard stop, use `make demo-stop SERVICE=api` followed by `make demo-start SERVICE=api`. Run `make demo-reset` to restore the baseline before repeating a scenario.
+
+</details>
+
+### 4. Remove the disposable workload
+
+```bash
+make demo-down
+make health
+```
+
+This removes the lab containers and network. The application remains available, along with incident records and any synthetic users created separately.
+
+[All lab scenarios and limitations](demo-lab/README.md)
+
+<a id="operator-tools"></a>
+## 🔧 Operator tools
+
+These optional interfaces run on the trusted development VM. Use the URL printed by each command, keep the ports local and close the gateways after use with `make vault-ui-disable` or `make prisma-ui-disable`.
+
+### Vault Web UI
+
+```bash
+make vault-ui-enable
+make vault-ui-status
+```
+
+The enable command opens a local HAProxy gateway to the existing Vault server. Open the printed address in a separate operator browser profile. The default is `https://localhost:8200/ui/`.
+
+<p align="center">
+  <a href="docs/demo/29-vault-enable.png"><img src="docs/demo/29-vault-enable.png" alt="The operator enables browser access to the existing Vault instance." width="1000"></a>
+  <br><em>The operator enables browser access to the existing Vault instance.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/30-vault-browser.png"><img src="docs/demo/30-vault-browser.png" alt="The local HTTPS gateway leads to Vault's own authentication screen." width="1000"></a>
+  <br><em>The local HTTPS gateway leads to Vault's own authentication screen.</em>
+</p>
+
+<details>
+<summary>Close the Vault gateway and verify the core services</summary>
+
+```bash
+make vault-ui-disable
+make vault-ui-status
+make health
+```
+
+<p align="center">
+  <a href="docs/demo/31-vault-disable.png"><img src="docs/demo/31-vault-disable.png" alt="Closing the gateway leaves Vault and its consumers running." width="1000"></a>
+  <br><em>Closing the gateway leaves Vault and its consumers running.</em>
+</p>
+
+</details>
+
+[Vault gateway lifecycle](docs/dev-vault-ui-on-demand.md)
+
+### Prisma Studio
+
+The backend and its Vault Agent must be healthy. Prisma Studio **can modify database records** and has no separate application login. Never forward the port. Use synthetic data for demonstrations.
+
+```bash
+make prisma-ui-enable
+make prisma-ui-status
+```
+
+Open the printed URL, normally `https://localhost:5555/`. Studio has its own readiness check and stays outside the normal stack health report.
+
+<p align="center">
+  <a href="docs/demo/32-prisma-enable.png"><img src="docs/demo/32-prisma-enable.png" alt="The command starts Prisma Studio and its dedicated HTTPS gateway." width="1000"></a>
+  <br><em>The command starts Prisma Studio and its dedicated HTTPS gateway.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/33-prisma-browser.png"><img src="docs/demo/33-prisma-browser.png" alt="Studio exposes the application data model to the local operator." width="1000"></a>
+  <br><em>Studio exposes the application data model to the local operator.</em>
+</p>
+
+<details>
+<summary>Stop Studio and check its final state</summary>
+
+```bash
+make prisma-ui-disable
+make prisma-ui-status
+```
+
+<p align="center">
+  <a href="docs/demo/34-prisma-disable.png"><img src="docs/demo/34-prisma-disable.png" alt="The shutdown stops both Studio and its gateway while retaining their containers." width="1000"></a>
+  <br><em>The shutdown stops both Studio and its gateway while retaining their containers.</em>
+</p>
+
+</details>
+
+[Prisma Studio lifecycle](docs/dev-prisma-ui-on-demand.md) · [Prisma schema](backend/prisma/schema.prisma) · [Entity relationship diagram](README_Subject.md#database-schema)
+
+<a id="monitoring"></a>
+## 📊 Monitoring and alerts
+
+Open `/grafana/` on the application origin with an authorized operator account. Prometheus evaluates the rules and Grafana displays the results in two provisioned dashboards.
+
+**Demo Lab - Service Availability** tracks the lab's health history and alert lifecycle. During the database failure, keep the fault active for at least one minute plus scrape and evaluation time. Watch `DemoLabServiceNotHealthy` progress from pending to firing. Recover the lab and keep the same time range visible to see the alert clear.
+
+<p align="center">
+  <a href="docs/demo/35-grafana-lab.png"><img src="docs/demo/35-grafana-lab.png" alt="Service health history and alert state show the duration of the failure." width="1000"></a>
+  <br><em>Service health history and alert state show the duration of the failure.</em>
+</p>
+
+<details>
+<summary>Check the monitoring pipeline independently</summary>
+
+```bash
+./scripts/bootstrap.sh --check-prometheus
+./scripts/bootstrap.sh --check-grafana-https
+```
+
+<p align="center">
+  <a href="docs/demo/36-monitoring-cli.png"><img src="docs/demo/36-monitoring-cli.png" alt="The checks verify Prometheus and the HTTPS path to Grafana." width="1000"></a>
+  <br><em>The checks verify Prometheus and the HTTPS path to Grafana.</em>
+</p>
+
+**Monitoring Pipeline - Operational Health** tracks scrape success, duration, sample volume and active time series. If the Collector scrape fails, `CollectorMetricsUnavailable` distinguishes missing telemetry from a lab outage.
+
+<p align="center">
+  <a href="docs/demo/37-grafana-pipeline.png"><img src="docs/demo/37-grafana-pipeline.png" alt="A healthy scrape during the incident confirms that monitoring kept receiving data." width="1000"></a>
+  <br><em>A healthy scrape during the incident confirms that monitoring kept receiving data.</em>
+</p>
+
+</details>
+
+[Monitoring setup, dashboards and rules](docs/dev-monitoring.md)
+
+<a id="testing"></a>
+## ✅ Testing and continuous integration
+
+The same runner drives local checks and the GitHub Actions matrix. Source regression suites use isolated resources. Live checks inspect an existing deployment. CI reports the result through **Unified / quality gate** and performs no deployment.
+
+| Command | Scope |
+| --- | --- |
+| `make test-plan` | List suites and exclusions without executing them. |
+| `make test-quick` | Run a shorter selection of source checks. |
+| `make test` | Run the full source and integration suite, including isolated dependencies. |
+| `make test-live` | Verify an existing local runtime. |
+| `make test-full` | Run live checks after the full source suite succeeds. |
+
+<details>
+<summary>Component checks, local reports and GitHub Actions</summary>
+
+| Area | Targets |
+| --- | --- |
+| Application | `make test-frontend` · `make test-backend` · `make test-e2e` |
+| Discovery and analysis | `make test-collector` · `make test-graph-engine` |
+| Infrastructure | `make test-infra` · `make test-acl` · `make test-monitoring` |
+| Demo Lab | `make test-demo` |
+
+<p align="center">
+  <a href="docs/demo/38-test-plan.png"><img src="docs/demo/38-test-plan.png" alt="The plan explains what will run before the first suite starts." width="1000"></a>
+  <br><em>The plan explains what will run before the first suite starts.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/39-test-report.png"><img src="docs/demo/39-test-report.png" alt="The local report groups results by component." width="1000"></a>
+  <br><em>The local report groups results by component.</em>
+</p>
+
+<p align="center">
+  <a href="docs/demo/40-ci.png"><img src="docs/demo/40-ci.png" alt="The quality gate collects the outcome of the parallel jobs." width="1000"></a>
+  <br><em>The quality gate collects the outcome of the parallel jobs.</em>
+</p>
+
+</details>
+
+[Test prerequisites and reports](docs/development/unified-test-runner.md) · [CI design](docs/architecture/ci-pipeline.md) · [Workflow](.github/workflows/unified-ci.yml)
+
+<a id="layout"></a>
+## 📂 Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`frontend/`](frontend/) | React pages, graph rendering and real-time client state |
+| [`backend/`](backend/) | NestJS modules, Socket.IO gateways, Prisma schema and migrations |
+| [`services/collector/`](services/collector/) | Docker discovery and event normalization |
+| [`services/graph-engine/`](services/graph-engine/) | Python analyses, fixtures and tests |
+| [`infra/`](infra/) · [`compose.yml`](compose.yml) | Local infrastructure, edge services and monitoring |
+| [`config/`](config/) · [`scripts/`](scripts/) · [`Makefile`](Makefile) | Public defaults, lifecycle commands and test orchestration |
+| [`demo-lab/`](demo-lab/) · [`tests/`](tests/) | Disposable workloads and validation tools |
+| [`docs/`](docs/) | Architecture, decisions, operations and team documentation |
+
+<a id="team"></a>
+## 🤝 Team and contributions
+
+All four developers shared product ownership. We tracked work in GitHub Issues and Projects, reviewed changes through pull requests and coordinated integration across the Collector, backend, Graph Engine and browser.
+
+| Developer | Role | Main contributions |
+| --- | --- | --- |
+| **Tigran** · `tsargsya` | Technical Lead, Architect and Project Manager | Architecture and integration, Collector, DevOps, security, monitoring, CI, Demo Lab, OAuth, 2FA, user features and messaging |
+| **Nathan** · `nagaudey` | Backend Lead | NestJS architecture, authentication and sessions, live topology, analysis gateway, incident lifecycle and user services |
+| **Camille** · `cafabre` | Graph Engine Lead | Graph model and algorithms, analysis contracts, initial visualization and integration of analysis results |
+| **Pierre-Antoine** · `prigaudi` | Frontend Lead | React architecture, design system, dashboard, topology, analysis and incident interfaces |
+
+[Responsibility matrix](docs/team/responsibility-matrix.md) · [Detailed contributions](README_Subject.md#individual-contributions)
+
+<a id="lessons"></a>
+## 🧠 Engineering lessons
+
+- **Choose an identity that survives replacement.** A container ID changes on recreation. Using the Compose project and service lets an incident keep pointing at the logical service.
+- **Attach a revision to analysis results.** A graph can change while an HTTP request is in flight. Comparing revisions prevents an old answer from being drawn on a new graph.
+- **Keep three timelines distinct.** Docker reports service health, Prometheus evaluates an alert over a time window, and a person resolves an incident. Those transitions rarely happen at the same instant.
+- **Separate startup from recovery.** Resuming trusted resources, unsealing Vault and provisioning a new VM require different actions. The operator chooses the command that matches the state of the VM.
+
+<a id="documentation"></a>
+## 📖 Documentation
+
+- [Command reference](COMMANDS.md) and [developer onboarding](docs/dev-getting-started.md)
+- [Architecture documents](docs/architecture/) and [decision records](docs/adr/)
+- [Demo Lab scenarios](demo-lab/README.md) and [synthetic user data](docs/dev-demo-user-seeding.md)
+- [Original 42 submission README](README_Subject.md) with the evaluation modules, database diagram and team breakdown
+- [Screenshot checklist](docs/demo/README.md) with filenames and capture instructions
