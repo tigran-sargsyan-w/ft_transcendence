@@ -17,14 +17,11 @@ import { Button } from "@/components/ui/button";
 import type { SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../AuthContext";
+import { isValidEmail } from "../email-validation";
 import { passwordValidationError } from "../password-validation";
 
 type FormStatus = "idle" | "submitting" | "success";
 type RegisterCardProps = { onSwitch: () => void };
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
 
 export function RegisterCard({ onSwitch }: RegisterCardProps) {
   let navigate = useNavigate();

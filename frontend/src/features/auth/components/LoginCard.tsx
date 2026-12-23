@@ -19,15 +19,12 @@ import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
 import { useAuth } from "../AuthContext";
+import { isValidEmail } from "../email-validation";
 import { passwordValidationError } from "../password-validation";
 
 type LoginCardProps = { onSwitch: () => void };
 
 type FormStatus = "idle" | "submitting" | "success";
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
 
 export function LoginCard({ onSwitch }: LoginCardProps) {
   let navigate = useNavigate();
