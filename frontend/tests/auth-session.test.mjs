@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkSession } from "../src/features/auth/api.ts";
 
-const user = { id: "user-1", email: "alice@example.com", displayName: "Alice", avatarUrl: null };
+const user = {
+  id: "user-1", email: "alice@example.com", displayName: "Alice", avatarUrl: null,
+  createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z",
+};
 
 function stubFetch(t, response) {
   const calls = [];
@@ -54,4 +57,27 @@ test("concurrent checks share one request, a later check sends a new one", async
   release();
   await retry;
   assert.equal(calls.length, 2);
+});
+
+test("only an explicit null user denotes an anonymous session", async (t) => {
+  const cases = [null, {}, [], { user: false }, { user: {} }, { user: "unknown" }];
+  for (const data of cases) {
+    stubFetch(t, () => Response.json({ data }));
+    assert.deepEqual(await checkSession(), { status: "unavailable" });
+    t.mock.restoreAll();
+  }
+});
+
+test("incomplete or mistyped user records are unavailable and can be retried", async (t) => {
+  let current;
+  stubFetch(t, () => Response.json({ data: { user: current } }));
+  for (const invalid of [
+    { id: " " }, { email: 123 }, { displayName: null }, { avatarUrl: 1 },
+    { createdAt: undefined }, { updatedAt: "invalid date" },
+  ]) {
+    current = { ...user, ...invalid };
+    assert.deepEqual(await checkSession(), { status: "unavailable" });
+  }
+  current = { ...user, avatarUrl: "/api/v1/users/user-1/avatar" };
+  assert.deepEqual(await checkSession(), { status: "authenticated", user: current });
 });

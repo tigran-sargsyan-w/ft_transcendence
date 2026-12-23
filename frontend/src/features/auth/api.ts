@@ -27,16 +27,31 @@ export type SessionCheck =
   | { status: "anonymous" }
   | { status: "unavailable" };
 
+function isUser(value: unknown): value is User {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const user = value as Record<string, unknown>;
+  return typeof user.id === "string" && user.id.trim().length > 0
+    && typeof user.email === "string" && user.email.trim().length > 0
+    && typeof user.displayName === "string" && user.displayName.trim().length > 0
+    && (user.avatarUrl === null || typeof user.avatarUrl === "string")
+    && typeof user.createdAt === "string" && Number.isFinite(Date.parse(user.createdAt))
+    && typeof user.updatedAt === "string" && Number.isFinite(Date.parse(user.updatedAt));
+}
+
+function readSession(data: unknown): SessionCheck {
+  if (data && typeof data === "object" && "user" in data) {
+    if (data.user === null) return { status: "anonymous" };
+    if (isUser(data.user)) return { status: "authenticated", user: data.user };
+  }
+  return { status: "unavailable" };
+}
+
 let pendingCheck: Promise<SessionCheck> | null = null;
 
-// The startup check. /auth/session answers 200 even without a session, so an
-// anonymous visit logs no error. Any failure (network, 5xx) means "unknown",
-// not "logged out". Calls made while one is pending share it: StrictMode runs
-// the startup effect twice in development.
+// StrictMode can mount twice. Share only the pending request so a retry starts fresh.
 export function checkSession(): Promise<SessionCheck> {
-  pendingCheck ??= api<{ user: User | null }>("/auth/session")
-    .then(({ user }): SessionCheck =>
-      user ? { status: "authenticated", user } : { status: "anonymous" })
+  pendingCheck ??= api<unknown>("/auth/session")
+    .then(readSession)
     .catch((): SessionCheck => ({ status: "unavailable" }))
     .finally(() => { pendingCheck = null; });
   return pendingCheck;

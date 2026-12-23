@@ -11,9 +11,9 @@ export function SessionUnavailable() {
     <div className="flex min-h-svh flex-col">
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <div role="alert" className="flex flex-col items-center gap-4">
-          <h1 className="text-2xl font-semibold">Cannot reach the server</h1>
+          <h1 className="text-2xl font-semibold">Cannot verify your session</h1>
           <p className="max-w-sm text-muted-foreground">
-            Check your connection, then try again.
+            Check your connection and try again.
           </p>
         </div>
         <Button onClick={retry}>Retry</Button>
