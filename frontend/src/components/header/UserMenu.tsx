@@ -9,28 +9,31 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Link } from "react-router";
 import { logoutUser } from "@/features/auth/api";
-import { useNavigate } from "react-router";
+import { useState } from "react";
 import { getInitial } from "@/lib/user";
 import { avatarSource } from "@/features/users/avatar";
 import { useAuth } from "@/features/auth/AuthContext";
 
 export function UserMenu() {
-  let navigate = useNavigate();
-
-  const { auth, setUser } = useAuth();
+  const { auth, updateCurrentUser } = useAuth();
+  const [logoutState, setLogoutState] = useState<"idle" | "pending" | "failed">("idle");
 
   if (auth.status !== "authenticated") return null;
 
+  const userId = auth.user.id;
   const avatar = avatarSource(auth.user);
   const initial = getInitial(auth.user);
 
-  async function handleLogout() {
+  async function handleLogout(event: Event) {
+    // Keep the menu open so a failed request can be retried in place.
+    event.preventDefault();
+    if (logoutState === "pending") return;
+    setLogoutState("pending");
     try {
       await logoutUser();
-      setUser(null);
-      navigate("/");
-    } catch (error) {
-      console.error("Logout failed", error);
+      updateCurrentUser(userId, null);
+    } catch {
+      setLogoutState("failed");
     }
   }
 
@@ -51,7 +54,14 @@ export function UserMenu() {
           <Link to="/friends">Friends</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={handleLogout}>Log out</DropdownMenuItem>
+        <DropdownMenuItem disabled={logoutState === "pending"} onSelect={handleLogout}>
+          {logoutState === "pending" ? "Logging out…" : "Log out"}
+        </DropdownMenuItem>
+        {logoutState === "failed" && (
+          <p role="alert" className="px-2 py-1 text-xs text-destructive">
+            Could not confirm logout. Please try again.
+          </p>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

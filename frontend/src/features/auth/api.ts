@@ -1,4 +1,4 @@
-import { api } from "../../services/api.ts";
+import { api, ApiError } from "../../services/api.ts";
 import type { User } from "@/types/user";
 
 export interface Credentials {
@@ -10,15 +10,39 @@ export interface RegisterInput extends Credentials {
   displayName: string;
 }
 
-export const registerUser = (input: RegisterInput) =>
+const AUTH_TIMEOUT_MS = 15_000;
+
+const registerUser = (input: RegisterInput) =>
   api<User>("/auth/register", { method: "POST", body: JSON.stringify(input) });
 
 export type LoginResult = User | { twoFactorRequired: true };
 
-export const loginUser = (input: Credentials) =>
-  api<LoginResult>("/auth/login", { method: "POST", body: JSON.stringify(input) });
+export async function loginUser(input: Credentials): Promise<LoginResult> {
+  const result = await api<unknown>("/auth/login", {
+    method: "POST", body: JSON.stringify(input), signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+  });
+  if (result && typeof result === "object" && "twoFactorRequired" in result && result.twoFactorRequired === true) {
+    return { twoFactorRequired: true };
+  }
+  if (isUser(result)) return result;
+  throw new ApiError("INVALID_RESPONSE", "Invalid sign-in response", 200);
+}
 
-export const logoutUser = () => api<void>("/auth/logout", { method: "POST" });
+// Only registration errors should return the user to the sign-up form.
+export async function registerAndLogin(input: RegisterInput): Promise<LoginResult | null> {
+  await registerUser(input);
+  const { email, password } = input;
+  return loginUser({ email, password }).catch(() => null);
+}
+
+export async function logoutUser(): Promise<void> {
+  try {
+    await api<void>("/auth/logout", { method: "POST", signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) });
+  } catch (error) {
+    // The protected endpoint returns 401 when the session is already gone.
+    if (!(error instanceof ApiError && error.status === 401)) throw error;
+  }
+}
 
 export const getMe = () => api<User>("/auth/me");
 
@@ -50,7 +74,7 @@ let pendingCheck: Promise<SessionCheck> | null = null;
 
 // StrictMode can mount twice. Share only the pending request so a retry starts fresh.
 export function checkSession(): Promise<SessionCheck> {
-  pendingCheck ??= api<unknown>("/auth/session")
+  pendingCheck ??= api<unknown>("/auth/session", { signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) })
     .then(readSession)
     .catch((): SessionCheck => ({ status: "unavailable" }))
     .finally(() => { pendingCheck = null; });

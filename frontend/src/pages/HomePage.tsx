@@ -12,6 +12,7 @@ type Mode = "login" | "register";
 
 export function HomePage() {
   const [mode, setMode] = useState<Mode>("login");
+  const [registeredEmail, setRegisteredEmail] = useState<string>();
   const { auth, setUser } = useAuth();
   const [params] = useSearchParams();
 
@@ -31,9 +32,15 @@ export function HomePage() {
           {auth.recoveryCodes ? (
             <RecoveryCodes codes={auth.recoveryCodes} onDone={() => { setUser(null); setMode("login"); }} signedOut />
           ) : mode === "login" || params.get("twoFactor") === "required" ? (
-            <LoginCard onSwitch={() => setMode("register")} />
+            <LoginCard registeredEmail={registeredEmail} onSwitch={() => {
+              setRegisteredEmail(undefined);
+              setMode("register");
+            }} />
           ) : (
-            <RegisterCard onSwitch={() => setMode("login")} />
+            <RegisterCard onSwitch={(email) => {
+              setRegisteredEmail(email);
+              setMode("login");
+            }} />
           )}
         </div>
       </main>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { loginUser, registerUser } from "../api";
+import { registerAndLogin } from "../api";
 import { isTwoFactorRequired } from "../two-factor-api";
 import { ApiError } from "@/services/api";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import { isValidEmail } from "../email-validation";
 import { passwordValidationError } from "../password-validation";
 
 type FormStatus = "idle" | "submitting" | "success";
-type RegisterCardProps = { onSwitch: () => void };
+type RegisterCardProps = { onSwitch: (registeredEmail?: string) => void };
 
 export function RegisterCard({ onSwitch }: RegisterCardProps) {
   const navigate = useNavigate();
@@ -70,17 +70,12 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
     setStatus("submitting");
 
     try {
-      await registerUser({
-        email: trimmedEmail,
-        password,
-        displayName,
-      });
-
-      const result = await loginUser({
-        email: trimmedEmail,
-        password,
-      });
+      const result = await registerAndLogin({ email: trimmedEmail, password, displayName });
       setPassword("");
+      if (result === null) {
+        onSwitch(trimmedEmail);
+        return;
+      }
       if (isTwoFactorRequired(result)) {
         setStatus("idle");
         navigate("/?twoFactor=required", { replace: true });
@@ -173,7 +168,7 @@ export function RegisterCard({ onSwitch }: RegisterCardProps) {
           </Button>
           <CardAction>
             Already have an account?{" "}
-            <Button type="button" onClick={onSwitch} variant="link">
+            <Button type="button" disabled={isSubmitting} onClick={() => onSwitch()} variant="link">
               Sign in
             </Button>
           </CardAction>

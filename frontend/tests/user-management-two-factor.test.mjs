@@ -4,7 +4,10 @@ import { loginUser } from "../src/features/auth/api.ts";
 import { disableTwoFactor, enableTwoFactor, getTwoFactorStatus, isTwoFactorRequired, regenerateRecoveryCodes,
   setupTwoFactor, validTwoFactorCode, verifyTwoFactor } from "../src/features/auth/two-factor-api.ts";
 
-const user = { id: "test-user", email: "test@example.test", displayName: "Test", avatarUrl: null };
+const user = {
+  id: "test-user", email: "test@example.test", displayName: "Test", avatarUrl: null,
+  createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z",
+};
 const recovery = "0123456789abcdef.abcdefghijklmnopqrstuv";
 
 test("login response distinguishes the second factor challenge from a user", async t => {

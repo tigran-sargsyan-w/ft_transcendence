@@ -81,3 +81,22 @@ test("incomplete or mistyped user records are unavailable and can be retried", a
   current = { ...user, avatarUrl: "/api/v1/users/user-1/avatar" };
   assert.deepEqual(await checkSession(), { status: "authenticated", user: current });
 });
+
+test("a session timeout releases the shared request and a retry can succeed", async (t) => {
+  const controller = new AbortController();
+  const timeout = t.mock.method(AbortSignal, "timeout", () => controller.signal);
+  const fetch = t.mock.method(globalThis, "fetch", (_, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  }));
+  const first = checkSession();
+  const second = checkSession();
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(timeout.mock.calls[0].arguments[0], 15_000);
+  controller.abort(new DOMException("Timed out", "TimeoutError"));
+  assert.deepEqual(await first, { status: "unavailable" });
+  assert.deepEqual(await second, { status: "unavailable" });
+  timeout.mock.restore();
+  fetch.mock.mockImplementation(async () => Response.json({ data: { user } }));
+  assert.deepEqual(await checkSession(), { status: "authenticated", user });
+  assert.equal(fetch.mock.callCount(), 2);
+});
