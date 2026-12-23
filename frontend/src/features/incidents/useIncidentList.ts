@@ -4,7 +4,7 @@ import { listIncidents } from "./api.ts";
 import { createIncidentListController, initialIncidentListState } from "./list-state.ts";
 
 // Mount in the active page, once for all of its incident list consumers.
-// A future Dashboard can reuse this hook without opening another socket.
+// Dashboard and Incidents each share one REST snapshot across their cards.
 export function useIncidentList() {
   const { handleError } = useUserManagement();
   const [state, setState] = useState(initialIncidentListState);

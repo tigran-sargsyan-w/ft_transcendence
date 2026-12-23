@@ -46,10 +46,9 @@ export function getDownServices(topology: TopologyGraph): GraphNode[] {
 
 export function getCriticality(
   criticalNodes: CriticalNodeRow[],
-  nodesId: string,
+  nodeId: string,
 ): number | undefined {
-  const criticality = criticalNodes.find((n) => n.id == nodesId)?.score;
-  return criticality;
+  return criticalNodes.find((n) => n.id === nodeId)?.score;
 }
 
 function metadataString(node: GraphNode, key: string): string | undefined {
@@ -68,34 +67,30 @@ export function getServiceDetails(node: GraphNode) {
   };
 }
 
-export function getDependances(
+export function getDependencies(
   topology: TopologyGraph,
   nodeId: string,
 ): string[] {
-  const dependancesId = topology.edges
-    .filter((e) => e.source == nodeId)
+  const dependencyIds = topology.edges
+    .filter((e) => e.source === nodeId)
     .map((s) => s.target);
 
-  const dependancesLabel = topology.nodes
-    .filter((n) => dependancesId.includes(n.id))
+  return topology.nodes
+    .filter((n) => dependencyIds.includes(n.id))
     .map((n) => n.label);
-
-  return dependancesLabel;
 }
 
 export function getIsUsedBy(
   topology: TopologyGraph,
   nodeId: string,
 ): string[] {
-  const usedById = topology.edges
-    .filter((e) => e.target == nodeId)
+  const dependentIds = topology.edges
+    .filter((e) => e.target === nodeId)
     .map((e) => e.source);
 
-  const usedByLabel = topology.nodes
-    .filter((n) => usedById.includes(n.id))
+  return topology.nodes
+    .filter((n) => dependentIds.includes(n.id))
     .map((n) => n.label);
-
-  return usedByLabel;
 }
 
 export function getServiceGraph<T extends TopologyGraph>(topology: T): T {

@@ -24,7 +24,7 @@ type FormStatus = "idle" | "submitting" | "success";
 type RegisterCardProps = { onSwitch: () => void };
 
 export function RegisterCard({ onSwitch }: RegisterCardProps) {
-  let navigate = useNavigate();
+  const navigate = useNavigate();
 
   const { setUser } = useAuth();
 

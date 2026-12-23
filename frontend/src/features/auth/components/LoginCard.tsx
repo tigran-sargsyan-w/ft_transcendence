@@ -27,7 +27,7 @@ type LoginCardProps = { onSwitch: () => void };
 type FormStatus = "idle" | "submitting" | "success";
 
 export function LoginCard({ onSwitch }: LoginCardProps) {
-  let navigate = useNavigate();
+  const navigate = useNavigate();
 
   const { auth, setUser } = useAuth();
   const [params] = useSearchParams();

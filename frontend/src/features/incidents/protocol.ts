@@ -1,7 +1,7 @@
 import type { UserRef } from "../../types/user.ts";
 import type { Incident, IncidentSummary, IncidentStatusChange, TimelineEntry } from "./types.ts";
 
-// Keep the implemented API shape distinct from the temporary UI fixtures.
+// Version 1 reserves these fields for future incident data.
 export interface IncidentV1 extends Incident {
   participants: [];
   runbook: [];

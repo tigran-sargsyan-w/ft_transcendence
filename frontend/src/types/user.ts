@@ -5,7 +5,6 @@ export interface UserRef {
 }
 
 export interface User extends UserRef {
-  id: string;
   email: string;
   createdAt: string;
   updatedAt: string;
