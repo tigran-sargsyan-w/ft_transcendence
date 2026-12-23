@@ -59,16 +59,6 @@ export interface BlastRadiusResult {
   depthByNodeId: Record<string, number>;
 }
 
-export interface BlastRadiusAnalysis {
-  environmentId: string;
-  topologyRevision: string; // `<epoch>:<revision>`
-  analyzedAt: string; // ISO 8601 UTC
-  freshness: AnalysisFreshness;
-  results: {
-    blastRadius: BlastRadiusResult;
-  };
-}
-
 // The Socket.IO snapshot is a separate contract from the Graph Engine snapshot.
 export type LiveTopologySnapshot = Omit<TopologySnapshot, "topologyRevision"> & {
   epoch: string;

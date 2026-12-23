@@ -3,7 +3,6 @@ import type {
   NodeStatus,
   TopologyGraph,
   CriticalNodeRow,
-  BlastRadiusAnalysis,
 } from "./types.ts";
 
 // Worst first: the services that need attention come at the top.
@@ -37,36 +36,12 @@ export function countByStatus(nodes: GraphNode[]): Record<NodeStatus, number> {
   return counts;
 }
 
-export function getHealthyServices(topology: TopologyGraph): GraphNode[] {
-  const healthyServices = topology.nodes.filter(
-    (service) => service.kind === "service" && service.status === "healthy",
-  );
-
-  return healthyServices;
-}
-
 export function getDownServices(topology: TopologyGraph): GraphNode[] {
   const downServices = topology.nodes.filter(
     (service) => service.kind === "service" && service.status === "down",
   );
 
   return downServices;
-}
-
-export function getImpactedServices(
-  topology: TopologyGraph,
-  analysis: BlastRadiusAnalysis,
-): GraphNode[] | null {
-  if (analysis.freshness !== "current") return null;
-
-  const { seedNodeIds, affectedNodeIds } = analysis.results.blastRadius;
-  const impactedIds = new Set(
-    affectedNodeIds.filter((id) => !seedNodeIds.includes(id)),
-  );
-
-  return topology.nodes.filter(
-    (node) => node.kind === "service" && impactedIds.has(node.id),
-  );
 }
 
 export function getCriticality(
@@ -131,5 +106,3 @@ export function getServiceGraph<T extends TopologyGraph>(topology: T): T {
   );
   return { ...topology, nodes, edges };
 }
-
-export type DetailedService = ReturnType<typeof getServiceDetails>;
