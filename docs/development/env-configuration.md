@@ -4,7 +4,7 @@
 
 | File | Purpose | Git |
 | --- | --- | --- |
-| `config/.env.example` | Shared, non-secret defaults and public OAuth Client ID | Tracked |
+| `config/.env.example` | Shared public defaults with an empty GitHub Client ID | Tracked |
 | `config/.env` | Active, operator-local public settings | Ignored |
 
 No root dotenv is required. The strict Python configuration loader accepts only
@@ -22,6 +22,11 @@ credential-storage interpretation must still be confirmed with school staff;
 this guide is not an assertion of formal evaluation acceptance.
 
 ## New installation
+
+The default `GITHUB_CLIENT_ID=` enables local sign-in only. For GitHub sign-in,
+follow the [OAuth setup steps](../../README.md#github-oauth-setup) before
+initialization. Set the public ID in `config/.env` and provide the matching
+Client Secret at the hidden Vault provisioning prompt.
 
 From the trusted checkout on a supported native Ubuntu VM, run `make initialize`.
 When `config/.env` is missing, initialization validates the template and checks

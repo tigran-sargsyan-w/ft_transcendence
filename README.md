@@ -13,7 +13,7 @@
   <br><em>The service graph shows health and dependencies across the local Docker environment.</em>
 </p>
 
-[Quick start](#instructions) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Original 42 submission](README_Subject.md)
+[Quick start](#instructions) · [GitHub OAuth](#github-oauth-setup) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Original 42 submission](README_Subject.md)
 
 ## 📚 Contents
 
@@ -255,7 +255,38 @@ git clone https://github.com/tigran-sargsyan-w/ft_transcendence.git
 cd ft_transcendence
 ```
 
-Before initialization, check the [public configuration](docs/development/env-configuration.md) and [GitHub OAuth callback](docs/architecture/github-oauth.md). For an independent installation, configure your own OAuth app and have its matching Client Secret ready. Supply it only at the hidden prompt. Keep secrets out of dotenv files, shell history and screenshots.
+### GitHub OAuth setup
+
+**Local sign-in only.** Skip to [initialization](#initialize-the-stack) if you only need email and password. The [template](config/.env.example) leaves `GITHUB_CLIENT_ID=` empty. On a new VM, initialization creates `config/.env` from the template if needed and skips the GitHub secret prompt.
+
+**Sign in with GitHub.** Complete these steps **before the first `make initialize`** on a new VM.
+
+1. Prepare the ignored local configuration from the repository root. This helper preserves an existing valid file.
+
+   ```bash
+   python3 -B -c 'from scripts.dev.configuration import prepare_local; prepare_local()'
+   python3 -m scripts.dev.configuration origin
+   ```
+
+2. Open [GitHub Developer settings → OAuth Apps](https://github.com/settings/developers), choose **New OAuth App** and [register the application](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app). Use the values below for the default VM. If you customize the domain or HTTPS port in `config/.env`, rerun the origin command and use its output in both URLs. Keep the callback path unchanged.
+
+   | GitHub field | Default VM value |
+   | --- | --- |
+   | Application name | `IIP Local Development` |
+   | Homepage URL | `https://localhost:8443` |
+   | Authorization callback URL | `https://localhost:8443/api/v1/auth/oauth/github/callback` |
+
+3. Copy the app's **Client ID**. Edit the existing line in `config/.env`, replacing the entire placeholder, including the angle brackets, with that ID. Leave the tracked `config/.env.example` unchanged.
+
+   ```dotenv
+   GITHUB_CLIENT_ID=<YOUR_GITHUB_CLIENT_ID>
+   ```
+
+4. Run `python3 -m scripts.dev.configuration` to validate the public settings. Generate a **Client Secret** for the same OAuth App and keep it private. During initialization, paste it only at the `GitHub Client Secret (input hidden):` prompt. Vault stores it. Keep it out of both dotenv files, command arguments, screenshots and Git.
+
+> **Already initialized?** Updating the template leaves your local `config/.env` and Vault record intact. Keep the existing ID if sign-in works. Enabling OAuth later, switching apps or rotating a secret requires a [reviewed deployment update](docs/architecture/github-oauth.md#existing-deployment-upgrade). Editing the ID alone can break readiness checks. Do not reset Vault or rerun initialization to switch apps.
+
+### Initialize the stack
 
 Run this **only on a new VM**. Start from the repository root as the ordinary user, without `sudo make`.
 
@@ -284,6 +315,8 @@ python3 -m scripts.dev.configuration origin
 ```
 
 Open the printed HTTPS origin in Chrome, normally `https://localhost:8443`. Register a test account or sign in. Visit `/topology` to confirm that the browser receives live data.
+
+If you configured GitHub, sign out and test GitHub sign-in from the home page. Complete any two-factor challenge and confirm you reach `/dashboard`. If your GitHub email already belongs to a local account, sign in with your password first and connect GitHub under **Profile → Sign-in methods**.
 
 <p align="center">
   <a href="docs/demo/19-health.png"><img src="docs/demo/19-health.png" alt="Readiness checks identify failing dependencies before a browser session starts." width="1000"></a>
