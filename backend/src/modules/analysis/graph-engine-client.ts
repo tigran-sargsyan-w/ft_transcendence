@@ -1,3 +1,8 @@
+import {
+  isId,
+  isRecord,
+  isUtcTimestamp,
+} from '../../shared/validation/response-guards.js';
 import type { EngineTopology } from '../topology/graph/graph.types.js';
 
 // What Nest sends to the Graph Engine (docs/architecture/graph-contract.md).
@@ -35,16 +40,13 @@ export interface GraphEngineClient {
   analyze(request: AnalyzeRequest): Promise<AnalyzeData>;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
 function isAnalyzeData(data: unknown): data is AnalyzeData {
   return (
-    isObject(data) &&
+    isRecord(data) &&
     data.schemaVersion === 1 &&
-    typeof data.environmentId === 'string' &&
-    typeof data.analyzedAt === 'string' &&
-    isObject(data.results) &&
+    isId(data.environmentId) &&
+    isUtcTimestamp(data.analyzedAt) &&
+    isRecord(data.results) &&
     (data.topologyRevision === undefined ||
       typeof data.topologyRevision === 'string')
   );
@@ -71,8 +73,8 @@ export class HttpGraphEngineClient implements GraphEngineClient {
 
     if (!response.ok) {
       if (
-        isObject(body) &&
-        isObject(body.error) &&
+        isRecord(body) &&
+        isRecord(body.error) &&
         typeof body.error.code === 'string' &&
         typeof body.error.message === 'string'
       ) {
@@ -86,7 +88,7 @@ export class HttpGraphEngineClient implements GraphEngineClient {
       throw new Error(`The Graph Engine answered HTTP ${response.status}`);
     }
 
-    if (!isObject(body) || !isAnalyzeData(body.data)) {
+    if (!isRecord(body) || !isAnalyzeData(body.data)) {
       throw new Error('The Graph Engine sent a malformed answer');
     }
 

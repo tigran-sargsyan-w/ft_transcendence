@@ -6,7 +6,6 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { RESULT_KEYS } from '../../src/modules/analysis/analyses.js';
 import {
   type AnalysisRequest,
   AnalysisService,
@@ -22,6 +21,7 @@ import { toEngineTopology } from '../../src/modules/topology/graph/engine-topolo
 import type { TopologySnapshot } from '../../src/modules/topology/graph/graph.types.js';
 import type { TopologyStatus } from '../../src/modules/topology/topology.service.js';
 import { ENVIRONMENT_ID, api, db, web } from '../topology/fixtures.js';
+import { resultsFor } from './fixtures.js';
 
 const graph = buildGraph(ENVIRONMENT_ID, [db(), api(), web()]);
 
@@ -37,22 +37,13 @@ const snapshotAt = (revision: number): TopologySnapshot => ({
   ...graph,
 });
 
-// A result for each analysis that was asked for, as the engine does.
-const resultsFor = (analyses: string[]) =>
-  Object.fromEntries(
-    analyses.map((id) => [
-      RESULT_KEYS[id as keyof typeof RESULT_KEYS],
-      { analysis: id },
-    ]),
-  );
-
 // What a well behaved engine answers: the revision it was sent, echoed.
 const echoing = (request: AnalyzeRequest): AnalyzeData => ({
   schemaVersion: 1,
   environmentId: request.topology.environmentId,
   topologyRevision: request.topology.topologyRevision,
   analyzedAt: '2026-11-02T10:00:01Z',
-  results: resultsFor(request.analyses),
+  results: resultsFor(request),
 });
 
 class FakeEngine implements GraphEngineClient {
@@ -109,8 +100,13 @@ describe('AnalysisService', () => {
       analyzedAt: '2026-11-02T10:00:01Z',
       freshness: 'current',
       results: {
-        attackPaths: { analysis: 'attack_paths' },
-        blastRadius: { analysis: 'blast_radius' },
+        attackPaths: { seedNodeIds: [API, WEB], paths: [] },
+        blastRadius: {
+          seedNodeIds: [API, WEB],
+          affectedNodeIds: [API, WEB],
+          affectedEdgeIds: [],
+          depthByNodeId: { [API]: 0, [WEB]: 0 },
+        },
       },
     });
   });
@@ -180,7 +176,7 @@ describe('AnalysisService', () => {
 
     expect(result.freshness).toBe('unverifiable');
     expect(result.results).toEqual({
-      criticalNodes: { analysis: 'critical_nodes' },
+      criticalNodes: { nodes: [] },
     });
   });
 
@@ -438,7 +434,7 @@ describe('AnalysisService', () => {
     it('rejects an answer that leaves out one of the analyses asked', async () => {
       const engine = new FakeEngine(async (sent) => ({
         ...echoing(sent),
-        results: { blastRadius: {} },
+        results: resultsFor({ ...sent, analyses: ['blast_radius'] }),
       }));
       const failure = await new AnalysisService(topology, engine)
         .analyze(ENVIRONMENT_ID, {
@@ -451,6 +447,20 @@ describe('AnalysisService', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('no result for critical_nodes'),
       );
+    });
+
+    it.each([
+      ['missing nodes', {}],
+      ['unknown node', { nodes: [{ nodeId: 'other', score: 0.1, reasons: [] }] }],
+      ['invalid score', { nodes: [{ nodeId: DB, score: 2, reasons: [] }] }],
+      ['invalid reasons', { nodes: [{ nodeId: DB, score: 1, reasons: [9] }] }],
+    ])('rejects critical nodes with %s', async (_label, criticalNodes) => {
+      const failure = await failWith(async (sent) => ({
+        ...echoing(sent),
+        results: { criticalNodes },
+      }));
+
+      expect(failure).toMatchObject({ errorCode: 'ANALYSIS_UNAVAILABLE' });
     });
 
     it('does not call the engine without a topology', async () => {

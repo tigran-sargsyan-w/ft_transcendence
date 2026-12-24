@@ -154,6 +154,8 @@ describe('HttpGraphEngineClient', () => {
 
   it.each([
     ['no data', {}],
+    ['an array instead of results', { data: { ...data, results: [] } }],
+    ['an invalid date', { data: { ...data, analyzedAt: 'bad' } }],
     ['no results', { data: { ...data, results: undefined } }],
     ['another schema version', { data: { ...data, schemaVersion: 2 } }],
     [

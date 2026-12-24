@@ -13,13 +13,14 @@ import type { TopologySnapshot } from '../topology/graph/graph.types.js';
 import { checkNodeIds } from '../topology/graph/node-validation.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
 import type { TopologyService } from '../topology/topology.service.js';
-import { NEEDS_SEEDS, RESULT_KEYS } from './analyses.js';
+import { NEEDS_SEEDS } from './analyses.js';
 import {
   type AnalyzeData,
   type AnalyzeRequest,
   GraphEngineError,
   type GraphEngineClient,
 } from './graph-engine-client.js';
+import { validateResults } from './result-validation.js';
 
 export type AnalysisRequest = {
   analyses: string[];
@@ -67,13 +68,6 @@ function checkSeeds(
 
   checkNodeIds(snapshot, seedNodeIds);
 }
-
-// The result of an analysis, if the engine sent one.
-const hasResult = (results: AnalyzeData['results'], id: string) => {
-  const result = results[(RESULT_KEYS as Record<string, string>)[id]];
-
-  return typeof result === 'object' && result !== null;
-};
 
 const freshnessOf = (
   echoed: boolean,
@@ -161,10 +155,8 @@ export class AnalysisService {
     }
 
     try {
-      const data = await this.client.analyze({
-        topology: toEngineTopology(snapshot),
-        ...request,
-      });
+      const sentRequest = { topology: toEngineTopology(snapshot), ...request };
+      const data = await this.client.analyze(sentRequest);
       const sent = topologyRevisionOf(snapshot);
 
       // The answer must be about what was sent. An echo of another revision,
@@ -179,17 +171,7 @@ export class AnalysisService {
         );
       }
 
-      // Every analysis that was asked for must have its result: an answer
-      // without one would read as "nothing found".
-      const missing = request.analyses.filter(
-        (id) => !hasResult(data.results, id),
-      );
-
-      if (missing.length > 0) {
-        throw new Error(
-          `The Graph Engine sent no result for ${missing.join(', ')}`,
-        );
-      }
+      validateResults(data.results, sentRequest);
 
       return data;
     } catch (error) {
