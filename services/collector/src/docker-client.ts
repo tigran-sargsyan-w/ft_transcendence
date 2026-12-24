@@ -110,9 +110,7 @@ export class DockerClient {
   }
 
   async listContainers(): Promise<DockerContainerSummary[]> {
-    return this.request<DockerContainerSummary[]>(
-      '/containers/json?all=1',
-    );
+    return this.request<DockerContainerSummary[]>('/containers/json?all=1');
   }
 
   async inspectContainer(id: string): Promise<DockerContainerInspect> {
@@ -141,10 +139,7 @@ export class DockerClient {
     return version.ApiVersion;
   }
 
-  private async request<T>(
-    path: string,
-    versioned = true,
-  ): Promise<T> {
+  private async request<T>(path: string, versioned = true): Promise<T> {
     const prefix = versioned
       ? `/v${await this.ensureApiVersion()}`
       : '';
@@ -158,29 +153,21 @@ export class DockerClient {
     }
 
     if (!response.ok) {
-      throw new Error(
-        `Docker API returned HTTP ${response.status}`,
-      );
+      throw new Error(`Docker API returned HTTP ${response.status}`);
     }
 
     return response.json() as Promise<T>;
   }
 
   async inspectNetwork(id: string): Promise<DockerNetwork> {
-    return this.request<DockerNetwork>(
-      `/networks/${encodeURIComponent(id)}`,
-    );
+    return this.request<DockerNetwork>(`/networks/${encodeURIComponent(id)}`);
   }
 
   async inspectVolume(name: string): Promise<DockerVolume> {
-    return this.request<DockerVolume>(
-      `/volumes/${encodeURIComponent(name)}`,
-    );
+    return this.request<DockerVolume>(`/volumes/${encodeURIComponent(name)}`);
   }
 
-  async eventStream(): Promise<
-    ReadableStream<Uint8Array>
-  > {
+  async eventStream(): Promise<ReadableStream<Uint8Array>> {
     const apiVersion = await this.ensureApiVersion();
 
     const filters = encodeURIComponent(
@@ -199,9 +186,7 @@ export class DockerClient {
     );
 
     if (!response.ok) {
-      throw new Error(
-        `Docker events request failed with HTTP ${response.status}`,
-      );
+      throw new Error(`Docker events request failed with HTTP ${response.status}`);
     }
 
     if (response.body === null) {

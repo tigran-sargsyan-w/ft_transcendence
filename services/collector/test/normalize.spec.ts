@@ -1,15 +1,9 @@
-import {
-  describe,
-  expect,
-  it,
-} from 'vitest';
-
+import { describe, expect, it } from 'vitest';
 import {
   normalizeContainer,
   normalizeNetwork,
   normalizeVolume,
 } from '../src/normalize.js';
-
 import type {
   DockerContainerInspect,
   DockerNetwork,
@@ -37,9 +31,7 @@ function makeContainer(): DockerContainerInspect {
 
 describe('normalizeContainer', () => {
   it('normalizes basic container fields', () => {
-    const result = normalizeContainer(
-      makeContainer(),
-    );
+    const result = normalizeContainer(makeContainer());
 
     expect(result).toMatchObject({
       id: 'container-1',
@@ -62,8 +54,7 @@ describe('normalizeContainer', () => {
       Status: 'healthy',
     };
 
-    const result =
-      normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.health).toBe('healthy');
   });
@@ -72,25 +63,19 @@ describe('normalizeContainer', () => {
     const container = makeContainer();
 
     container.Config.Labels = {
-      'com.docker.compose.project':
-        'transcendence',
-      'com.docker.compose.service':
-        'collector',
+      'com.docker.compose.project': 'transcendence',
+      'com.docker.compose.service': 'collector',
       'com.docker.compose.depends_on':
         'docker-proxy:service_started:false,postgres:service_healthy:false',
       'example.custom-label': 'visible',
     };
 
-    const result =
-      normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.compose).toEqual({
       project: 'transcendence',
       service: 'collector',
-      dependsOn: [
-        'docker-proxy',
-        'postgres',
-      ],
+      dependsOn: ['docker-proxy', 'postgres'],
     });
 
     expect(result.labels).toEqual({
@@ -99,10 +84,7 @@ describe('normalizeContainer', () => {
 
     expect(
       Object.keys(result.labels).some(
-        (key) =>
-          key.startsWith(
-            'com.docker.compose.',
-          ),
+        (key) => key.startsWith('com.docker.compose.'),
       ),
     ).toBe(false);
   });
@@ -235,24 +217,20 @@ describe('normalizeContainer', () => {
     container.Mounts = [
       {
         Type: 'bind',
-        Source:
-          '/home/user/private/project',
+        Source: '/home/user/private/project',
         Destination: '/app/data',
         RW: true,
       },
       {
         Type: 'volume',
         Name: 'postgres_data',
-        Source:
-          '/var/lib/docker/volumes/postgres_data/_data',
-        Destination:
-          '/var/lib/postgresql/data',
+        Source: '/var/lib/docker/volumes/postgres_data/_data',
+        Destination: '/var/lib/postgresql/data',
         RW: false,
       },
     ];
 
-    const result =
-      normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.mounts).toEqual([
       {
@@ -264,8 +242,7 @@ describe('normalizeContainer', () => {
       {
         type: 'volume',
         source: 'postgres_data',
-        destination:
-          '/var/lib/postgresql/data',
+        destination: '/var/lib/postgresql/data',
         readOnly: true,
       },
     ]);
@@ -290,8 +267,7 @@ describe('normalizeContainer', () => {
       '9000/tcp': null,
     };
 
-    const result =
-      normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.ports).toEqual([
       {
@@ -323,8 +299,7 @@ describe('normalizeContainer', () => {
       },
     };
 
-    const result =
-      normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.networks).toEqual([
       {
@@ -356,8 +331,7 @@ describe('normalizeContainer', () => {
         ],
     };
 
-    const result =
-        normalizeContainer(container);
+    const result = normalizeContainer(container);
 
     expect(result.ports).toEqual([
         {
@@ -385,14 +359,11 @@ describe('normalizeNetwork', () => {
       Internal: false,
       Labels: {
         'example.label': 'value',
-        'com.docker.compose.project':
-          'transcendence',
+        'com.docker.compose.project': 'transcendence',
       },
     } as DockerNetwork;
 
-    expect(
-      normalizeNetwork(network),
-    ).toEqual({
+    expect(normalizeNetwork(network)).toEqual({
       id: 'network-1',
       name: 'transcendence_default',
       driver: 'bridge',
@@ -411,14 +382,11 @@ describe('normalizeVolume', () => {
       Driver: 'local',
       Labels: {
         'example.label': 'value',
-        'com.docker.compose.project':
-          'transcendence',
+        'com.docker.compose.project': 'transcendence',
       },
     } as DockerVolume;
 
-    expect(
-      normalizeVolume(volume),
-    ).toEqual({
+    expect(normalizeVolume(volume)).toEqual({
       name: 'postgres_data',
       driver: 'local',
       labels: {

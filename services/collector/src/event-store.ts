@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-
 import type {
   CollectorEvent,
   CollectorEventType,
@@ -104,15 +103,10 @@ export class EventStore {
       throw new SequenceExpiredError();
     }
 
-    return this.buffer.filter(
-      (event) => event.sequence > after,
-    );
+    return this.buffer.filter((event) => event.sequence > after);
   }
 
-  async waitForEvents(
-    after: number,
-    timeoutMs: number,
-  ): Promise<EventBatch> {
+  async waitForEvents(after: number, timeoutMs: number): Promise<EventBatch> {
     const initialStreamId = this._streamId;
 
     const existing = this.eventsAfter(after);
@@ -142,15 +136,11 @@ export class EventStore {
         finish();
       };
 
-      const timeout = setTimeout(
-        finish,
-        timeoutMs,
-      );
+      const timeout = setTimeout(finish, timeoutMs);
 
       this.waiters.add(wake);
 
-      // Avoid a race where an event/reset happens
-      // just before the waiter is registered.
+      // Recheck the stream and buffer after registering the waiter.
       if (
         this._streamId !== initialStreamId ||
         this.eventsAfter(after).length > 0

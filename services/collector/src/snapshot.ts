@@ -1,12 +1,10 @@
 import { EventStore } from './event-store.js';
 import { DockerClient } from './docker-client.js';
-
 import {
   normalizeContainer,
   normalizeNetwork,
   normalizeVolume,
 } from './normalize.js';
-
 import type { CollectorSnapshot } from './types.js';
 
 export class SnapshotService {
@@ -21,6 +19,7 @@ export class SnapshotService {
   }
 
   async create(): Promise<CollectorSnapshot> {
+    // Capture the cursor first so clients can replay events during collection.
     const checkpoint = this.events.checkpoint();
     const containerSummaries = await this.docker.listContainers();
 

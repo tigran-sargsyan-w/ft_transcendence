@@ -6,7 +6,6 @@ import type {
   ContainerState,
   DockerLabels,
 } from './types.js';
-
 import type {
   DockerContainerInspect,
   DockerNetwork,
@@ -16,17 +15,13 @@ import type {
 const COMPOSE_PREFIX = 'com.docker.compose.';
 const DECLARED_DEPENDENCIES_LABEL = 'io.transcendence.depends_on';
 
-function normalizeLabels(
-  labels: Record<string, string> | null,
-): DockerLabels {
+function normalizeLabels(labels: Record<string, string> | null): DockerLabels {
   if (labels === null) {
     return {};
   }
 
   return Object.fromEntries(
-    Object.entries(labels).filter(
-      ([key]) => !key.startsWith(COMPOSE_PREFIX),
-    ),
+    Object.entries(labels).filter(([key]) => !key.startsWith(COMPOSE_PREFIX)),
   );
 }
 
@@ -42,12 +37,14 @@ function normalizeDependsOn(value: string | undefined): string[] {
 }
 
 function normalizeDeclaredDependencies(value: string): string[] {
-  return [...new Set(
-    value
-      .split(',')
-      .map((dependency) => dependency.trim())
-      .filter((dependency) => /^[A-Za-z0-9._-]+$/.test(dependency)),
-  )];
+  return [
+    ...new Set(
+      value
+        .split(',')
+        .map((dependency) => dependency.trim())
+        .filter((dependency) => /^[A-Za-z0-9._-]+$/.test(dependency)),
+    ),
+  ];
 }
 
 function normalizeCompose(
@@ -71,9 +68,10 @@ function normalizeCompose(
   return {
     project,
     service,
-    dependsOn: declared !== undefined
-      ? normalizeDeclaredDependencies(declared)
-      : normalizeDependsOn(labels['com.docker.compose.depends_on']),
+    dependsOn:
+      declared !== undefined
+        ? normalizeDeclaredDependencies(declared)
+        : normalizeDependsOn(labels['com.docker.compose.depends_on']),
   };
 }
 
@@ -99,15 +97,13 @@ function normalizePorts(
     for (const binding of hostBindings) {
       const hostPort = Number(binding.HostPort);
 
-      const hostIp =
-        binding.HostIp || '0.0.0.0';
+      const hostIp = binding.HostIp || '0.0.0.0';
 
       const alreadyPresent = result.some(
         (entry) =>
           entry.containerPort === containerPort &&
           entry.protocol === protocol &&
-          entry.hostIp === hostIp &&
-          entry.hostPort === hostPort,
+          entry.hostIp === hostIp && entry.hostPort === hostPort,
       );
 
       if (alreadyPresent) {
@@ -176,8 +172,7 @@ export function normalizeContainer(
     image: inspect.Config.Image,
     state: inspect.State.Status as ContainerState,
     health:
-      (inspect.State.Health?.Status as ContainerHealth | undefined) ??
-      'none',
+      (inspect.State.Health?.Status as ContainerHealth | undefined) ?? 'none',
     labels: normalizeLabels(labels),
     compose: normalizeCompose(labels),
     ports: normalizePorts(inspect),
@@ -186,9 +181,7 @@ export function normalizeContainer(
   };
 }
 
-export function normalizeNetwork(
-  network: DockerNetwork,
-): CollectorNetwork {
+export function normalizeNetwork(network: DockerNetwork): CollectorNetwork {
   return {
     id: network.Id,
     name: network.Name,
@@ -198,9 +191,7 @@ export function normalizeNetwork(
   };
 }
 
-export function normalizeVolume(
-  volume: DockerVolume,
-): CollectorVolume {
+export function normalizeVolume(volume: DockerVolume): CollectorVolume {
   return {
     name: volume.Name,
     driver: volume.Driver,

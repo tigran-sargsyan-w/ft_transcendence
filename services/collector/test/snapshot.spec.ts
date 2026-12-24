@@ -1,17 +1,9 @@
-import {
-  describe,
-  expect,
-  it,
-} from 'vitest';
-
+import { describe, expect, it } from 'vitest';
 import { EventStore } from '../src/event-store.js';
 import { SnapshotService } from '../src/snapshot.js';
-
 import type { DockerClient } from '../src/docker-client.js';
 
-function makeDockerMock(
-  overrides: Partial<DockerClient> = {},
-): DockerClient {
+function makeDockerMock(overrides: Partial<DockerClient> = {}): DockerClient {
   return {
     listContainers: async () => [],
     inspectContainer: async () => {
@@ -62,13 +54,10 @@ describe('SnapshotService', () => {
   });
 
   it('creates a snapshot with the current stream checkpoint', async () => {
-    const events = new EventStore(
-      'env-test',
-    );
+    const events = new EventStore('env-test');
 
     events.append({
-      occurredAt:
-        '2026-09-27T12:00:00.000Z',
+      occurredAt: '2026-09-27T12:00:00.000Z',
       type: 'container.started',
       resource: {
         kind: 'container',
@@ -79,14 +68,9 @@ describe('SnapshotService', () => {
 
     const docker = makeDockerMock();
 
-    const service = new SnapshotService(
-      docker,
-      events,
-      'env-test',
-    );
+    const service = new SnapshotService(docker, events, 'env-test');
 
-    const snapshot =
-      await service.create();
+    const snapshot = await service.create();
 
     expect(snapshot).toMatchObject({
       schemaVersion: 1,
@@ -98,19 +82,14 @@ describe('SnapshotService', () => {
       volumes: [],
     });
 
-    expect(
-      Date.parse(snapshot.capturedAt),
-    ).not.toBeNaN();
+    expect(Date.parse(snapshot.capturedAt)).not.toBeNaN();
   });
 
   it('keeps streamId and sequence from the same checkpoint', async () => {
-    const events = new EventStore(
-      'env-test',
-    );
+    const events = new EventStore('env-test');
 
     events.append({
-      occurredAt:
-        '2026-09-27T12:00:00.000Z',
+      occurredAt: '2026-09-27T12:00:00.000Z',
       type: 'container.started',
       resource: {
         kind: 'container',
@@ -119,8 +98,7 @@ describe('SnapshotService', () => {
       data: {},
     });
 
-    const originalCheckpoint =
-      events.checkpoint();
+    const originalCheckpoint = events.checkpoint();
 
     const docker = makeDockerMock({
       listContainers: async () => {
@@ -132,22 +110,13 @@ describe('SnapshotService', () => {
       },
     });
 
-    const service = new SnapshotService(
-      docker,
-      events,
-      'env-test',
-    );
+    const service = new SnapshotService(docker, events, 'env-test');
 
-    const snapshot =
-      await service.create();
+    const snapshot = await service.create();
 
-    expect(snapshot.streamId).toBe(
-      originalCheckpoint.streamId,
-    );
+    expect(snapshot.streamId).toBe(originalCheckpoint.streamId);
 
-    expect(snapshot.sequence).toBe(
-      originalCheckpoint.sequence,
-    );
+    expect(snapshot.sequence).toBe(originalCheckpoint.sequence);
   });
 
   it('collects and normalizes Docker resources into the snapshot', async () => {
@@ -196,11 +165,7 @@ describe('SnapshotService', () => {
       ],
     });
 
-    const service = new SnapshotService(
-      docker,
-      events,
-      'env-test',
-    );
+    const service = new SnapshotService(docker, events, 'env-test');
 
     const snapshot = await service.create();
 

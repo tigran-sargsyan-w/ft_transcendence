@@ -1,6 +1,4 @@
-
 import { describe, expect, it } from 'vitest';
-
 import { renderDemoLabMetrics } from '../src/metrics.js';
 import type {
   CollectorContainer,
@@ -33,9 +31,7 @@ function makeContainer(
   };
 }
 
-function makeSnapshot(
-  containers: CollectorContainer[],
-): CollectorSnapshot {
+function makeSnapshot(containers: CollectorContainer[]): CollectorSnapshot {
   return {
     schemaVersion: 1,
     streamId: 'test-stream',
@@ -51,18 +47,12 @@ function makeSnapshot(
 describe('Demo Lab Prometheus metrics', () => {
   it('reports healthy services', () => {
     const output = renderDemoLabMetrics(
-      makeSnapshot([
-        makeContainer('db', 'running', 'healthy'),
-      ]),
+      makeSnapshot([makeContainer('db', 'running', 'healthy')]),
     );
 
     expect(output).toContain('ft_demo_lab_present 1');
-    expect(output).toContain(
-      'ft_demo_service_running{service="db"} 1',
-    );
-    expect(output).toContain(
-      'ft_demo_service_healthy{service="db"} 1',
-    );
+    expect(output).toContain('ft_demo_service_running{service="db"} 1');
+    expect(output).toContain('ft_demo_service_healthy{service="db"} 1');
   });
 
   it('distinguishes unhealthy from stopped', () => {
@@ -73,26 +63,16 @@ describe('Demo Lab Prometheus metrics', () => {
       ]),
     );
 
-    expect(output).toContain(
-      'ft_demo_service_running{service="db"} 1',
-    );
-    expect(output).toContain(
-      'ft_demo_service_healthy{service="db"} 0',
-    );
-    expect(output).toContain(
-      'ft_demo_service_running{service="api"} 0',
-    );
+    expect(output).toContain('ft_demo_service_running{service="db"} 1');
+    expect(output).toContain('ft_demo_service_healthy{service="db"} 0');
+    expect(output).toContain('ft_demo_service_running{service="api"} 0');
   });
 
   it('handles an absent Demo Lab', () => {
-    const output = renderDemoLabMetrics(
-      makeSnapshot([]),
-    );
+    const output = renderDemoLabMetrics(makeSnapshot([]));
 
     expect(output).toContain('ft_demo_lab_present 0');
-    expect(output).toContain(
-      'ft_demo_service_present{service="worker"} 0',
-    );
+    expect(output).toContain('ft_demo_service_present{service="worker"} 0');
   });
 
   it('ignores unrelated containers and sensitive labels', () => {
