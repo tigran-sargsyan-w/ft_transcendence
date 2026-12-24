@@ -1,5 +1,7 @@
 # User management — integration acceptance
 
+> User Management integration merged into `main` in [PR #189](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/189). The record below preserves the original test scope, results and pre-merge status.
+
 Status: local integration acceptance completed on 2026-11-28; final review and PR CI validation pending.
 
 ## Runtime preparation

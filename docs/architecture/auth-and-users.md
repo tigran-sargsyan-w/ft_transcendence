@@ -1,6 +1,6 @@
 # Authentication and User Contract
 
-This document describes expected behavior, not a concrete framework or session technology.
+NestJS authenticates browser requests with server-side sessions. The React client uses the same HTTPS origin for REST and Socket.IO.
 
 ## Mandatory foundation
 
@@ -9,35 +9,35 @@ The application must support secure user registration and login with email and p
 ### Registration
 
 - Email is required and must be validated.
-- Email identity must be unique according to the final normalization rule.
+- Registration trims and lowercases the email before validation. The normalized address must be unique.
 - Passwords must never be stored in plaintext.
 - Backend validation is authoritative even if the frontend also validates.
 - Registration failures return structured, non-sensitive errors.
 
 ### Login
 
-- Login accepts the chosen user identifier and password.
+- Password login accepts an email address and password.
 - Credentials are verified server-side.
 - Invalid credentials must not expose password hashes or internal implementation details.
 - Successful first-factor login establishes a server-side session only if 2FA is disabled; otherwise a short-lived second-factor challenge is issued.
 
 ### Logout
 
-Logout invalidates or ends the current authenticated context according to the future session/token design.
+`POST /api/v1/auth/logout` invalidates the current session, disconnects its sockets and clears the session cookie. Success returns `204`.
 
 ### Current user
 
-Authenticated clients must have a defined way to retrieve the current user's public/application-safe identity and profile data.
+Use `GET /api/v1/auth/me` for the authenticated account and `GET /api/v1/users/:id` for a public profile visible to signed-in users.
 
 ## Password handling
 
-The final implementation must use an appropriate salted password-hashing algorithm: argon2id, see [ADR 0002](../adr/0002-server-side-sessions.md).
+The backend hashes passwords with Argon2id. See [ADR 0002](../adr/0002-server-side-sessions.md).
 
 ## Session mechanism
 
 Server-side sessions with an opaque `HttpOnly` cookie, see [ADR 0002](../adr/0002-server-side-sessions.md). Endpoints: `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/session`.
 
-`GET /api/v1/auth/me` is protected: without a valid session it answers `401`. `GET /api/v1/auth/session` is public and is the frontend's startup check: it answers `200` (`Cache-Control: no-store`) whether or not a session exists, with `{ "user": ... }`, the same object as `/me`, or `{ "user": null }` without a valid session (no cookie, unknown, logged out or expired). An anonymous visit then logs no error in the browser console (subject § III.2). The frontend treats any failure of this check (network error, 5xx) as "server unreachable" with a Retry button, never as a logout.
+`GET /api/v1/auth/me` is protected: without a valid session it answers `401`. `GET /api/v1/auth/session` is public and is the frontend's startup check: it answers `200` (`Cache-Control: no-store`) whether or not a session exists, with `data.user` containing the same account returned in `data` by `/me`, or `data.user` set to `null` without a valid session (no cookie, unknown, logged out or expired). An anonymous visit then logs no error in the browser console (subject § III.2). If the check fails because of a network or server error, the frontend shows “Cannot verify your session” with a Retry button.
 
 ### Cookie in development and production
 
@@ -70,7 +70,7 @@ Additional profile fields should be introduced only when product requirements ar
 - `GET /api/v1/users/:id`: the profile of any user, for any logged-in user: `{ id, displayName, avatarUrl }` and nothing else. The email is never part of it. An id that is not a UUID gives `400 BAD_REQUEST`, an unknown one `404 USER_NOT_FOUND`.
 - `PATCH /api/v1/users/me`: `{ displayName }`, the only field a user can change. The route has no id: a user can only change their own profile. It returns the same object as `GET /api/v1/auth/me`.
 
-`register`, `login` and `me` also return `displayName` and `avatarUrl`.
+Registration, completed password login and `/me` return `displayName` and `avatarUrl`. A login that requires a second factor returns `data.twoFactorRequired` instead of a user.
 
 ## GitHub OAuth
 
@@ -80,10 +80,16 @@ Issue #197 adds GitHub authentication and explicit linking to the existing sessi
 
 Issue #198 adds optional TOTP and single-use recovery codes for password and GitHub OAuth accounts. A pending challenge is not an authenticated session. See [the 2FA contract](./two-factor-authentication.md) for the HTTP contract, session revocation, Vault delivery, limits and acceptance evidence.
 
+## User features
+
+[Profiles, avatars, friendships and presence](user-management-v1.md) share
+the authenticated account. [Advanced search](advanced-search.md) filters the
+directory, and [direct messaging](direct-messaging-v1.md) defines access to
+conversations and message history.
+
 ## Explicitly deferred
 
 These are optional/future decisions and are not part of this foundation contract:
 
 - refresh-token design
 - roles/permissions beyond what the product requires
-- avatar upload, friends and presence

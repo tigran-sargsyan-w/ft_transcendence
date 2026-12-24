@@ -1,5 +1,7 @@
 # Direct Messaging v1
 
+> Direct messaging merged into `main` in [PR #193](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/193). Review and CI notes below describe the original validation period.
+
 **Status:** implementation and runtime acceptance completed for #190.
 Final review, pull request and CI validation are pending.
 Not a claim of official Subject validation.

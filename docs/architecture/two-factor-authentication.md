@@ -1,5 +1,7 @@
 # Two-factor authentication — architecture and deployment contract
 
+> Two-factor authentication merged into `main` in [PR #201](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/201). Review and CI notes below describe the original validation period.
+
 Issue #198 implements optional local two-factor authentication for password and
 GitHub OAuth accounts. This is the single-backend development deployment, not
 an externally audited production MFA or disaster-recovery system. See also

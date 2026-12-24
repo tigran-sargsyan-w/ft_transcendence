@@ -1,5 +1,7 @@
 # Incident Room Contract
 
+> **Historical proposal.** The [implemented v1 contract](incident-room-contract.md) supersedes this draft. See the [future proposal](incident-room-future-proposal.md) for ideas outside v1. The original text follows.
+
 **Status: draft v0, frontend proposal.** Written from the frontend side (what the screens need). It is not agreed yet: the backend side (Nest) must review, correct and complete it. Everything here can change until both sides validate it.
 
 Points marked **❓** are open questions. Each one has a proposal, but nothing is decided.

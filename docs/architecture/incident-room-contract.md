@@ -1,8 +1,8 @@
 # Incident Room — frontend integration contract (implemented v1)
 
-**Status:** Backend v1 contract and frontend integration implemented; local
-acceptance completed for #208 on 2026-12-08. PR CI and review remain pending.
-See [integration acceptance](./incident-room-acceptance.md).
+The REST and Socket.IO integration for #208 shipped in [PR #222](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/222).
+The [acceptance record](incident-room-acceptance.md) documents the local
+checks performed on 2026-12-08.
 
 **Scope:** Manual incidents, REST state and timeline, live Socket.IO notifications.
 

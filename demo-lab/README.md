@@ -1,6 +1,6 @@
 # Demo Lab v1.2.1 — reproducible multi-scenario infrastructure demonstration
 
-**Issue:** [#141](https://github.com/tigran-sargsyan-w/ft_transcendence/issues/141) · **Purpose:** a functional, terminal-first demonstration of the existing Collector → NestJS → Socket.IO → Graph Engine pipeline, without waiting for the frontend.
+**Issue:** [#141](https://github.com/tigran-sargsyan-w/ft_transcendence/issues/141) · **Purpose:** a functional, terminal-first demonstration of the existing Collector → NestJS → Socket.IO → Graph Engine pipeline, with an optional terminal observer alongside the web UI.
 
 Demo Lab is a disposable workload, **not** a new 42 module or a separate monitoring environment. Never inject faults into the actual application, Vault, PostgreSQL, Nginx, Collector or Docker proxy.
 
@@ -47,7 +47,7 @@ The lab **never sends events to the product itself**; its containers do not need
 - Existing trusted Vault-backed development installation is healthy: `make health`.
 - Docker and Docker Compose with `up --wait`; Node.js 22 and backend dependencies for the watcher (`socket.io-client` is already declared by the backend).
 - Valid HTTPS trust for the configured application origin (`python3 -m scripts.dev.configuration origin`); never bypass certificate validation.
-- A **test** account in the application's development database; see next section. Do not use production credentials.
+- A **test** account in the application's development database; see [creating a test account](#creating-a-test-account). Do not use production credentials.
 
 Commands below run from the repository root. After extracting a ZIP, if necessary run `chmod +x demo-lab/demo.sh` once.
 
@@ -74,31 +74,19 @@ The root `Makefile` also provides **lab-only** aliases. They call the same `demo
 `SERVICE` defaults to `api` for fail/recover/stop/start/recreate; only `db`, `api`, `web`, and `worker` are accepted by `demo.sh`. `make demo-watch` starts the existing authenticated observer with Graph Engine analysis; `make demo-watch-plain` omits automatic analysis (useful for multi-user broadcast testing). Both accept optional `EMAIL`, e.g. `make demo-watch-plain EMAIL=demo-tester@example.com`; the password is always requested interactively. `make demo-test` runs offline Python/Node/Bash checks and does not launch Docker workloads.
 
 
-## Creating a test account without the frontend
+## Creating a test account
 
-If `/register` has not yet been implemented in React, the existing backend supports `POST /api/v1/auth/register`. This one-time terminal command uses the normal application API and prompts for the password without echoing it or storing it in shell history:
+1. On a healthy development VM, run `python3 -m scripts.dev.configuration origin` from the repository root.
+2. Open that HTTPS origin in Chrome and select **Sign up** on the home page.
+3. Register a dedicated test email and password, then sign in. Use synthetic data only.
 
-```bash
-python3 - <<'PY'
-import getpass
-import json
-import urllib.request
-from scripts.dev.configuration import load
+The [terminal watcher](../backend/scripts/demo-watch.mjs) expects password login
+to issue a session cookie immediately. Use a dedicated test account without 2FA
+for this observer. Keep 2FA enabled on personal accounts. Enter the password
+only at the interactive prompt.
 
-email = input('Unique demo email: ').strip()
-password = getpass.getpass('Demo password (min. 8 characters): ')
-request = urllib.request.Request(
-    load().app_origin + '/api/v1/auth/register',
-    data=json.dumps({'email': email, 'password': password, 'displayName': 'Demo Tester'}).encode(),
-    headers={'Content-Type': 'application/json'},
-    method='POST',
-)
-with urllib.request.urlopen(request, timeout=15) as response:
-    print('Registration HTTP:', response.status)
-PY
-```
-
-Expected status is `201`. A `409` means that email is already registered: use the existing account or choose a different email. The account is stored in the development PostgreSQL database, not in the disposable Demo Lab.
+Demo accounts live in the application database and survive `make demo-down`.
+For an existing set of users and conversations, see the [demo data guide](../docs/dev-demo-user-seeding.md).
 
 ## Quick start
 
@@ -281,7 +269,7 @@ node --test backend/scripts/demo-watch-format.test.mjs
 
 - `db` is a lightweight HTTP mock, **not** a real database failure or a test of Prisma/PostgreSQL recovery. The optional `worker` is also a simple HTTP mock.
 - The Graph Engine's blast radius is structural, not a verified root-cause diagnosis. Actual unhealthy states come from Docker/Collector.
-- No automatic Incident Room creation, persistent incident replay, Prometheus alerts, or frontend UI is implemented by this lab.
+- The lab supplies the workload. The main stack provides the [web interface and Prometheus alerts](../README.md#monitoring). Incident creation is manual and v1 has no persistent replay.
 - Demo Lab shares the Docker host's topology environment with the main app; only its Compose/network resources are isolated.
 - The watcher requires an authenticated dev account, trusted HTTPS and backend `socket.io-client` dependencies.
 - The replacement scenario shows stable Compose service IDs, but node metadata does not expose replica counts or individual container IDs. A healthy replica can hide another failed replica in the current status mapping.
