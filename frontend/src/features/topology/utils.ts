@@ -3,7 +3,6 @@ import type {
   NodeStatus,
   TopologyGraph,
   CriticalNodeRow,
-  BlastRadiusAnalysis,
 } from "./types.ts";
 
 // Worst first: the services that need attention come at the top.
@@ -37,14 +36,6 @@ export function countByStatus(nodes: GraphNode[]): Record<NodeStatus, number> {
   return counts;
 }
 
-export function getHealthyServices(topology: TopologyGraph): GraphNode[] {
-  const healthyServices = topology.nodes.filter(
-    (service) => service.kind === "service" && service.status === "healthy",
-  );
-
-  return healthyServices;
-}
-
 export function getDownServices(topology: TopologyGraph): GraphNode[] {
   const downServices = topology.nodes.filter(
     (service) => service.kind === "service" && service.status === "down",
@@ -53,28 +44,11 @@ export function getDownServices(topology: TopologyGraph): GraphNode[] {
   return downServices;
 }
 
-export function getImpactedServices(
-  topology: TopologyGraph,
-  analysis: BlastRadiusAnalysis,
-): GraphNode[] | null {
-  if (analysis.freshness !== "current") return null;
-
-  const { seedNodeIds, affectedNodeIds } = analysis.results.blastRadius;
-  const impactedIds = new Set(
-    affectedNodeIds.filter((id) => !seedNodeIds.includes(id)),
-  );
-
-  return topology.nodes.filter(
-    (node) => node.kind === "service" && impactedIds.has(node.id),
-  );
-}
-
 export function getCriticality(
   criticalNodes: CriticalNodeRow[],
-  nodesId: string,
+  nodeId: string,
 ): number | undefined {
-  const criticality = criticalNodes.find((n) => n.id == nodesId)?.score;
-  return criticality;
+  return criticalNodes.find((n) => n.id === nodeId)?.score;
 }
 
 function metadataString(node: GraphNode, key: string): string | undefined {
@@ -93,34 +67,30 @@ export function getServiceDetails(node: GraphNode) {
   };
 }
 
-export function getDependances(
+export function getDependencies(
   topology: TopologyGraph,
   nodeId: string,
 ): string[] {
-  const dependancesId = topology.edges
-    .filter((e) => e.source == nodeId)
+  const dependencyIds = topology.edges
+    .filter((e) => e.source === nodeId)
     .map((s) => s.target);
 
-  const dependancesLabel = topology.nodes
-    .filter((n) => dependancesId.includes(n.id))
+  return topology.nodes
+    .filter((n) => dependencyIds.includes(n.id))
     .map((n) => n.label);
-
-  return dependancesLabel;
 }
 
 export function getIsUsedBy(
   topology: TopologyGraph,
   nodeId: string,
 ): string[] {
-  const usedById = topology.edges
-    .filter((e) => e.target == nodeId)
+  const dependentIds = topology.edges
+    .filter((e) => e.target === nodeId)
     .map((e) => e.source);
 
-  const usedByLabel = topology.nodes
-    .filter((n) => usedById.includes(n.id))
+  return topology.nodes
+    .filter((n) => dependentIds.includes(n.id))
     .map((n) => n.label);
-
-  return usedByLabel;
 }
 
 export function getServiceGraph<T extends TopologyGraph>(topology: T): T {
@@ -131,5 +101,3 @@ export function getServiceGraph<T extends TopologyGraph>(topology: T): T {
   );
   return { ...topology, nodes, edges };
 }
-
-export type DetailedService = ReturnType<typeof getServiceDetails>;

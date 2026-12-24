@@ -19,24 +19,21 @@ import { useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "@/services/api";
 import type { SubmitEvent } from "react";
 import { useAuth } from "../AuthContext";
+import { isValidEmail } from "../email-validation";
 import { passwordValidationError } from "../password-validation";
 
-type LoginCardProps = { onSwitch: () => void };
+type LoginCardProps = { onSwitch: () => void; registeredEmail?: string };
 
 type FormStatus = "idle" | "submitting" | "success";
 
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-export function LoginCard({ onSwitch }: LoginCardProps) {
-  let navigate = useNavigate();
+export function LoginCard({ onSwitch, registeredEmail }: LoginCardProps) {
+  const navigate = useNavigate();
 
   const { auth, setUser } = useAuth();
   const [params] = useSearchParams();
   const feedback = oauthFeedback(params.get("oauth"));
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(registeredEmail ?? "");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<FormStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +111,11 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
       <Card>
         <CardHeader>
           <CardTitle>Sign in</CardTitle>
-          <CardDescription>Start using our platform.</CardDescription>
+          {registeredEmail ? (
+            <CardDescription role="status">Account created. Automatic sign-in failed. Please sign in below.</CardDescription>
+          ) : (
+            <CardDescription>Start using our platform.</CardDescription>
+          )}
         </CardHeader>
         <CardContent className="flex flex-col">
           <FieldGroup>
@@ -137,7 +138,7 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
                 id="password"
                 name="password"
                 type="password"
-                autoComplete="new-password"
+                autoComplete="current-password"
                 required
                 value={password}
                 disabled={isSubmitting}
@@ -167,7 +168,7 @@ export function LoginCard({ onSwitch }: LoginCardProps) {
           {feedback && !error && <p className="text-xs" role="status">{feedback}</p>}
           <CardAction>
             Don't have an account?
-            <Button type="button" onClick={onSwitch} variant="link">
+            <Button type="button" disabled={isSubmitting} onClick={onSwitch} variant="link">
               Sign up
             </Button>
           </CardAction>

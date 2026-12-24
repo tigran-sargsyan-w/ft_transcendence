@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildServiceView, emptyServiceMessage, findSelectedService, topologyNotice } from "../src/features/topology/view-state.ts";
 import { adoptTopologySnapshot, applyTopologyDelta } from "../src/features/topology/state.ts";
-import { getDependances, getIsUsedBy, getDownServices, getServiceDetails } from "../src/features/topology/utils.ts";
+import { getDependencies, getIsUsedBy, getDownServices, getServiceDetails } from "../src/features/topology/utils.ts";
 import { initialTopologySubscription } from "../src/features/topology/subscription.ts";
 
 const time = "2026-12-05T09:00:00.000Z";
@@ -50,9 +50,9 @@ test("counts only services and does not treat unknown or degraded as down", () =
 
 test("derives dependency labels in the contract's direction from the service graph", () => {
   const { topology } = buildServiceView(graph());
-  assert.deepEqual(getDependances(topology, "api"), ["db"]);
+  assert.deepEqual(getDependencies(topology, "api"), ["db"]);
   assert.deepEqual(getIsUsedBy(topology, "db"), ["api"]);
-  assert.deepEqual(getDependances(topology, "db"), []);
+  assert.deepEqual(getDependencies(topology, "db"), []);
   assert.deepEqual(getIsUsedBy(topology, "api"), []);
 });
 
@@ -84,7 +84,7 @@ test("a removed service cannot remain selected or contribute to dependencies/cou
   assert.equal(findSelectedService(services, "db"), undefined);
   assert.equal(findSelectedService(services, undefined), undefined);
   assert.equal(findSelectedService(graph().nodes, "net"), undefined);
-  assert.deepEqual(getDependances(topology, "api"), []);
+  assert.deepEqual(getDependencies(topology, "api"), []);
   assert.equal(counts.down, 0);
 });
 
