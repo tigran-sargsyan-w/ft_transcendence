@@ -9,11 +9,45 @@ BOOTSTRAP := ./scripts/bootstrap.sh
         vault-ui-enable vault-ui-disable vault-ui-status \
         prisma-ui-enable prisma-ui-disable prisma-ui-status
 
-# Default entry point: use the guarded Vault-only startup, never raw Compose up.
+.PHONY: help
+help:
+	@printf '%s\n' \
+		'ft_transcendence  |  Development commands' \
+		'' \
+		'Startup and maintenance' \
+		'  make initialize               Set up a new Ubuntu VM once' \
+		'  make                          Resume an existing installation' \
+		'  make recover                  Unseal Vault and resume after reboot' \
+		'  make health                   Check the running stack' \
+		'  make plan                     Inspect resources and pending setup' \
+		'  make refresh                  Rebuild services with downtime' \
+		'' \
+		'Demo Lab' \
+		'  make demo-up                  Start the disposable lab' \
+		'  make demo-status              Check lab service health' \
+		'  make demo-fail SERVICE=db     Simulate a database failure' \
+		'  make demo-recover SERVICE=db  Restore the demo database' \
+		'  make demo-down                Remove the lab' \
+		'  make demo-help                List all lab commands' \
+		'' \
+		'Local admin tools' \
+		'  make vault-ui-enable          Open the Vault gateway' \
+		'  make vault-ui-disable         Close the Vault gateway' \
+		'  make prisma-ui-enable         Start Prisma Studio (write access)' \
+		'  make prisma-ui-disable        Stop Prisma Studio and its gateway' \
+		'' \
+		'Testing' \
+		'  make test-plan                List suites without running them' \
+		'  make test-quick               Run a subset of checks' \
+		'  make test                     Run the full isolated suite' \
+		'' \
+		'See COMMANDS.md for prerequisites, UI status and maintenance details.'
+
+# Resume an existing installation through the guarded startup workflow.
 up start:
 	$(BOOTSTRAP) --start
 
-# First-time guarded development provisioning (no approval prompts).
+# First-time setup on a new VM. GitHub OAuth may prompt for a secret.
 initialize:
 	$(BOOTSTRAP) --initialize
 

@@ -9,6 +9,7 @@ See the [README](README.md#instructions), [team quick start](docs/dev-team-quick
 
 | Command | Purpose |
 |---|---|
+| `make help` | List common commands before installing dependencies |
 | `make initialize` | First-time provisioning on a genuinely new VM |
 | `make` / `make up` / `make start` | Guarded startup of an existing installation; starts existing stopped containers, no rebuild/migration |
 | `make recover` | Interactive Vault unseal and guarded resume after reboot |

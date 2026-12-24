@@ -19,7 +19,7 @@ usage() {
 Usage: ./demo-lab/demo.sh <command> [service]
   up                  Build/start the three baseline mock services
   status              Display this lab's Docker containers and health
-  fail [service]      Inject a health failure (default: api; worker if present)
+  fail [service]      Inject a health failure (default: api)
   recover [service]   Clear the failure (default: api)
   stop [service]      Stop one lab container (default: api): status DOWN
   start [service]     Start a previously stopped lab container
@@ -31,6 +31,7 @@ Usage: ./demo-lab/demo.sh <command> [service]
   down                Remove only ft-demo-lab containers + its network (no volumes)
   help                Show this help
 
+Choose db, api or web. To target worker, run make demo-add-worker first.
 Monitor: make demo-watch
 All changes are scoped to the ft-demo-lab Docker Compose project.
 HELP
