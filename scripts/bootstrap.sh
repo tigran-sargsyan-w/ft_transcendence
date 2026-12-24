@@ -1,18 +1,7 @@
 #!/usr/bin/env bash
-# ft_transcendence fresh-machine bootstrap (incremental implementation).
-# Phase 1: host TLS/domain. Phase 2: Docker networks/volumes.
-# Phase 3: Vault server. Phase 4A: KV v2, ACL policies, AppRoles.
-# Phase 4B: initial PostgreSQL credentials stored in Vault KV v2.
-# Phase 4C: PostgreSQL 18. Phase 4D: Vault-backed PostgreSQL roles.
-# Phase 4E: Prisma migrations and minimum runtime PostgreSQL grants.
-# Phase 5A: provision backend AppRole and start Vault Backend Agent only.
-# Phase 5B: start the existing Vault-only NestJS backend, and verify DB health.
-# Phase 5C: start Docker Socket Proxy, Collector and Graph Engine only.
-# Phase 5D: start React/Vite frontend and verify local backend proxy.
-# Phase 5E: start localhost-only Nginx with trusted HTTPS routes.
-# Phase 6A: trusted first-time initialization and safe routine orchestration.
-# Phase 6B: manual-Shamir reboot recovery of existing trusted containers.
-# Phase 6C: read-only end-to-end health report and fail-closed diagnostics.
+# Guarded setup, recovery and health checks for the development stack.
+# bootstrap_unified.py coordinates the stages and calls this script for
+# individual checks and preparation steps.
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -145,7 +134,7 @@ if [[ -n ${FT_DEV_TLS_DIR:-} && ${FT_DEV_TLS_DIR%/} != "${TLS_DIR%/}" ]]; then
 fi
 export FT_DEV_TLS_DIR="$TLS_DIR"
 
-# The new shared NSS adapter is native Linux only. Preserve legacy WSL trust.
+# Use the shared NSS adapter on native Linux and keep the WSL trust path.
 kernel_release=$(uname -r) || fail "Cannot determine kernel release"
 NATIVE_CA_TRUST=1
 if [[ ${kernel_release,,} == *microsoft* ]]; then NATIVE_CA_TRUST=0; fi
@@ -632,6 +621,5 @@ case "$MODE" in
     fi
     host_check || fail "Host preparation checks did not pass"
     say "RESULT: HOST PREPARATION READY"
-    say "NEXT: Infrastructure/bootstrap provisioning (not yet implemented)"
     ;;
 esac

@@ -1,10 +1,8 @@
-"""Offline Phase 6E contract tests for the guarded Makefile entry points.
-
-Dry-run Make targets only: no Docker, Vault, database, or host mutation.
-"""
+"""Offline Makefile checks. Only the help target runs outside dry-run mode."""
 
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +17,18 @@ class MakefileStartupContractTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
+
+    def test_help_works_with_only_the_makefile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "Makefile").write_bytes((ROOT / "Makefile").read_bytes())
+            result = subprocess.run(
+                ["make", "--no-print-directory", "help"],
+                cwd=directory, capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for command in ("initialize", "health", "demo-up", "vault-ui-enable",
+                        "prisma-ui-enable", "test-plan"):
+            self.assertIn(f"make {command}", result.stdout)
 
     def test_default_is_guarded_start(self):
         self.assertEqual(self.dry_run(), "./scripts/bootstrap.sh --start")
