@@ -5,18 +5,6 @@ vi.mock('../../src/shared/prisma/prisma.service.js', () => ({
   PrismaService: class PrismaService {},
 }));
 
-// Importing PUBLIC_USER must not load the generated Prisma types at runtime.
-vi.mock('../../src/modules/auth/auth.service.js', () => ({
-  PUBLIC_USER: {
-    id: true,
-    email: true,
-    displayName: true,
-    avatarUrl: true,
-    createdAt: true,
-    updatedAt: true,
-  },
-}));
-
 import type { AdvancedSearchUsersDto } from '../../src/modules/users/dto/advanced-search-users.dto.js';
 import { UsersService } from '../../src/modules/users/users.service.js';
 
@@ -38,7 +26,7 @@ function subject() {
   };
 }
 
-describe('UsersService search', () => {
+describe('UsersService profiles and search', () => {
   it('uses a bounded, case-insensitive query and selects public fields only', async () => {
     const { users, prisma } = subject();
     const bob = { id: BOB, displayName: 'Bob', avatarUrl: null };
@@ -76,6 +64,25 @@ describe('UsersService search', () => {
         },
       }),
     );
+  });
+
+  it('selects the account fields when the owner updates their profile', async () => {
+    const { users, prisma } = subject();
+
+    await users.updateProfile(ADA, { displayName: 'Ada' });
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: ADA },
+      data: { displayName: 'Ada' },
+      select: {
+        id: true,
+        email: true,
+        displayName: true,
+        avatarUrl: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
   });
 
   it('preserves the existing public profile lookup', async () => {

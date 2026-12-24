@@ -22,7 +22,8 @@ import cookieParser from 'cookie-parser';
 import type { Request } from 'express';
 import type { Subscription } from 'rxjs';
 import type { Server, Socket } from 'socket.io';
-import { createValidationPipe, validationError } from '../../app.setup.js';
+import { validationError } from '../../shared/validation/validation-error.js';
+import { createValidationPipe } from '../../shared/validation/validation-pipe.js';
 import { toErrorResponse } from '../../shared/api-envelope.js';
 import { AuthService } from '../auth/auth.service.js';
 import { SESSION_COOKIE } from '../auth/session-cookie.js';
@@ -30,7 +31,7 @@ import {
   type IncidentChange,
   IncidentsService,
 } from '../incidents/incidents.service.js';
-import type { TopologySnapshot } from '../topology/graph.types.js';
+import type { TopologySnapshot } from '../topology/graph/graph.types.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
 import {
   type TopologyChange,

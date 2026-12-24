@@ -1,7 +1,7 @@
 import {
   toEngineTopology,
   topologyRevisionOf,
-} from '../../src/modules/topology/engine-topology.js';
+} from '../../src/modules/topology/graph/engine-topology.js';
 import { TopologyState } from '../../src/modules/topology/topology-state.js';
 import {
   ENVIRONMENT_ID,

@@ -14,8 +14,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { CurrentUser } from '../auth/auth.decorators.js';
-import type { PublicUser } from '../auth/auth.service.js';
+import { CurrentUser } from '../../auth/auth.decorators.js';
+import type { PublicUser } from '../user-selects.js';
 import { AvatarOriginGuard } from './avatar-origin.guard.js';
 import { AvatarService, MAX_AVATAR_BYTES, type UploadedAvatar } from './avatar.service.js';
 

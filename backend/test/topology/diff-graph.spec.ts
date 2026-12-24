@@ -1,5 +1,5 @@
-import { buildGraph } from '../../src/modules/topology/build-graph.js';
-import { diffGraph } from '../../src/modules/topology/diff-graph.js';
+import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
+import { diffGraph } from '../../src/modules/topology/graph/diff-graph.js';
 import {
   ENVIRONMENT_ID,
   api,

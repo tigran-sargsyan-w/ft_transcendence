@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { MAX_AVATAR_BYTES } from '../src/modules/users/avatar.service.js';
+import { MAX_AVATAR_BYTES } from '../src/modules/users/avatar/avatar.service.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 
 describe('Avatars (e2e)', () => {

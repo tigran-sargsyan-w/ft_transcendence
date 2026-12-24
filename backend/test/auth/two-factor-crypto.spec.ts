@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { decryptTotpSecret, encryptTotpSecret, readTwoFactorKey, TwoFactorCryptoError } from '../../src/modules/auth/two-factor-crypto.js';
+import { decryptTotpSecret, encryptTotpSecret, readTwoFactorKey, TwoFactorCryptoError } from '../../src/modules/auth/two-factor/two-factor-crypto.js';
 
 const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const key = Buffer.alloc(32, 7);

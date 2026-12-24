@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/auth.decorators.js';
-import type { PublicUser } from '../auth/auth.service.js';
+import type { PublicUser } from '../users/user-selects.js';
 import { CreateIncidentDto } from './dto/create-incident.dto.js';
 import { CreateNoteDto } from './dto/create-note.dto.js';
 import {

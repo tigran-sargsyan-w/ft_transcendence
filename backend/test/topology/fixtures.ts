@@ -7,7 +7,7 @@ import type {
   CollectorEvent,
   CollectorEventType,
   CollectorSnapshot,
-} from '../../src/modules/topology/collector.types.js';
+} from '../../src/modules/topology/collector/collector.types.js';
 
 export const ENVIRONMENT_ID = 'env_local_compose';
 export const STREAM_ID = 'stream_demo_01';

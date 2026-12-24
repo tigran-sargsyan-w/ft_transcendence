@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { TwoFactorChallengeStore, TwoFactorChallengeError, TWO_FACTOR_TTL_MS, TWO_FACTOR_LIMIT, TWO_FACTOR_MAX_ATTEMPTS } from '../../src/modules/auth/two-factor-challenges.js';
+import { TwoFactorChallengeStore, TwoFactorChallengeError, TWO_FACTOR_TTL_MS, TWO_FACTOR_LIMIT, TWO_FACTOR_MAX_ATTEMPTS } from '../../src/modules/auth/two-factor/two-factor-challenges.js';
 
 function fixture() {
   let now = 1_000;

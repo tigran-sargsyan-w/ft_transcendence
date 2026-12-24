@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { newRecoveryCodes, parseRecoveryCode, RECOVERY_CODE_COUNT, verifyRecoverySecret } from '../../src/modules/auth/two-factor-recovery.js';
+import { newRecoveryCodes, parseRecoveryCode, RECOVERY_CODE_COUNT, verifyRecoverySecret } from '../../src/modules/auth/two-factor/two-factor-recovery.js';
 
 test('eight distinct codes have indexed Argon2id verifiers, not plaintext', async () => {
   const { codes, verifiers } = await newRecoveryCodes();

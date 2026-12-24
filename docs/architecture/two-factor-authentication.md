@@ -320,11 +320,11 @@ that the original enrollment remains decryptable.
 ## Implementation references
 
 - `backend/src/modules/auth/auth.service.ts`, `auth.controller.ts`,
-  `oauth.controller.ts`: shared login and session boundary.
-- `backend/src/modules/auth/two-factor.controller.ts`, `two-factor.service.ts`,
+  `oauth/oauth.controller.ts`: shared login and session boundary.
+- `backend/src/modules/auth/two-factor/two-factor.controller.ts`, `two-factor.service.ts`,
   `two-factor-challenges.ts`, `two-factor-errors.ts`, `two-factor-http.ts`:
   HTTP, enrollment, attempt reservation and management.
-- `backend/src/modules/auth/two-factor-crypto.ts`, `two-factor-totp.ts`,
+- `backend/src/modules/auth/two-factor/two-factor-crypto.ts`, `two-factor-totp.ts`,
   `two-factor-recovery.ts`, `two-factor-persistence.ts`: crypto, verification
   and atomic persistence.
 - `backend/prisma/schema.prisma`, migration `20261202120000_add_two_factor_auth`,

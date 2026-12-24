@@ -8,8 +8,8 @@ import type { PrismaService } from '../../src/shared/prisma/prisma.service.js';
 import {
   AvatarService,
   MAX_AVATAR_BYTES,
-} from '../../src/modules/users/avatar.service.js';
-import { AvatarOriginGuard } from '../../src/modules/users/avatar-origin.guard.js';
+} from '../../src/modules/users/avatar/avatar.service.js';
+import { AvatarOriginGuard } from '../../src/modules/users/avatar/avatar-origin.guard.js';
 
 const ADA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROFILE = {

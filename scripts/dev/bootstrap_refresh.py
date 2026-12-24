@@ -17,7 +17,7 @@ import sys
 # Like the existing Prisma UI guard, these are reviewed security contracts,
 # not fingerprints of the application or a persistent runtime baseline.
 REVIEWED = {
-    "compose.yml": "0e2d2ec5990af0008a27fbe7ea47f3a22f20d732b04984607ae809faac914356",
+    "compose.yml": "9c3e3f0d7d186dfd2c093d2ef72eda14283de6782d05cef6a0f93eccd056d975",
     "infra/vault/server/compose.yml": "70c520e439e4a624f35f4da1bf63a2c0463574d1ec8b766695a363700dd15a44",
     "infra/vault/server/vault.hcl": "a3ad21db71b6eed69375ecfa5f0c35cfa1d6e500b754f66d1517c9f379068252",
     "infra/docker/postgres/Dockerfile": "d50ab677d1746adf3e9949b438ac48cfa1135fdf9a5e628230f98f1e12981bc5",

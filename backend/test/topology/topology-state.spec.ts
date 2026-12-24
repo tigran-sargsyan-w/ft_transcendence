@@ -1,6 +1,6 @@
-import { buildGraph } from '../../src/modules/topology/build-graph.js';
-import type { CollectorEvent } from '../../src/modules/topology/collector.types.js';
-import type { TopologySnapshot } from '../../src/modules/topology/graph.types.js';
+import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
+import type { CollectorEvent } from '../../src/modules/topology/collector/collector.types.js';
+import type { TopologySnapshot } from '../../src/modules/topology/graph/graph.types.js';
 import {
   type BatchResult,
   TopologyState,

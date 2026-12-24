@@ -17,9 +17,9 @@ import {
   type GraphEngineClient,
   GraphEngineError,
 } from '../../src/modules/analysis/graph-engine-client.js';
-import { buildGraph } from '../../src/modules/topology/build-graph.js';
-import { toEngineTopology } from '../../src/modules/topology/engine-topology.js';
-import type { TopologySnapshot } from '../../src/modules/topology/graph.types.js';
+import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
+import { toEngineTopology } from '../../src/modules/topology/graph/engine-topology.js';
+import type { TopologySnapshot } from '../../src/modules/topology/graph/graph.types.js';
 import type { TopologyStatus } from '../../src/modules/topology/topology.service.js';
 import { ENVIRONMENT_ID, api, db, web } from '../topology/fixtures.js';
 

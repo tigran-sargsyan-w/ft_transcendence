@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../shared/prisma/prisma.service.js';
-import { AuthService, hashToken } from './auth.service.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { AuthService, hashToken } from '../auth.service.js';
 import { TwoFactorChallengeStore, TWO_FACTOR_TTL_MS } from './two-factor-challenges.js';
 import { encryptTotpSecret, readTwoFactorKey } from './two-factor-crypto.js';
 import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from './two-factor-persistence.js';

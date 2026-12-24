@@ -73,7 +73,7 @@ With several instances (recreation, scaling) the service shows its best status: 
 
 ## Sending the topology to the Graph Engine
 
-`toEngineTopology(snapshot)` (`backend/src/modules/topology/engine-topology.ts`) turns the live snapshot into the `topology` of a `POST /analyze` request: `schemaVersion`, `environmentId`, `capturedAt`, `topologyRevision`, `nodes` and `edges`, nothing else.
+`toEngineTopology(snapshot)` (`backend/src/modules/topology/graph/engine-topology.ts`) turns the live snapshot into the `topology` of a `POST /analyze` request: `schemaVersion`, `environmentId`, `capturedAt`, `topologyRevision`, `nodes` and `edges`, nothing else.
 
 `topologyRevision` is `<epoch>:<revision>` (`topologyRevisionOf`). The engine echoes it unchanged, so Nest compares it with the current value and takes a different one for a stale result. The epoch comes first because a restart of Nest starts the revision over at 1.
 

@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/auth.decorators.js';
-import type { PublicUser } from '../auth/auth.service.js';
+import type { PublicUser } from './user-selects.js';
 import { AdvancedSearchUsersDto } from './dto/advanced-search-users.dto.js';
 import { SearchUsersDto } from './dto/search-users.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';

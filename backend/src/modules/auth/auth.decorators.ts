@@ -4,7 +4,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import type { PublicUser } from './auth.service.js';
+import type { PublicUser } from '../users/user-selects.js';
 
 export type AuthenticatedRequest = Request & { user?: PublicUser };
 

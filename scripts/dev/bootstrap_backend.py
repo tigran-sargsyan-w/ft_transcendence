@@ -33,7 +33,7 @@ DEFAULT_NETWORK = "transcendence-app-dev_default"
 # health but does not print response data, environment values or credentials.
 HTTP_HEALTH_PROBE = r"""
 (async () => {
-  const { readTwoFactorKey } = await import('./dist/modules/auth/two-factor-crypto.js');
+  const { readTwoFactorKey } = await import('./dist/modules/auth/two-factor/two-factor-crypto.js');
   readTwoFactorKey();
   const res = await fetch('http://127.0.0.1:3000/api/v1/health', {
     signal: AbortSignal.timeout(5000),

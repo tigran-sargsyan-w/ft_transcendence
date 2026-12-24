@@ -1,4 +1,4 @@
-import type { CollectorContainer } from './collector.types.js';
+import type { CollectorContainer } from '../collector/collector.types.js';
 import type { Graph, GraphEdge, GraphNode } from './graph.types.js';
 import {
   EXTERNAL_NODE_ID,

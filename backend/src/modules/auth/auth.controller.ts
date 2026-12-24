@@ -15,7 +15,8 @@ import {
   CurrentUser,
   Public,
 } from './auth.decorators.js';
-import { AuthService, type PublicUser } from './auth.service.js';
+import { AuthService } from './auth.service.js';
+import type { PublicUser } from '../users/user-selects.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import {
@@ -24,8 +25,8 @@ import {
   sessionCookieOptions,
 } from './session-cookie.js';
 
-import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';
-import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor-http.js';
+import { TWO_FACTOR_COOKIE } from './two-factor/two-factor-challenges.js';
+import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor/two-factor-http.js';
 
 @Controller('auth')
 export class AuthController {

@@ -3,17 +3,16 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { validationError } from '../../app.setup.js';
+import { errorMessage } from '../../shared/errors/error-message.js';
+import { validationError } from '../../shared/validation/validation-error.js';
 import {
   toEngineTopology,
   topologyRevisionOf,
-} from '../topology/engine-topology.js';
-import type { TopologySnapshot } from '../topology/graph.types.js';
+} from '../topology/graph/engine-topology.js';
+import type { TopologySnapshot } from '../topology/graph/graph.types.js';
+import { checkNodeIds } from '../topology/graph/node-validation.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
-import {
-  errorMessage,
-  type TopologyService,
-} from '../topology/topology.service.js';
+import type { TopologyService } from '../topology/topology.service.js';
 import { NEEDS_SEEDS, RESULT_KEYS } from './analyses.js';
 import {
   type AnalyzeData,
@@ -49,25 +48,6 @@ export type AnalysisResult = {
   results: AnalyzeData['results'];
 };
 
-// The ids that are not nodes of the topology are the user's input: they are
-// said here, under the name `seedNodeIds`. The incidents check theirs the same
-// way.
-export function checkNodeIds(snapshot: TopologySnapshot, ids: string[]) {
-  const nodes = new Set(snapshot.nodes.map((node) => node.id));
-  const unknown = ids.filter((id) => !nodes.has(id));
-
-  if (unknown.length > 0) {
-    throw validationError({
-      seedNodeIds: unknown.map((id) => `${id} is not a node of the topology`),
-    });
-  }
-}
-
-// `echoed`: the engine sent the revision back, and `run` has checked that it
-// is the one it was sent.
-// The seeds are the user's input, so what is wrong with them is said here,
-// with the name of the field, now that the topology is at hand. Whatever the
-// engine still refuses after this is not the user's doing.
 function checkSeeds(
   snapshot: TopologySnapshot,
   analyses: string[],

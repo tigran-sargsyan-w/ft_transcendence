@@ -1,4 +1,4 @@
-import type { CollectorContainer } from './collector.types.js';
+import type { CollectorContainer } from '../collector/collector.types.js';
 import type { EdgeKind, NodeStatus } from './graph.types.js';
 
 // Ids are opaque to clients. `:` and `>` are separators: a Compose project or

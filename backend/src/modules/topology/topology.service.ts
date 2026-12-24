@@ -4,11 +4,12 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { type Observable, Subject } from 'rxjs';
+import { errorMessage } from '../../shared/errors/error-message.js';
 import {
   type CollectorClient,
   SequenceExpiredError,
-} from './collector-client.js';
-import type { TopologyDelta, TopologySnapshot } from './graph.types.js';
+} from './collector/collector-client.js';
+import type { TopologyDelta, TopologySnapshot } from './graph/graph.types.js';
 import { TopologyState } from './topology-state.js';
 
 // What the realtime gateway (T07) relays to the clients of an environment.
@@ -59,22 +60,6 @@ const sleepUnlessAborted: Sleep = (ms, signal) =>
 
     signal.addEventListener('abort', done, { once: true });
   });
-
-// `fetch failed` says nothing: the reason (ECONNREFUSED, ENOTFOUND...) is in
-// its `cause`, as a code, or only as a message.
-export function errorMessage(error: unknown) {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-
-  const { cause } = error;
-  const reason =
-    cause instanceof Error
-      ? ((cause as { code?: string }).code ?? cause.message)
-      : '';
-
-  return reason ? `${error.message} (${reason})` : error.message;
-}
 
 // Keeps the topology of the environment up to date from the collector:
 // a snapshot, then the events after it, read by long polling.

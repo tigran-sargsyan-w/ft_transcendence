@@ -1,4 +1,4 @@
-import { GithubProvider, type GithubConfig } from '../../src/modules/auth/github-provider.js';
+import { GithubProvider, type GithubConfig } from '../../src/modules/auth/oauth/github-provider.js';
 
 const config: GithubConfig = {
   clientId: 'Ov23TestClientId',

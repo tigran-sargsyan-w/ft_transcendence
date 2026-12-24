@@ -1,4 +1,4 @@
-import { planBatch } from '../../src/modules/topology/stream-cursor.js';
+import { planBatch } from '../../src/modules/topology/collector/stream-cursor.js';
 import { STREAM_ID, event } from './fixtures.js';
 
 const cursor = { streamId: STREAM_ID, sequence: 12 };

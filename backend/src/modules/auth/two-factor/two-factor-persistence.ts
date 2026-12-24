@@ -1,4 +1,4 @@
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
 import { decryptTotpSecret } from './two-factor-crypto.js';
 import { parseRecoveryCode, verifyRecoverySecret } from './two-factor-recovery.js';
 import { matchedTotpStep } from './two-factor-totp.js';
