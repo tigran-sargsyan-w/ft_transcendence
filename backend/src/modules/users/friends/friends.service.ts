@@ -3,20 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { validationError } from '../../../app.setup.js';
+import { validationError } from '../../../shared/validation/validation-error.js';
 import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 import { PresenceService } from '../../presence/presence.service.js';
-
-// Keep the email and password hash out of every friendship response.
-const PUBLIC_FRIEND = {
-  id: true,
-  displayName: true,
-  avatarUrl: true,
-} as const;
+import { PUBLIC_PROFILE } from '../user-selects.js';
+import { friendPair } from './friend-pair.js';
 
 const WITH_USERS = {
-  userLow: { select: PUBLIC_FRIEND },
-  userHigh: { select: PUBLIC_FRIEND },
+  userLow: { select: PUBLIC_PROFILE },
+  userHigh: { select: PUBLIC_PROFILE },
 } as const;
 
 type FriendUser = {
@@ -36,16 +31,6 @@ type FriendRow = {
   userLow: FriendUser;
   userHigh: FriendUser;
 };
-
-export function friendPair(firstId: string, secondId: string) {
-  // PostgreSQL UUID order and normalized hexadecimal string order agree.
-  const a = firstId.toLowerCase();
-  const b = secondId.toLowerCase();
-
-  return a < b
-    ? { userLowId: a, userHighId: b }
-    : { userLowId: b, userHighId: a };
-}
 
 function otherUser(row: FriendRow, userId: string) {
   return row.userLowId === userId ? row.userHigh : row.userLow;

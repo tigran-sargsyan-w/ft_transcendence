@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PUBLIC_USER } from '../auth/auth.service.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type {
@@ -8,13 +7,7 @@ import type {
   SearchSort,
 } from './dto/advanced-search-users.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
-
-// What any logged-in user may read about another one: never the email.
-export const PUBLIC_PROFILE = {
-  id: true,
-  displayName: true,
-  avatarUrl: true,
-} as const;
+import { PUBLIC_PROFILE, PUBLIC_USER } from './user-selects.js';
 
 // Prisma's PostgreSQL "contains" uses LIKE/ILIKE pattern matching.
 // Escape user input so '%' and '_' are searched literally, not as wildcards.

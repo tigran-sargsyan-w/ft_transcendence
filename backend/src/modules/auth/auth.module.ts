@@ -3,13 +3,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from '../../shared/prisma/prisma.module.js';
 import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
 import { GithubProvider } from './oauth/github-provider.js';
 import { OAuthController } from './oauth/oauth.controller.js';
 import { OAuthFlowStore } from './oauth/oauth-flow.js';
 import { OAuthService } from './oauth/oauth.service.js';
-import { AuthService } from './auth.service.js';
 import { SessionGuard } from './session.guard.js';
-
 import { TwoFactorChallengeStore } from './two-factor/two-factor-challenges.js';
 import { TwoFactorController } from './two-factor/two-factor.controller.js';
 import { TwoFactorService } from './two-factor/two-factor.service.js';

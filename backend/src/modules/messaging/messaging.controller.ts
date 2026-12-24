@@ -4,7 +4,7 @@ import {
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/auth.decorators.js';
-import type { PublicUser } from '../auth/auth.service.js';
+import type { PublicUser } from '../users/user-selects.js';
 import { MessagePageDto, SendMessageDto } from './dto/message.dto.js';
 import { MessagingService } from './messaging.service.js';
 import { MessagingOriginGuard } from './messaging-origin.guard.js';

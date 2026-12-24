@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nes
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser, Public, type AuthenticatedRequest } from '../auth.decorators.js';
-import { AuthService, type PublicUser } from '../auth.service.js';
+import { AuthService } from '../auth.service.js';
+import type { PublicUser } from '../../users/user-selects.js';
 import { TwoFactorDisableDto, TwoFactorEnableDto, TwoFactorRegenerateDto, TwoFactorSetupDto, TwoFactorVerifyDto } from './dto/two-factor.dto.js';
 import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from '../session-cookie.js';
 import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';

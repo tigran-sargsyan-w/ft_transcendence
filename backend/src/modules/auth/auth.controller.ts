@@ -15,7 +15,8 @@ import {
   CurrentUser,
   Public,
 } from './auth.decorators.js';
-import { AuthService, type PublicUser } from './auth.service.js';
+import { AuthService } from './auth.service.js';
+import type { PublicUser } from '../users/user-selects.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import {

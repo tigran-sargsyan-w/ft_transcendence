@@ -4,7 +4,8 @@ import {
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { AuthService, type PublicUser } from '../auth.service.js';
+import { AuthService } from '../auth.service.js';
+import type { PublicUser } from '../../users/user-selects.js';
 import { CurrentUser, Public, type AuthenticatedRequest } from '../auth.decorators.js';
 import { OAuthPasswordDto } from './dto/oauth-password.dto.js';
 import { GithubProvider } from './github-provider.js';

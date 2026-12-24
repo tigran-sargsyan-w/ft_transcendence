@@ -4,13 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { type Observable, Subject } from 'rxjs';
-import { validationError } from '../../app.setup.js';
+import { validationError } from '../../shared/validation/validation-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
-import { checkNodeIds } from '../analysis/analysis.service.js';
+import { checkNodeIds } from '../topology/graph/node-validation.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
 import { TopologyService } from '../topology/topology.service.js';
-import { PUBLIC_PROFILE } from '../users/users.service.js';
+import { PUBLIC_PROFILE } from '../users/user-selects.js';
 import type { CreateIncidentDto } from './dto/create-incident.dto.js';
 import type { CreateNoteDto } from './dto/create-note.dto.js';
 import type {

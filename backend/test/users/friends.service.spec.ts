@@ -12,10 +12,8 @@ vi.mock('../../src/shared/prisma/prisma.service.js', () => ({
   PrismaService: class PrismaService {},
 }));
 
-import {
-  friendPair,
-  FriendsService,
-} from '../../src/modules/users/friends/friends.service.js';
+import { friendPair } from '../../src/modules/users/friends/friend-pair.js';
+import { FriendsService } from '../../src/modules/users/friends/friends.service.js';
 
 const ADA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BOB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
