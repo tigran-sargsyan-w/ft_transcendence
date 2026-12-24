@@ -1,68 +1,59 @@
 # Real-Time Conventions
 
-This document defines a product-agnostic live communication model. It does not commit the final product to a particular room/match/scenario model. The protocol of the live infrastructure graph (Socket.IO) is in [Realtime topology protocol](./realtime-topology.md).
-
-## Connection
-
-- A live connection must have a clear lifecycle: connect, authenticate when required, active, disconnect, reconnect.
-- The server remains authoritative for protected/shared state.
-- Connection identity must not be accepted solely from client-provided user IDs.
+The browser connects to [Socket.IO through Nginx](nginx-routing.md) at
+`/socket.io/` on the application origin. The [gateway](../../backend/src/modules/realtime/realtime.gateway.ts)
+authenticates the session cookie and assigns the session and user rooms.
 
 ## Channels / rooms
 
-Use a generic server-managed grouping concept for broadcasting updates to a subset of clients. The final product may interpret a group as a room, match, scenario, workspace, session, or another domain concept.
-
-Clients must not gain access to a protected group merely by guessing its identifier.
+| Scope | How a socket joins | Server events |
+|---|---|---|
+| Environment | `topology:subscribe` | `topology:snapshot`, `topology:delta`, `topology:status` |
+| Incident | `incident:join` with an existing incident ID | `incident:updated`, `timeline:entry_added` |
+| User | Assigned by the server | `message:created` for sender and recipient, `presence:changed` for accepted friends |
+| Session | Assigned by the server | Logout disconnects sockets for that session |
 
 ## Event naming
 
-Prefer stable names that describe what happened or what is requested, for example:
-
-```text
-room.join
-room.joined
-session.updated
-something.failed
-```
-
-Product-specific names are deferred until the domain is selected.
+Names use a namespace and action separated by a colon. Clients leave with
+`topology:unsubscribe` or `incident:leave`. They cannot select another user's private room.
 
 ## Event envelope
 
-A consistent envelope is preferred:
+An example of a server notification after recovery follows.
 
 ```json
 {
-  "event": "session.updated",
-  "payload": {},
-  "timestamp": "2026-01-01T00:00:00Z"
+  "event": "topology:status",
+  "payload": { "stale": false, "since": null },
+  "timestamp": "2026-01-01T00:00:00.000Z"
 }
 ```
 
-Optional fields such as correlation/request IDs may be added when acknowledgement and tracing requirements become concrete.
-
 ## Acknowledgements and errors
 
-Commands that require confirmation should have a defined success/failure response rather than relying only on optimistic client state. Errors must use stable machine-readable codes and must not expose sensitive server internals.
+A command acknowledgement contains `data` or `error`. A subscription acknowledgement
+and the initial topology snapshot are separate messages. Use the
+[API error codes](api-conventions.md#error-codes) and each feature's protocol
+when handling a rejected command.
 
 ## Disconnect and reconnect
 
-The design must distinguish between:
-
-- permanent leave
-- temporary transport loss
-- server-side removal/authorization failure
-
-When product state requires it, reconnecting clients should be able to recover authoritative state instead of assuming their local state is current.
+Reconnect with a valid session, resubscribe to the environment and rejoin any
+open incident. Refresh [friend presence](user-management-v1.md#presence-behavior--implemented)
+and [message history](direct-messaging-v1.md) after reconnecting.
+The five-second presence grace period covers an ordinary last-socket disconnect.
+Session expiry and logout remove the affected connections immediately.
 
 ## Synchronization rule
 
-Do not make every client an equal authority for shared state. The concrete synchronization model will be chosen per feature, but conflict/race handling must be explicit for concurrent actions.
+Use the [topology epoch and revision](realtime-topology.md) to detect gaps and request
+`topology:resync`. A stale Collector feed can coexist with a healthy browser connection.
+For the [Incident Room](incident-room-contract.md), join before loading REST state,
+buffer events during the read and reconcile versions and timeline sequence numbers.
+There is no global replay guarantee across rooms.
 
 ## Deferred decisions
 
-- persistence of live state
-- distributed pub/sub
-- reconnect grace periods
-- ordering guarantees
-- product-specific event catalogue
+The current deployment uses one backend process. Horizontal scaling would require
+shared presence state and cross-process event delivery.

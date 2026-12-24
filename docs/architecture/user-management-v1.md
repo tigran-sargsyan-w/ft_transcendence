@@ -1,8 +1,10 @@
-# Standard User Management — Backend API v1 (Draft)
+# Standard User Management — API v1
 
-**Status:** Friends API, Avatar API, single-instance Presence and User Search API implemented; frontend integration remains pending.
+The [React client](user-management-frontend-api.md) uses the profile, friends,
+avatar, presence and search APIs. See the [integration record](user-management-acceptance.md).
+
 **Source:** `en.subject.pdf`, IV.3 User Management (Major: 2 points).
-**Related:** `docs/architecture/auth-and-users.md`, `docs/architecture/api-conventions.md`.
+See also [authentication](auth-and-users.md) and [API conventions](api-conventions.md).
 
 ## Scope and requirements
 
@@ -11,7 +13,7 @@
 - Users can add other users as friends and see whether friends are online.
 - Users have a profile page displaying their information.
 
-The existing secure registration/login and session handling are retained; advanced roles, OAuth, organizations and chat are out of scope. The frontend profile/friends pages will be integrated after the independent frontend PR #136.
+The profile and friends screens use the existing server-side session. Separate contracts cover [GitHub OAuth](github-oauth.md), [two-factor authentication](two-factor-authentication.md) and [direct messaging](direct-messaging-v1.md).
 
 ## Existing interfaces (do not duplicate)
 
@@ -19,7 +21,7 @@ The existing secure registration/login and session handling are retained; advanc
 - `PATCH /api/v1/users/me`: update own `displayName` (1–64 chars).
 - `GET /api/v1/users/:id`: `{ id, displayName, avatarUrl }` with no email.
 - `User.avatarUrl` is nullable and defaults to `null`.
-- A global session guard protects new endpoints by default. Success responses use `{data:...}`, errors use `{error:...}`.
+- A global session guard protects new endpoints by default. JSON success responses use `{data:...}`, errors use `{error:...}`.
 
 ## Friends API — implemented
 
@@ -107,9 +109,11 @@ The original endpoint and its validation/array response are retained.
 
 ### Friendship behavior
 
-**Proposal requiring backend-owner agreement:** A friendship request requires acceptance (rather than silently adding an unrelated account). Store one canonical unordered user pair; reject self-friending, duplicates and unauthorized accept/cancel attempts. Use database constraints and transactions for concurrency, and do not expose private email addresses.
-
-A friendship record identifies the two users (`userLowId`, `userHighId`), the initiating user (`requestedById`), its `pending` or `accepted` status, and timestamps. The migration should enforce ordering, membership, state consistency, and uniqueness. The relationship is symmetric once accepted.
+The recipient must accept the request before either user appears in the
+other's friends list. The [database migration](../../backend/prisma/migrations/20261120161500_add_friendships/migration.sql)
+enforces one ordered pair (`userLowId`, `userHighId`), checks that
+`requestedById` belongs to that pair and validates the pending or accepted state.
+This prevents self-friendships and duplicate requests in either direction.
 
 ### Presence behavior — implemented
 
@@ -135,29 +139,19 @@ Presence is in memory for **one NestJS backend process** and is not written to P
 
 ### Avatar safety
 
-- Allow only actual decodable JPEG, PNG and WebP (check file signatures and decode/re-encode; do not trust MIME/filename).
-- Proposed limit: 2 MiB and 1024×1024 dimensions; strip EXIF/metadata.
-- Use opaque server-generated filenames in persistent storage, server-controlled URL and secure response headers.
-- Reject malformed, oversized or harmful content; clean up replaced and orphaned files.
-- Check upload limits through the actual Nginx/WAF HTTPS path.
-- Render a default avatar/initials when `avatarUrl === null`.
+The [avatar service](../../backend/src/modules/users/avatar/avatar.service.ts)
+decodes and re-encodes the upload before saving the WebP bytes. See the
+[Avatar API](#avatar-api--implemented) for input and output limits. Test uploads
+through the [HTTPS gateway](nginx-routing.md) so the multipart limit and WAF apply.
 
 ## API and security conventions
 
 - Backend validates all requests; use UUID parsing and an allowlist for mutation DTOs.
 - Own-profile mutation only; `GET /users/:id` never reveals email or password hash.
-- Reuse error envelope and HTTP conventions from `api-conventions.md`; extend with friendship/avatar error codes when endpoints are implemented.
+- Handle friendship and avatar failures using the [API error codes](api-conventions.md#error-codes).
 - Do not expose presence to strangers. Do not derive identity or friendship authorization from client-supplied IDs.
 - Keep tests for duplicate/self requests, concurrent friendship updates, role restrictions, multi-tab presence, expired/logout sessions, malformed uploads, and storage persistence.
 
 ## Implementation stages
 
-1. Review the friendship confirmation semantics with backend owner Nathan.
-2. Friendship schema, SQL migration and Friends HTTP service/controller are implemented.
-3. Friends E2E tests are committed; run them against migrated PostgreSQL before review.
-4. Avatar processing/storage + tests: implemented; run full E2E and WAF/Postman smoke tests.
-5. Presence tracking, friend-only Socket.IO events and unit/E2E tests: implemented in `feat/user-presence`.
-6. Public User Search API with query validation and unit/E2E tests: implemented in `feat/user-search`.
-7. Frontend after PR #136 merges; verify with two test accounts end-to-end.
-
-**Note:** Friends and Avatar API passed unit/E2E and manual HTTPS verification before the Presence stage. Presence still requires a full test run on the integration branch before merge.
+The backend landed in [PR #153](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/153), the UI in [PR #188](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/188) and integration in [PR #189](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/189). The [acceptance record](user-management-acceptance.md) lists the checks performed and their limits.

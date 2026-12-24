@@ -4,7 +4,10 @@
 
 This document defines the current ownership boundaries for the **Infrastructure Intelligence / Real-Time Incident Platform**.
 
-The goal is to make responsibilities explicit, reduce duplicated work, clarify cross-team dependencies, and make it easier to plan tasks with deadlines so that one person's work does not block another person's progress.
+Ownership identifies who coordinates changes and reviews interfaces. Several
+people contributed across those boundaries. See the [individual contributions](../../README_Subject.md#individual-contributions)
+for the delivered work and the [CI pipeline](../architecture/ci-pipeline.md)
+for automated checks. Deployment remains an operator action.
 
 ---
 
@@ -71,7 +74,7 @@ Tigran coordinates project-wide technical direction and project management with 
 | Guarded runtime and deployment | Host setup, first installation, safe start/recovery, refresh and health tooling | **Primary** |
 | Database operational deployment | Vault-backed PostgreSQL provisioning, restricted DB roles and guarded deployment of approved migrations | **Primary / shared migration interface with Nathan** |
 | Monitoring and observability | Prometheus metrics, Grafana dashboards, alerting rules and secured access | **Primary** |
-| CI/CD and unified test runner | GitHub Actions, common regression orchestration and quality gate; component test ownership remains with domain leads | **Primary / shared quality gate** |
+| CI and unified test runner | GitHub Actions, common regression orchestration and quality gate; component test ownership remains with domain leads | **Primary / shared quality gate** |
 | Demo tooling | Isolated Demo Lab and user-interaction demo seeding for evaluation | **Primary** |
 
 ## Shared interfaces

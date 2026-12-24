@@ -2,11 +2,24 @@
 
 ## Status
 
-Live cutover to the two-file Compose architecture is complete.
+Use the [current VM onboarding guide](../../../docs/dev-getting-started.md)
+and [command reference](../../../COMMANDS.md) for the guarded development stack.
 
-The unified startup has been validated against the existing
-development installation. This is not a fresh-machine bootstrap
-or a production deployment.
+| Situation | Action from the repository root |
+|---|---|
+| First installation on a new supported VM | `make initialize`. Back up recovery material securely outside the VM. |
+| Existing installation with unsealed Vault | `make up` |
+| Sealed Vault after reboot | `make recover` in an interactive terminal with two distinct Shamir shares |
+| Inspect resources or verify readiness | `make plan`, `make health` and `make check-all` |
+| Supported code changes on a healthy installation | Review [refresh prerequisites](../../../COMMANDS.md#full-development-refresh) before `make refresh`, then run `make health`. Expect downtime. |
+
+Schema changes require separate operator approval, a verified backup and the
+[reviewed migration workflow](../../../COMMANDS.md#d-after-pulling-changes--migrations).
+Never reinitialize an existing installation or remove volumes to repair it.
+
+> **Historical record of the #115 cutover.** The remaining sections document
+> the previous `scripts/dev-start.sh` workflow, its safeguards and its test
+> results. Use the commands above for current deployments.
 
 ## Architecture
 
@@ -235,6 +248,8 @@ provider, automatic AppRole rotation or production high
 availability.
 
 ## Developer onboarding
+
+> Historical procedure for #115. For current operations, [start here](#status).
 
 For an already prepared development machine:
 

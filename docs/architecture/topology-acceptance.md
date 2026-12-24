@@ -1,5 +1,7 @@
 # Live topology — integration acceptance (Issues #207 and #212)
 
+> Live topology and analysis merged into `main` in [PR #214](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/214). The record below preserves the original test scope, results and pre-merge status.
+
 Status: local functional acceptance recorded on 2026-12-05, with the
 Collector-outage scenario explicitly skipped by the operator. Final #207
 review and PR CI validation remain pending.

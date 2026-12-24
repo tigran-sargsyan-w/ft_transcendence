@@ -1,5 +1,7 @@
 # Advanced Search — User Management
 
+> Advanced search merged into `main` in [PR #199](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/199). Review and CI notes below describe the original validation period.
+
 Issue #196 — Minor module (1 point), subject v21.2, section IV.1 (Web).
 The module provides search with filters, sorting and pagination in
 **Friends → Find people**. Module credit is subject to evaluation.

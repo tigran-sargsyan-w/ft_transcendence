@@ -1,13 +1,15 @@
-# Standard User Management — Frontend API Handoff
+# Standard User Management — Frontend API
 
-**Status:** Backend implemented and tested; frontend integration pending.  
-**Source branch:** `feat/standard-user-management`  
+The integrated React screens use `/profile`, `/users/:userId`, `/friends` and
+`/messages`. See the [integration record](user-management-acceptance.md),
+[advanced search](advanced-search.md) and [direct messaging](direct-messaging-v1.md).
+
 **API prefix:** `/api/v1` (use the existing same-origin API proxy; local HTTPS: `https://localhost:8443`)
 
 ## 1. Authentication and response conventions
 
 - Existing endpoints: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `GET /auth/session`, `POST /auth/logout`.
-- `GET /auth/session` is public: `200` with `{ user }` or `{ user: null }`. Use it to check the session at startup; `GET /auth/me` answers `401` without a session.
+- `GET /auth/session` is public: `200` with `data.user` set to the current user or `null`. Use it to check the session at startup; `GET /auth/me` answers `401` without a session.
 - Authentication uses the `sid` **HttpOnly session cookie**. For browser requests, use same-origin URLs and `credentials: 'include'`; **do not** read or store the cookie token in JavaScript.
 - All User Management endpoints require an authenticated session.
 - JSON success responses are wrapped in `{ "data": ... }`, except `204 No Content` responses. Avatar image downloads return binary `image/webp`, **not JSON**.
@@ -110,4 +112,4 @@ Use the **request ID** for accepting/cancelling requests; use the **friend user'
 
 **Implementation detail:** Search is limited to 60 requests/min per client; friendship mutations to 30/min per endpoint/client; avatar mutations to 10/min per endpoint/client. Use a debounced search input to avoid unnecessary requests.
 
-For implementation details, see `docs/architecture/user-management-v1.md` and `docs/architecture/realtime-topology.md` in the same branch.
+See the [user API](user-management-v1.md) and [Socket.IO conventions](realtime-conventions.md) for the corresponding server contracts.

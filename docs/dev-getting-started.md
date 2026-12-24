@@ -1,6 +1,6 @@
-# Vault-backed development onboarding (Issue #115 / Phase 6E)
+# Vault-backed development onboarding
 
-This guide documents the **development VM** startup. Run commands at the repository root on a supported **Ubuntu 26.04 (amd64)** host as a normal user with Docker access; do not use `sudo` with bootstrap commands. Hostname, certificate and local CA trust checks are local to the VM. The HTTPS gateway listens only on `127.0.0.1:8443` and HTTP redirect on `127.0.0.1:8080`; access from another host requires a separately reviewed forwarding setup.
+This guide documents the **development VM** startup. Run commands at the repository root on a supported **Ubuntu 26.04 (amd64)** host as a normal user with Docker access; do not use `sudo` with bootstrap commands. Hostname, certificate and local CA trust checks are local to the VM. With the default settings, the HTTPS gateway listens only on `127.0.0.1:8443` and HTTP redirect on `127.0.0.1:8080`; access from another host requires a separately reviewed forwarding setup.
 
 ## Architecture and trust boundaries
 
@@ -20,7 +20,7 @@ recovery and health checks; use `make prisma-ui-status` to inspect its state.
 ## First-time trusted setup: new VM only
 
 1. Check out the project on the dedicated Ubuntu VM, including the intended reviewed commit. Keep local work and sensitive materials outside Git.
-2. Ensure the repository has been cloned and Git and GNU Make are
+2. Ensure the repository has been cloned and Git, GNU Make and Python 3 are
    available. `make initialize` installs missing OS/Docker prerequisites
    and downloads required container images without approval prompts. There is
    no mandatory separate `install-deps.sh`, `make setup` or manual
@@ -34,7 +34,7 @@ recovery and health checks; use `make prisma-ui-status` to inspect its state.
    first-install flow. Docker group membership grants root-equivalent access;
    initialization authorizes automatic enrollment only for the verified local daemon.
 
-3. Run the single first-time entry point (a terminal is recommended for sudo authentication):
+3. For optional GitHub sign-in, complete [OAuth setup](../README.md#github-oauth-setup) before initialization. Leave the client ID empty for local sign-in only. Run the first installation in a terminal.
 
    ```sh
    make initialize
@@ -51,7 +51,7 @@ recovery and health checks; use `make prisma-ui-status` to inspect its state.
    make check-all
    ```
 
-   Open `https://localhost:8443` from the configured VM browser and verify that the actual application works. A green infrastructure check does not substitute for login, session or WebSocket functional E2E tests.
+   Run `python3 -m scripts.dev.configuration origin` and open the printed URL (default `https://localhost:8443`) in the VM browser. Verify that the application works. A green infrastructure check does not substitute for login, session or WebSocket functional E2E tests.
 
 ### Independent fresh-VM verification (2026-11-22)
 
@@ -76,6 +76,21 @@ This does not demonstrate guaranteed single-attempt recovery or safe upgrade
 of a pre-existing legacy development stack. See the
 [monitoring acceptance record](dev-monitoring.md#independent-clean-vm-acceptance--2026-11-22)
 for detailed evidence.
+
+> **Follow-up.** [PR #169](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/169) addressed the first-recovery Nginx readiness issue. The [reboot validation record](dev-reboot-recovery.md#validation-evidence-for-155-2026-11-24) documents the subsequent trials.
+
+## Updating an existing installation
+
+Run `make help` for the command summary. After pulling supported code changes,
+check the [maintenance instructions](../COMMANDS.md#full-development-refresh)
+and run `make health`. Coordinate downtime, verify backups and stop editing
+before running `make refresh`. Run `make health` again when it finishes.
+
+Refresh checks the existing runtime and migration state before recreating
+services. It leaves the Vault and PostgreSQL servers in place. Migrations,
+credential rotation and external image upgrades require separate maintenance.
+If refresh stops partway through, inspect the reported stage. There is no
+automatic rollback. Avoid cleanup or reinitialization as a repair step.
 
 ## Ordinary development day
 

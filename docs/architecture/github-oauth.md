@@ -1,5 +1,7 @@
 # GitHub OAuth — authentication and deployment contract
 
+> GitHub OAuth merged into `main` in [PR #200](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/200). Review and CI notes below describe the original validation period.
+
 Issue #197. Implementation branch: feat/197-github-oauth.
 Implementation and scoped runtime acceptance are recorded below. PR CI,
 team review and official module evaluation remain separate.

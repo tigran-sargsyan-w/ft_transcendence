@@ -1,7 +1,6 @@
 # Vault secret delivery architecture — local development
 
-> **Status:** Implemented for the existing local development environment.
-> Not a production-ready or fresh-machine deployment.
+> The supported development VM uses guarded first-time provisioning and operator-assisted recovery. Production HA and unattended recovery are outside this scope.
 
 - Owner: Tigran (Vault, TLS, ACL and infrastructure security)
 - Application integration: Nathan (NestJS and Prisma)
@@ -241,24 +240,17 @@ cleanup workflow.
 
 ## Application startup
 
-For an already provisioned development installation:
+Follow [VM onboarding](../dev-getting-started.md) for initial setup.
+Use `make initialize` only on a new VM. Keep an independent backup of the
+database and protect Vault recovery material outside the VM.
 
-~~~sh
-./scripts/dev-start.sh
-~~~
+For an existing installation, run `make plan` to inspect resources. Use
+`make up` when Vault is unsealed or `make recover` after a sealed reboot.
+Run `make health` and `make check-all` to verify readiness.
 
-Read-only verification:
-
-~~~sh
-./scripts/dev-start.sh --check
-./scripts/dev-start.sh --plan
-~~~
-
-Explicit migration authorization:
-
-~~~sh
-./scripts/dev-start.sh --migrate
-~~~
+For supported code changes, review the [maintenance guide](../../COMMANDS.md#full-development-refresh)
+before `make refresh`. Refresh incurs downtime and leaves migrations to the
+separate, operator-approved workflow. Never reinitialize to repair an existing stack.
 
 Normal startup validates:
 
@@ -302,15 +294,11 @@ It does not provide:
 - Fully unattended first-time provisioning.
 
 A sealed Vault requires operator-assisted unseal.
-A fresh machine requires separate trusted bootstrap.
-
-The existing single-command workflow applies only
-after these infrastructure prerequisites are satisfied.
 
 ## Implementation references
 
 - [Original ADR](../adr/0003-vault-secret-delivery.md)
-- [Runtime operations](../../infra/vault/runtime/README.md)
+- [Historical #115 runtime and cutover record](../../infra/vault/runtime/README.md)
 - [Vault server operations](../../infra/vault/server/vault-server-README.md)
 - [AppRole rotation](../../infra/vault/scripts/APPROLE-ROTATION.md)
 - [Vault ACL policies](../../infra/vault/policies/)

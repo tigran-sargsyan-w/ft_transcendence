@@ -1,5 +1,7 @@
 # Incident Room — integration acceptance (Issue #208)
 
+> Incident Room integration merged into `main` in [PR #222](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/222). The record below preserves the original test scope, results and pre-merge status.
+
 Status: local implementation and acceptance completed on 2026-12-08.
 PR CI, team review and merge remain pending at the time of this record.
 

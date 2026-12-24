@@ -1,6 +1,7 @@
 # Authentication + Standard User Management — Postman demo (v1.2)
 
-**Branch:** `feat/standard-user-management`  
+This collection covers password authentication and the [standard user workflows](../../docs/architecture/user-management-v1.md). For the integrated UI, [advanced search](../../docs/architecture/advanced-search.md) and [messaging](../../docs/architecture/direct-messaging-v1.md), use the corresponding feature guides and [acceptance record](../../docs/architecture/user-management-acceptance.md).
+
 **Collection:** `tests/postman/user-management.postman_collection.json`  
 **Target:** Authorized local development instance only (use `python3 -m scripts.dev.configuration origin` from the repository root).
 

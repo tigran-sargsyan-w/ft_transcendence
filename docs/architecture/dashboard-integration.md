@@ -1,5 +1,7 @@
 # Dashboard — real-data integration (Issue #209)
 
+> Dashboard integration merged into `main` in [PR #223](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/223). The record below preserves the original test scope, results and pre-merge status.
+
 Status: implementation and local automated regression passed; browser acceptance
 completed with one scenario explicitly skipped. PR CI, team review and merge
 remain pending at the time of this record (2026-12-09, Europe/Paris).

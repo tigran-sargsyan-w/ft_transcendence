@@ -4,37 +4,37 @@ Stateless Python service for infrastructure graph analysis (blast radius, attack
 
 See `docs/architecture/graph-contract.md`, the Nest/frontend [analyses cheat-sheet](../../docs/architecture/graph-engine-analyses.md), and `docs/adr/0001-python-graph-engine.md`.
 
-## Requirements
+## Docker Compose
 
-- Python 3.9+
+In the [development stack](../../compose.yml), NestJS calls
+`http://graph-engine:8000` over the internal network. The VM does not
+publish that port. Use the [application API](../../docs/architecture/analysis-api.md)
+for authenticated analysis requests.
+
+From the repository root, use `make health` to check the running stack and
+`make test-graph-engine` for isolated tests. Follow the
+[maintenance procedure](../../COMMANDS.md#full-development-refresh) for
+supported code updates. The stack uses the guarded application lifecycle.
 
 ## Local setup (venv)
 
+For standalone fixture work, use Python 3.12 to match the
+[service image](Dockerfile). Start a loopback-only process in a separate terminal.
+
 ```bash
 cd services/graph-engine
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-
-## Docker Compose
-
-From the repo root:
-
-```bash
-docker compose up -d --build graph-engine
-curl http://localhost:8000/api/v1/health
-```
-
-In Compose, other services reach the engine at `http://graph-engine:8000`.  
-Nest should use env var `GRAPH_ENGINE_URL` (set on the `backend` service in `compose.yml`).  
-From the host (Nest or curl outside Compose), use `http://localhost:8000`.
 
 ## Health check
 
+The local URLs in this guide apply only to that standalone process.
+
 ```bash
-curl http://localhost:8000/api/v1/health
+curl http://127.0.0.1:8000/api/v1/health
 ```
 
 Expected shape:
@@ -83,7 +83,7 @@ Blast radius (`sample_topology`, seed `svc_db`):
 ```bash
 jq -n --slurpfile t fixtures/sample_topology.json \
   '{topology: $t[0], analyses: ["blast_radius"], options: {seedNodeIds: ["svc_db"]}}' \
-  | curl -s http://localhost:8000/api/v1/analyze \
+  | curl -s http://127.0.0.1:8000/api/v1/analyze \
     -H 'Content-Type: application/json' \
     -d @-
 ```
@@ -93,7 +93,7 @@ Attack paths (same topology, seed `svc_api`):
 ```bash
 jq -n --slurpfile t fixtures/sample_topology.json \
   '{topology: $t[0], analyses: ["attack_paths"], options: {seedNodeIds: ["svc_api"]}}' \
-  | curl -s http://localhost:8000/api/v1/analyze \
+  | curl -s http://127.0.0.1:8000/api/v1/analyze \
     -H 'Content-Type: application/json' \
     -d @-
 ```
@@ -103,7 +103,7 @@ Critical nodes (no seeds):
 ```bash
 jq -n --slurpfile t fixtures/sample_topology.json \
   '{topology: $t[0], analyses: ["critical_nodes"]}' \
-  | curl -s http://localhost:8000/api/v1/analyze \
+  | curl -s http://127.0.0.1:8000/api/v1/analyze \
     -H 'Content-Type: application/json' \
     -d @-
 ```
@@ -114,7 +114,7 @@ Mixed-kind / multi-seed examples (same pattern, change fixture and seeds):
 # multi-seed blast: db + redis
 jq -n --slurpfile t fixtures/multi_seed_topology.json \
   '{topology: $t[0], analyses: ["blast_radius"], options: {seedNodeIds: ["svc:demo:db", "svc:demo:redis"]}}' \
-  | curl -s http://localhost:8000/api/v1/analyze \
+  | curl -s http://127.0.0.1:8000/api/v1/analyze \
     -H 'Content-Type: application/json' \
     -d @-
 ```
@@ -124,10 +124,10 @@ jq -n --slurpfile t fixtures/multi_seed_topology.json \
 From `services/graph-engine`:
 
 ```bash
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 PYTHONPATH=. python -m pytest -q
 ```
 
-`tests/test_golden.py` locks the three sample goldens. CI runs the same suite (`Graph Engine / pytest`).
+`tests/test_golden.py` locks the three sample goldens. The Graph Engine profile in Unified CI runs the same suite.

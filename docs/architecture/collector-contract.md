@@ -1,8 +1,10 @@
 # Collector Contract
 
-**Status: implemented v0.** The Collector side has been validated against the running implementation and automated tests. Final consumer confirmation from the Nest topology side is still required before closing the contract task.
+**Implemented v0.** Nest consumes snapshots and events through the
+[Collector client](../../backend/src/modules/topology/collector/collector-client.ts)
+integrated in [PR #85](https://github.com/tigran-sargsyan-w/ft_transcendence/pull/85).
 
-The Docker collector serves the current state of a Docker/Compose environment (a **snapshot**) and a numbered stream of **events** over internal HTTP/JSON. Nest reads both to build the topology (`nodes` / `edges`, see [Graph contract](./graph-contract.md)). Nothing else calls the collector.
+The Docker collector serves the current state of a Docker/Compose environment (a **snapshot**) and a numbered stream of **events** over internal HTTP/JSON. Nest reads both to build the topology (`nodes` / `edges`, see [Graph contract](./graph-contract.md)). Prometheus separately scrapes [Demo Lab metrics](../../infra/monitoring/prometheus/prometheus.yml) from `/metrics`.
 
 | Point | Status |
 |-------|--------|
@@ -180,8 +182,8 @@ Internal only, base path `/api/v1`.
 ## Security
 
 - **Docker access (decided):** read-only socket proxy, no direct `docker.sock` mount in the Collector. The current proxy enables only the Docker API sections needed for containers, networks, volumes, events, ping and version, with `POST=0`. Collector calls are read-only and currently use `/_ping`, `/version`, `/containers/json?all=1`, `/containers/{id}/json`, `/networks`, `/networks/{id}`, `/volumes`, `/volumes/{name}`, and `/events`.
-- In the final application topology, the Collector and Docker proxy are internal-only and must not be routed through Nginx or exposed publicly. The current development Compose configuration temporarily publishes both services on `127.0.0.1` for local debugging; those loopback-only development bindings are not part of the final deployment exposure model.
-- Nest is the only application consumer of the Collector. No authentication between Collector and Nest exists in v0 (see [Open questions](#open-questions)).
+- The [application stack](../../compose.yml) keeps the Collector and Docker proxy internal. Neither publishes a host port or has an Nginx route.
+- Nest reads the topology endpoints at `http://collector:3001`. Prometheus reads `/metrics` on the same service. Collector v0 has no service-to-service authentication (see [Open questions](#open-questions)).
 - Environment variables and command lines are never forwarded. Bind-mount host paths are redacted.
 
 ## Examples

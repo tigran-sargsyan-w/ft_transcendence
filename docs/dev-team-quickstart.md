@@ -20,12 +20,14 @@ If Vault is **sealed** (typically after a reboot), use `make recover` in an inte
 
 ## 2. This is a completely new Ubuntu VM
 
+For optional GitHub sign-in, [configure the OAuth app](../README.md#github-oauth-setup) before initialization. Local password sign-in works with the default empty client ID.
+
 ```bash
 make initialize  # First install: prerequisites, images and guarded stages
 make health      # Read-only verification
 ```
 
-Git and Make must be present to obtain the repository and invoke this
+Git, GNU Make and Python 3 must be present to obtain the repository and invoke this
 command. Invocation authorizes the guarded provisioning stages; normal sudo
 authentication may still be required. If Docker group access changes, log out
 and back in before retrying. Do not run the initializer with sudo.
@@ -46,11 +48,25 @@ Vault uses **Shamir 2-of-3**. Initialization stores sensitive recovery material 
 
 ## 4. After a Git update: what `make up` does NOT do
 
-`make up` starts/checks **already created, trusted containers**. It deliberately **does not** rebuild existing images, upgrade running services, apply new Prisma migrations, rotate credentials or recreate persistent data. If your pull introduces backend/frontend/Graph Engine changes or a new migration, **coordinate the upgrade with the infrastructure owner** before expecting the running app to reflect the new code.
+`make up` resumes existing containers. To run supported code changes after a pull,
+start with a healthy installation, coordinate downtime, verify backups and stop editing.
+Review the [refresh prerequisites](../COMMANDS.md#full-development-refresh) first.
 
-For a **reviewed, explicitly approved** migration (with a database backup), the operator uses `./scripts/bootstrap.sh --prepare-migrations`; it is **not** a daily startup command.
+```bash
+make refresh
+make health
+```
+
+Refresh rebuilds application images and recreates services. It cannot apply migrations,
+rotate credentials or roll back automatically. If blocked by a schema or identity
+mismatch, stop and follow the [maintenance procedure](../COMMANDS.md#d-after-pulling-changes--migrations).
 
 ## Useful commands
+
+Use `make help` for common tasks and the [command reference](../COMMANDS.md) for all modes.
+The optional [Vault UI](dev-vault-ui-on-demand.md) and [Prisma Studio](dev-prisma-ui-on-demand.md)
+have separate gateways. Close them after use. For demonstrations, use `make demo-seed` for [test users](dev-demo-user-seeding.md)
+and `make demo-up` for [disposable infrastructure](../demo-lab/README.md).
 
 | Command | Purpose |
 | --- | --- |

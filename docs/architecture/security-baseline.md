@@ -1,6 +1,6 @@
 # Security Baseline
 
-These rules apply regardless of the final product concept or technology stack.
+These boundaries apply to the local development stack.
 
 ## Credentials and secrets
 
@@ -47,6 +47,13 @@ Security-relevant events should be loggable without exposing the protected value
 - Keep privileged administrative functionality separate from normal user capabilities.
 - Database access must not bypass module/business authorization rules merely because the caller can reach a repository.
 
-## Future security modules
+## Infrastructure controls
 
-Advanced infrastructure such as WAF/ModSecurity and HashiCorp Vault can strengthen this baseline later. They complement rather than replace secure application design.
+The [Nginx gateway](nginx-routing.md) terminates HTTPS and applies
+[ModSecurity with the OWASP Core Rule Set](../development/waf-modsecurity.md).
+NestJS validates sessions, request bodies and permissions behind the gateway.
+
+[Vault Agents](vault-secret-delivery.md) use scoped AppRoles and render
+credentials for their consumers. The [Docker proxy](collector-contract.md#security)
+limits Collector access to the Docker API. Neither the proxy nor the Collector
+publishes a host port in the application stack.
