@@ -20,11 +20,17 @@ const health = new Set(['healthy', 'unhealthy', 'starting', 'none']);
 const labels = (value: unknown) =>
   isRecord(value) && Object.values(value).every((v) => typeof v === 'string');
 
-const namedResource = (v: unknown): v is CollectorVolume =>
-  isRecord(v) && isId(v.name) && isId(v.driver) && labels(v.labels);
+const hasResourceFields = (value: Record<string, unknown>) =>
+  isId(value.name) && isId(value.driver) && labels(value.labels);
 
-const network = (v: unknown): v is CollectorNetwork =>
-  isRecord(v) && namedResource(v) && isId(v.id) && typeof v.internal === 'boolean';
+const isVolume = (value: unknown): value is CollectorVolume =>
+  isRecord(value) && hasResourceFields(value);
+
+const isNetwork = (value: unknown): value is CollectorNetwork =>
+  isRecord(value) &&
+  hasResourceFields(value) &&
+  isId(value.id) &&
+  typeof value.internal === 'boolean';
 
 const portNumber = (n: unknown) =>
   typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 65535;
@@ -96,9 +102,9 @@ export function isSnapshot(v: unknown): v is CollectorSnapshot {
     Array.isArray(v.containers) &&
     v.containers.every(isContainer) &&
     Array.isArray(v.networks) &&
-    v.networks.every(network) &&
+    v.networks.every(isNetwork) &&
     Array.isArray(v.volumes) &&
-    v.volumes.every(namedResource)
+    v.volumes.every(isVolume)
   );
 }
 
@@ -140,7 +146,7 @@ function isEvent(v: unknown) {
       return kind === 'container';
     case 'network.created':
       return (
-        kind === 'network' && network(data.network) && data.network.id === id
+        kind === 'network' && isNetwork(data.network) && data.network.id === id
       );
     case 'network.connected':
     case 'network.disconnected':
@@ -149,7 +155,7 @@ function isEvent(v: unknown) {
       return kind === 'network';
     case 'volume.created':
       return (
-        kind === 'volume' && namedResource(data.volume) && data.volume.name === id
+        kind === 'volume' && isVolume(data.volume) && data.volume.name === id
       );
     case 'volume.removed':
       return kind === 'volume';
