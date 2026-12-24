@@ -13,7 +13,7 @@
   <br><em>The service graph shows health and dependencies across the local Docker environment.</em>
 </p>
 
-[Quick start](#instructions) · [GitHub OAuth](#github-oauth-setup) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Original 42 submission](README_Subject.md)
+[Quick start](#instructions) · [GitHub OAuth](#github-oauth-setup) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Docs index](docs/README.md) · [Original 42 submission](README_Subject.md)
 
 ## 📚 Contents
 
@@ -644,6 +644,8 @@ All four developers shared product ownership. We tracked work in GitHub Issues a
 
 <a id="documentation"></a>
 ## 📖 Documentation
+
+[**Browse the documentation**](docs/README.md) or [trace a database failure](docs/README.md#trace-a-database-failure) from a Docker event to a shared incident.
 
 - [Command reference](COMMANDS.md) and [developer onboarding](docs/dev-getting-started.md)
 - [Architecture documents](docs/architecture/) and [decision records](docs/adr/)
