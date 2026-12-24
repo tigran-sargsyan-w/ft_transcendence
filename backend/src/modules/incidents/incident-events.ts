@@ -175,6 +175,25 @@ export function statusHistory(
   return history;
 }
 
+// The query already orders events by sequence. Group once, preserving that
+// order even when events from several incidents are interleaved.
+export function historiesByIncident(
+  events: Pick<StoredEvent, 'incidentId' | 'type' | 'data' | 'createdAt'>[],
+) {
+  const groups = new Map<string, typeof events>();
+
+  for (const event of events) {
+    const group = groups.get(event.incidentId);
+
+    if (group) group.push(event);
+    else groups.set(event.incidentId, [event]);
+  }
+
+  return new Map(
+    Array.from(groups, ([id, group]) => [id, statusHistory(group)] as const),
+  );
+}
+
 // The date of the last change to `resolved`, while the incident is resolved:
 // the history ends on the current status. The incident and its history are
 // read one after the other, so a reopen written in between must not give

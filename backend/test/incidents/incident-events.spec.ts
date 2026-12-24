@@ -1,5 +1,6 @@
 import {
   changedFields,
+  historiesByIncident,
   resolvedAt,
   statusHistory,
   toTimelineEntry,
@@ -198,5 +199,37 @@ describe('statusHistory and resolvedAt', () => {
 
   it('gives null when the incident is not resolved, even if it was once', () => {
     expect(resolvedAt('open', statusHistory(events.slice(0, 5)))).toBeNull();
+  });
+});
+
+describe('historiesByIncident', () => {
+  it('keeps each timeline in query order, even at the same timestamp', () => {
+    const opened = stored('created', { status: 'open' });
+    const resolved = stored('status_changed', {
+      status: { from: 'open', to: 'resolved' },
+    });
+    const reopened = stored('status_changed', {
+      status: { from: 'resolved', to: 'open' },
+    });
+    const histories = historiesByIncident([
+      opened,
+      { ...opened, incidentId: 'incident-2' },
+      resolved,
+      { ...resolved, incidentId: 'incident-2' },
+      reopened,
+    ]);
+
+    expect(histories.get('incident-1')).toEqual(
+      statusHistory([opened, resolved, reopened]),
+    );
+    expect(histories.get('incident-2')).toEqual(statusHistory([opened, resolved]));
+    expect(resolvedAt('open', histories.get('incident-1')!)).toBeNull();
+    expect(resolvedAt('resolved', histories.get('incident-2')!)).toBe(
+      resolved.createdAt.toISOString(),
+    );
+  });
+
+  it('returns an empty map for an empty page', () => {
+    expect(historiesByIncident([]).size).toBe(0);
   });
 });
