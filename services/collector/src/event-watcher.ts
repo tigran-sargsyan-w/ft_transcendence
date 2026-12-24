@@ -1,11 +1,6 @@
-import type {
-  DockerContainerInspect,
-  DockerEvent,
-} from './docker-client.js';
-
+import type { DockerContainerInspect, DockerEvent } from './docker-client.js';
 import { DockerClient } from './docker-client.js';
 import { EventStore } from './event-store.js';
-
 import {
   normalizeContainer,
   normalizeNetwork,
@@ -20,26 +15,17 @@ export class EventWatcher {
 
   async run(): Promise<void> {
     while (true) {
-            try {
-            await this.consumeStream();
+      try {
+        await this.consumeStream();
+        console.warn('Docker event stream closed; resetting stream session');
+      } catch (error) {
+        console.error('Docker event stream failed:', error);
+      }
 
-            console.warn(
-                'Docker event stream closed; resetting stream session',
-            );
-            } catch (error) {
-            console.error(
-                'Docker event stream failed:',
-                error,
-            );
-            }
-
-            this.store.resetStream();
-
-            await new Promise((resolve) =>
-            setTimeout(resolve, 1000),
-            );
-        }
+      this.store.resetStream();
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
+  }
 
   private async consumeStream(): Promise<void> {
     const stream = await this.docker.eventStream();
@@ -107,83 +93,71 @@ export class EventWatcher {
     return new Date(event.time * 1000).toISOString();
   }
 
-  private async handleContainer(
-    event: DockerEvent,
-    ): Promise<void> {
+  private async handleContainer(event: DockerEvent): Promise<void> {
     if (event.Action === 'destroy') {
-        this.store.append({
+      this.store.append({
         occurredAt: this.occurredAt(event),
         type: 'container.destroyed',
         resource: {
-            kind: 'container',
-            id: event.Actor.ID,
+          kind: 'container',
+          id: event.Actor.ID,
         },
         data: {},
-        });
-
-        return;
+      });
+      return;
     }
 
-    const eventType = this.containerEventType(
-        event.Action,
-    );
+    const eventType = this.containerEventType(event.Action);
 
     if (eventType === null) {
-        return;
+      return;
     }
 
-    const inspected = await this.inspectContainer(
-        event.Actor.ID,
-    );
+    const inspected = await this.inspectContainer(event.Actor.ID);
 
+    // A short-lived container can disappear before inspection finishes.
     if (eventType === 'container.died') {
-        const data: Record<string, unknown> = {};
+      const data: Record<string, unknown> = {};
+      const exitCode = Number(event.Actor.Attributes.exitCode);
 
-        const exitCode = Number(
-        event.Actor.Attributes.exitCode,
-        );
-
-        if (Number.isInteger(exitCode)) {
+      if (Number.isInteger(exitCode)) {
         data.exitCode = exitCode;
-        }
+      }
 
-        if (inspected !== null) {
+      if (inspected !== null) {
         data.container = normalizeContainer(inspected);
-        }
+      }
 
-        this.store.append({
+      this.store.append({
         occurredAt: this.occurredAt(event),
         type: eventType,
         resource: {
-            kind: 'container',
-            id: event.Actor.ID,
+          kind: 'container',
+          id: event.Actor.ID,
         },
         data,
-        });
-
-        return;
+      });
+      return;
     }
 
     if (inspected === null) {
-        return;
+      return;
     }
 
     this.store.append({
-        occurredAt: this.occurredAt(event),
-        type: eventType,
-        resource: {
+      occurredAt: this.occurredAt(event),
+      type: eventType,
+      resource: {
         kind: 'container',
         id: event.Actor.ID,
-        },
-        data: {
+      },
+      data: {
         container: normalizeContainer(inspected),
-        },
+      },
     });
   }
 
-  private containerEventType(
-    action: string,
-  ):
+  private containerEventType(action: string):
     | 'container.created'
     | 'container.started'
     | 'container.stopped'
@@ -216,13 +190,9 @@ export class EventWatcher {
     return null;
   }
 
-  private async handleNetwork(
-    event: DockerEvent,
-  ): Promise<void> {
+  private async handleNetwork(event: DockerEvent): Promise<void> {
     if (event.Action === 'create') {
-      const network = await this.docker.inspectNetwork(
-        event.Actor.ID,
-      );
+      const network = await this.docker.inspectNetwork(event.Actor.ID);
 
       this.store.append({
         occurredAt: this.occurredAt(event),
@@ -253,15 +223,11 @@ export class EventWatcher {
       return;
     }
 
-    if (
-      event.Action !== 'connect' &&
-      event.Action !== 'disconnect'
-    ) {
+    if (event.Action !== 'connect' && event.Action !== 'disconnect') {
       return;
     }
 
-    const containerId =
-      event.Actor.Attributes.container;
+    const containerId = event.Actor.Attributes.container;
 
     if (!containerId) {
       return;
@@ -270,9 +236,7 @@ export class EventWatcher {
     this.store.append({
       occurredAt: this.occurredAt(event),
       type:
-        event.Action === 'connect'
-          ? 'network.connected'
-          : 'network.disconnected',
+        event.Action === 'connect' ? 'network.connected' : 'network.disconnected',
       resource: {
         kind: 'network',
         id: event.Actor.ID,
@@ -283,20 +247,15 @@ export class EventWatcher {
     });
   }
 
-  private async handleVolume(
-    event: DockerEvent,
-  ): Promise<void> {
-    const name =
-      event.Actor.ID ||
-      event.Actor.Attributes.name;
+  private async handleVolume(event: DockerEvent): Promise<void> {
+    const name = event.Actor.ID || event.Actor.Attributes.name;
 
     if (!name) {
       return;
     }
 
     if (event.Action === 'create') {
-      const volume =
-        await this.docker.inspectVolume(name);
+      const volume = await this.docker.inspectVolume(name);
 
       this.store.append({
         occurredAt: this.occurredAt(event),

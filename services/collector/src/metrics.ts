@@ -1,12 +1,9 @@
-
 import type { CollectorSnapshot } from './types.js';
 
 const DEMO_PROJECT = 'ft-demo-lab';
 const DEMO_SERVICES = ['db', 'api', 'web', 'worker'] as const;
 
-export function renderDemoLabMetrics(
-  snapshot: CollectorSnapshot,
-): string {
+export function renderDemoLabMetrics(snapshot: CollectorSnapshot): string {
   const present: string[] = [];
   const running: string[] = [];
   const healthy: string[] = [];
@@ -19,34 +16,23 @@ export function renderDemoLabMetrics(
     );
 
     const exists = containers.length > 0;
-    const isRunning = containers.some(
-      (container) => container.state === 'running',
-    );
+    const isRunning = containers.some((container) => container.state === 'running');
     const isHealthy = containers.some(
       (container) =>
-        container.state === 'running' &&
-        container.health === 'healthy',
+        container.state === 'running' && container.health === 'healthy',
     );
 
     const label = `{service="${service}"}`;
 
-    present.push(
-      `ft_demo_service_present${label} ${Number(exists)}`,
-    );
-    running.push(
-      `ft_demo_service_running${label} ${Number(isRunning)}`,
-    );
-    healthy.push(
-      `ft_demo_service_healthy${label} ${Number(isHealthy)}`,
-    );
+    present.push(`ft_demo_service_present${label} ${Number(exists)}`);
+    running.push(`ft_demo_service_running${label} ${Number(isRunning)}`);
+    healthy.push(`ft_demo_service_healthy${label} ${Number(isHealthy)}`);
   }
 
   const labPresent = snapshot.containers.some(
     (container) =>
       container.compose?.project === DEMO_PROJECT &&
-      DEMO_SERVICES.some(
-        (service) => service === container.compose?.service,
-      ),
+      DEMO_SERVICES.some((service) => service === container.compose?.service),
   );
 
   return [

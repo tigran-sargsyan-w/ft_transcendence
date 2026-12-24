@@ -1,17 +1,7 @@
-import {
-  describe,
-  expect,
-  it,
-} from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { EventStore, SequenceExpiredError } from '../src/event-store.js';
 
-import {
-  EventStore,
-  SequenceExpiredError,
-} from '../src/event-store.js';
-
-function appendStartedEvent(
-  store: EventStore,
-): void {
+function appendStartedEvent(store: EventStore): void {
   store.append({
     occurredAt: '2026-09-27T12:00:00.000Z',
     type: 'container.started',
@@ -69,25 +59,15 @@ describe('EventStore', () => {
     appendStartedEvent(store);
     appendStartedEvent(store);
 
-    const result = await store.waitForEvents(
-      0,
-      10,
-    );
+    const result = await store.waitForEvents(0, 10);
 
-    expect(result.streamId).toBe(
-      store.streamId,
-    );
+    expect(result.streamId).toBe(store.streamId);
 
-    expect(
-      result.events.map((event) => event.sequence),
-    ).toEqual([1, 2]);
+    expect(result.events.map((event) => event.sequence)).toEqual([1, 2]);
   });
 
   it('expires sequences outside the buffer', async () => {
-    const store = new EventStore(
-      'env-test',
-      2,
-    );
+    const store = new EventStore('env-test', 2);
 
     appendStartedEvent(store);
     appendStartedEvent(store);
@@ -95,9 +75,7 @@ describe('EventStore', () => {
 
     await expect(
       store.waitForEvents(0, 10),
-    ).rejects.toBeInstanceOf(
-      SequenceExpiredError,
-    );
+    ).rejects.toBeInstanceOf(SequenceExpiredError);
   });
 
   it('rejects a sequence ahead of the current stream', async () => {
@@ -105,32 +83,22 @@ describe('EventStore', () => {
 
     await expect(
       store.waitForEvents(10, 10),
-    ).rejects.toBeInstanceOf(
-      SequenceExpiredError,
-    );
+    ).rejects.toBeInstanceOf(SequenceExpiredError);
   });
 
   it('returns an empty batch after timeout', async () => {
     const store = new EventStore('env-test');
 
-    const result = await store.waitForEvents(
-      0,
-      5,
-    );
+    const result = await store.waitForEvents(0, 5);
 
     expect(result.events).toEqual([]);
-    expect(result.streamId).toBe(
-      store.streamId,
-    );
+    expect(result.streamId).toBe(store.streamId);
   });
 
   it('wakes a long poll when an event arrives', async () => {
     const store = new EventStore('env-test');
 
-    const waiting = store.waitForEvents(
-      0,
-      1000,
-    );
+    const waiting = store.waitForEvents(0, 1000);
 
     appendStartedEvent(store);
 
@@ -145,32 +113,22 @@ describe('EventStore', () => {
 
     appendStartedEvent(store);
 
-    const previousStreamId =
-      store.streamId;
+    const previousStreamId = store.streamId;
 
     store.resetStream();
 
-    expect(store.streamId).not.toBe(
-      previousStreamId,
-    );
+    expect(store.streamId).not.toBe(previousStreamId);
 
-    expect(
-      store.checkpoint().sequence,
-    ).toBe(0);
+    expect(store.checkpoint().sequence).toBe(0);
   });
 
   it('invalidates an active long poll after stream reset', async () => {
     const store = new EventStore('env-test');
 
-    const waiting = store.waitForEvents(
-      0,
-      1000,
-    );
+    const waiting = store.waitForEvents(0, 1000);
 
     store.resetStream();
 
-    await expect(waiting).rejects.toBeInstanceOf(
-      SequenceExpiredError,
-    );
+    await expect(waiting).rejects.toBeInstanceOf(SequenceExpiredError);
   });
 });

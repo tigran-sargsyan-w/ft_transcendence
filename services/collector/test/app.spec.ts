@@ -1,21 +1,11 @@
-import {
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
-
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import {
-  SequenceExpiredError,
-} from '../src/event-store.js';
+import { SequenceExpiredError } from '../src/event-store.js';
 
 function makeDependencies() {
   return {
     docker: {
-      ping: vi.fn(
-        async () => true,
-      ),
+      ping: vi.fn(async () => true),
 
       version: vi.fn(
         async () => ({
@@ -32,8 +22,7 @@ function makeDependencies() {
           schemaVersion: 1,
           streamId: 'stream-1',
           environmentId: 'env-test',
-          capturedAt:
-            '2026-09-27T12:00:00.000Z',
+          capturedAt: '2026-09-27T12:00:00.000Z',
           sequence: 0,
           containers: [],
           networks: [],
@@ -55,23 +44,19 @@ function makeDependencies() {
 
 describe('Collector HTTP API', () => {
   it('returns collector and Docker health', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
     const app = createApp({
       ...deps,
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url: '/api/v1/health',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/health',
+    });
 
-    expect(response.statusCode).toBe(
-      200,
-    );
+    expect(response.statusCode).toBe(200);
 
     expect(response.json()).toEqual({
       data: {
@@ -88,34 +73,26 @@ describe('Collector HTTP API', () => {
   });
 
   it('returns 503 when Docker ping fails', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
-    deps.docker.ping.mockResolvedValue(
-      false,
-    );
+    deps.docker.ping.mockResolvedValue(false);
 
     const app = createApp({
       ...deps,
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url: '/api/v1/health',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/health',
+    });
 
-    expect(response.statusCode).toBe(
-      503,
-    );
+    expect(response.statusCode).toBe(503);
 
     expect(response.json()).toEqual({
       error: {
-        code:
-          'COLLECTOR_DOCKER_UNAVAILABLE',
-        message:
-          'Docker Engine is unavailable',
+        code: 'COLLECTOR_DOCKER_UNAVAILABLE',
+        message: 'Docker Engine is unavailable',
       },
     });
 
@@ -123,13 +100,10 @@ describe('Collector HTTP API', () => {
   });
 
   it('returns 503 when Docker version request fails', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
     deps.docker.version.mockRejectedValue(
-      new Error(
-        'Docker Engine is unavailable',
-      ),
+      new Error('Docker Engine is unavailable'),
     );
 
     const app = createApp({
@@ -137,22 +111,17 @@ describe('Collector HTTP API', () => {
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url: '/api/v1/health',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/health',
+    });
 
-    expect(response.statusCode).toBe(
-      503,
-    );
+    expect(response.statusCode).toBe(503);
 
     expect(response.json()).toEqual({
       error: {
-        code:
-          'COLLECTOR_DOCKER_UNAVAILABLE',
-        message:
-          'Docker Engine is unavailable',
+        code: 'COLLECTOR_DOCKER_UNAVAILABLE',
+        message: 'Docker Engine is unavailable',
       },
     });
 
@@ -160,23 +129,19 @@ describe('Collector HTTP API', () => {
   });
 
   it('returns a snapshot', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
     const app = createApp({
       ...deps,
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url: '/api/v1/snapshot',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/snapshot',
+    });
 
-    expect(response.statusCode).toBe(
-      200,
-    );
+    expect(response.statusCode).toBe(200);
 
     expect(response.json().data).toMatchObject({
       streamId: 'stream-1',
@@ -188,13 +153,10 @@ describe('Collector HTTP API', () => {
   });
 
   it('returns 503 when snapshot collection fails', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
     deps.snapshots.create.mockRejectedValue(
-      new Error(
-        'Docker Engine is unavailable',
-      ),
+      new Error('Docker Engine is unavailable'),
     );
 
     const app = createApp({
@@ -202,19 +164,15 @@ describe('Collector HTTP API', () => {
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url: '/api/v1/snapshot',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/snapshot',
+    });
 
-    expect(response.statusCode).toBe(
-      503,
-    );
+    expect(response.statusCode).toBe(503);
 
     await app.close();
   });
-
 
   it('exposes Prometheus metrics', async () => {
     const deps = makeDependencies();
@@ -257,9 +215,7 @@ describe('Collector HTTP API', () => {
     });
 
     expect(response.statusCode).toBe(503);
-    expect(response.json().error.code).toBe(
-      'COLLECTOR_DOCKER_UNAVAILABLE',
-    );
+    expect(response.json().error.code).toBe('COLLECTOR_DOCKER_UNAVAILABLE');
     expect(response.body).not.toContain('ft_demo_service_healthy');
 
     await app.close();
@@ -274,37 +230,28 @@ describe('Collector HTTP API', () => {
   ])(
     'rejects invalid event cursor: %s',
     async (url) => {
-      const deps =
-        makeDependencies();
+      const deps = makeDependencies();
 
       const app = createApp({
         ...deps,
         logger: false,
       });
 
-      const response =
-        await app.inject({
-          method: 'GET',
-          url,
-        });
+      const response = await app.inject({
+        method: 'GET',
+        url,
+      });
 
-      expect(
-        response.statusCode,
-      ).toBe(400);
+      expect(response.statusCode).toBe(400);
 
-      expect(
-        response.json().error.code,
-      ).toBe(
-        'COLLECTOR_INVALID_REQUEST',
-      );
+      expect(response.json().error.code).toBe('COLLECTOR_INVALID_REQUEST');
 
       await app.close();
     },
   );
 
   it('returns event batches', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
     deps.events.waitForEvents.mockResolvedValue(
       {
@@ -318,16 +265,12 @@ describe('Collector HTTP API', () => {
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url:
-          '/api/v1/events?after=0',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events?after=0',
+    });
 
-    expect(response.statusCode).toBe(
-      200,
-    );
+    expect(response.statusCode).toBe(200);
 
     expect(response.json()).toEqual({
       data: {
@@ -336,45 +279,29 @@ describe('Collector HTTP API', () => {
       },
     });
 
-    expect(
-      deps.events.waitForEvents,
-    ).toHaveBeenCalledWith(
-      0,
-      25_000,
-    );
+    expect(deps.events.waitForEvents).toHaveBeenCalledWith(0, 25_000);
 
     await app.close();
   });
 
   it('returns 409 for an expired event sequence', async () => {
-    const deps =
-      makeDependencies();
+    const deps = makeDependencies();
 
-    deps.events.waitForEvents.mockRejectedValue(
-      new SequenceExpiredError(),
-    );
+    deps.events.waitForEvents.mockRejectedValue(new SequenceExpiredError());
 
     const app = createApp({
       ...deps,
       logger: false,
     });
 
-    const response =
-      await app.inject({
-        method: 'GET',
-        url:
-          '/api/v1/events?after=0',
-      });
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events?after=0',
+    });
 
-    expect(response.statusCode).toBe(
-      409,
-    );
+    expect(response.statusCode).toBe(409);
 
-    expect(
-      response.json().error.code,
-    ).toBe(
-      'COLLECTOR_SEQUENCE_EXPIRED',
-    );
+    expect(response.json().error.code).toBe('COLLECTOR_SEQUENCE_EXPIRED');
 
     await app.close();
   });
