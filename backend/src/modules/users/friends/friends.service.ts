@@ -3,9 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { validationError } from '../../app.setup.js';
-import { PrismaService } from '../../shared/prisma/prisma.service.js';
-import { PresenceService } from '../presence/presence.service.js';
+import { validationError } from '../../../app.setup.js';
+import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { PresenceService } from '../../presence/presence.service.js';
 
 // Keep the email and password hash out of every friendship response.
 const PUBLIC_FRIEND = {

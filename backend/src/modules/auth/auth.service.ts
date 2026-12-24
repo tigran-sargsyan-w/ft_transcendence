@@ -11,10 +11,10 @@ import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { SESSION_TTL_MS } from './session-cookie.js';
-import { TwoFactorChallengeStore } from './two-factor-challenges.js';
-import { readTwoFactorKey } from './two-factor-crypto.js';
-import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from './two-factor-persistence.js';
-import { invalidTwoFactor, safeTwoFactor } from './two-factor-errors.js';
+import { TwoFactorChallengeStore } from './two-factor/two-factor-challenges.js';
+import { readTwoFactorKey } from './two-factor/two-factor-crypto.js';
+import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from './two-factor/two-factor-persistence.js';
+import { invalidTwoFactor, safeTwoFactor } from './two-factor/two-factor-errors.js';
 
 // The user fields safe to send to a client (never the password hash).
 export const PUBLIC_USER = {

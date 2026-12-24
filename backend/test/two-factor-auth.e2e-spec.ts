@@ -12,9 +12,9 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AuthService } from '../src/modules/auth/auth.service.js';
-import { GithubProvider, type GithubConfig } from '../src/modules/auth/github-provider.js';
-import { FLOW_COOKIE } from '../src/modules/auth/oauth-flow.js';
-import { TWO_FACTOR_COOKIE, TWO_FACTOR_MAX_ATTEMPTS } from '../src/modules/auth/two-factor-challenges.js';
+import { GithubProvider, type GithubConfig } from '../src/modules/auth/oauth/github-provider.js';
+import { FLOW_COOKIE } from '../src/modules/auth/oauth/oauth-flow.js';
+import { TWO_FACTOR_COOKIE, TWO_FACTOR_MAX_ATTEMPTS } from '../src/modules/auth/two-factor/two-factor-challenges.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 
 const prefix = '/api/v1/auth';

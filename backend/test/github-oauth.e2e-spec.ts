@@ -4,8 +4,8 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { GithubProvider, oauthUnavailable, type GithubConfig } from '../src/modules/auth/github-provider.js';
-import { FLOW_COOKIE } from '../src/modules/auth/oauth-flow.js';
+import { GithubProvider, oauthUnavailable, type GithubConfig } from '../src/modules/auth/oauth/github-provider.js';
+import { FLOW_COOKIE } from '../src/modules/auth/oauth/oauth-flow.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 
 const email = 'oauth197-e2e@example.test';

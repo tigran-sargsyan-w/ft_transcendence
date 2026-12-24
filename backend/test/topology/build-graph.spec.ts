@@ -1,5 +1,5 @@
-import { buildGraph } from '../../src/modules/topology/build-graph.js';
-import type { Graph } from '../../src/modules/topology/graph.types.js';
+import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
+import type { Graph } from '../../src/modules/topology/graph/graph.types.js';
 import {
   ENVIRONMENT_ID,
   api,

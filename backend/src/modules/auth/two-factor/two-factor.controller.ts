@@ -1,10 +1,10 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { CurrentUser, Public, type AuthenticatedRequest } from './auth.decorators.js';
-import { AuthService, type PublicUser } from './auth.service.js';
+import { CurrentUser, Public, type AuthenticatedRequest } from '../auth.decorators.js';
+import { AuthService, type PublicUser } from '../auth.service.js';
 import { TwoFactorDisableDto, TwoFactorEnableDto, TwoFactorRegenerateDto, TwoFactorSetupDto, TwoFactorVerifyDto } from './dto/two-factor.dto.js';
-import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from './session-cookie.js';
+import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from '../session-cookie.js';
 import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';
 import { invalidTwoFactor } from './two-factor-errors.js';
 import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor-http.js';

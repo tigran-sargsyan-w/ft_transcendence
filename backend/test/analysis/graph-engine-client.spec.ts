@@ -9,7 +9,7 @@ import {
   GraphEngineError,
   HttpGraphEngineClient,
 } from '../../src/modules/analysis/graph-engine-client.js';
-import type { EngineTopology } from '../../src/modules/topology/graph.types.js';
+import type { EngineTopology } from '../../src/modules/topology/graph/graph.types.js';
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
 

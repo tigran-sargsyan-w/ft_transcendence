@@ -1,14 +1,14 @@
 import type {
   ContainerHealth,
   ContainerState,
-} from '../../src/modules/topology/collector.types.js';
-import type { NodeStatus } from '../../src/modules/topology/graph.types.js';
+} from '../../src/modules/topology/collector/collector.types.js';
+import type { NodeStatus } from '../../src/modules/topology/graph/graph.types.js';
 import {
   bestStatus,
   containerStatus,
   edgeId,
   serviceId,
-} from '../../src/modules/topology/mapping.js';
+} from '../../src/modules/topology/graph/mapping.js';
 
 describe('topology ids', () => {
   it('keeps two different projects and services apart', () => {

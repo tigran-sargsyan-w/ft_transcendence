@@ -14,8 +14,8 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { RESULT_KEYS } from '../src/modules/analysis/analyses.js';
 import type { AnalyzeRequest } from '../src/modules/analysis/graph-engine-client.js';
-import { buildGraph } from '../src/modules/topology/build-graph.js';
-import type { TopologySnapshot } from '../src/modules/topology/graph.types.js';
+import { buildGraph } from '../src/modules/topology/graph/build-graph.js';
+import type { TopologySnapshot } from '../src/modules/topology/graph/graph.types.js';
 import {
   type TopologyStatus,
   TopologyService,

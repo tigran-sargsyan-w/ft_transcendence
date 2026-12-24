@@ -2,8 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import * as argon2 from 'argon2';
 import { generate } from 'otplib';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
-import { encryptTotpSecret } from '../src/modules/auth/two-factor-crypto.js';
-import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from '../src/modules/auth/two-factor-persistence.js';
+import { encryptTotpSecret } from '../src/modules/auth/two-factor/two-factor-crypto.js';
+import { consumeRecoveryCode, consumeTotp, lockTwoFactorUser } from '../src/modules/auth/two-factor/two-factor-persistence.js';
 
 // Disposable PostgreSQL E2E only. Fixed test key/secret are public synthetic
 // fixtures; never read the real development Vault key or database credentials.

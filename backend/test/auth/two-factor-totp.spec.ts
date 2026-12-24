@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generate } from 'otplib';
 import { test } from 'vitest';
-import { matchedTotpStep, newTotpEnrollment } from '../../src/modules/auth/two-factor-totp.js';
+import { matchedTotpStep, newTotpEnrollment } from '../../src/modules/auth/two-factor/two-factor-totp.js';
 
 test('enrollment creates unique compatible secrets and a local provisioning URI', () => {
   const a = newTotpEnrollment('synthetic@example.invalid');

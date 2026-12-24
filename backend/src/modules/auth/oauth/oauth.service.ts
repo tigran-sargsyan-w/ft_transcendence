@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../shared/prisma/prisma.service.js';
-import { AuthService, PUBLIC_USER, type PublicUser } from './auth.service.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../shared/prisma/prisma.service.js';
+import { AuthService, PUBLIC_USER, type PublicUser } from '../auth.service.js';
 import { GithubProvider, GITHUB_PROVIDER } from './github-provider.js';
 import type { OAuthFlow } from './oauth-flow.js';
 

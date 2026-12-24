@@ -4,8 +4,8 @@ import {
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { AuthService, type PublicUser } from './auth.service.js';
-import { CurrentUser, Public, type AuthenticatedRequest } from './auth.decorators.js';
+import { AuthService, type PublicUser } from '../auth.service.js';
+import { CurrentUser, Public, type AuthenticatedRequest } from '../auth.decorators.js';
 import { OAuthPasswordDto } from './dto/oauth-password.dto.js';
 import { GithubProvider } from './github-provider.js';
 import {
@@ -13,10 +13,10 @@ import {
   type FlowPurpose, invalidFlow,
 } from './oauth-flow.js';
 import { OAuthService } from './oauth.service.js';
-import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from './session-cookie.js';
+import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from '../session-cookie.js';
 
-import { TWO_FACTOR_COOKIE } from './two-factor-challenges.js';
-import { clearTwoFactorCookie, setTwoFactorCookie } from './two-factor-http.js';
+import { TWO_FACTOR_COOKIE } from '../two-factor/two-factor-challenges.js';
+import { clearTwoFactorCookie, setTwoFactorCookie } from '../two-factor/two-factor-http.js';
 
 @Controller('auth')
 export class OAuthController {

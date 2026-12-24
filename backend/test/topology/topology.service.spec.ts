@@ -4,12 +4,12 @@ import type { MockInstance } from 'vitest';
 import {
   type CollectorClient,
   SequenceExpiredError,
-} from '../../src/modules/topology/collector-client.js';
-import { buildGraph } from '../../src/modules/topology/build-graph.js';
+} from '../../src/modules/topology/collector/collector-client.js';
+import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
 import type {
   CollectorSnapshot,
   EventBatch,
-} from '../../src/modules/topology/collector.types.js';
+} from '../../src/modules/topology/collector/collector.types.js';
 import {
   type TopologyChange,
   TopologyService,

@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import {
   HttpCollectorClient,
   SequenceExpiredError,
-} from '../../src/modules/topology/collector-client.js';
+} from '../../src/modules/topology/collector/collector-client.js';
 import { eventsUp, snapshotAfterUp, STREAM_ID } from './fixtures.js';
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;

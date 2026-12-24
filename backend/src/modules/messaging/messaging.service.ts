@@ -7,7 +7,7 @@ import { isUUID } from 'class-validator';
 import { validationError } from '../../app.setup.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
-import { friendPair } from '../users/friends.service.js';
+import { friendPair } from '../users/friends/friends.service.js';
 import type { MessagePageDto, SendMessageDto } from './dto/message.dto.js';
 import { MessagingEvents, type DirectMessageView } from './messaging-events.js';
 

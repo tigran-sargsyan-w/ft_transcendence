@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { buildGraph } from './build-graph.js';
+import { buildGraph } from './graph/build-graph.js';
 import type {
   CollectorContainer,
   CollectorEvent,
   CollectorSnapshot,
   EventBatch,
-} from './collector.types.js';
-import { diffGraph } from './diff-graph.js';
-import type { Graph, TopologyDelta, TopologySnapshot } from './graph.types.js';
+} from './collector/collector.types.js';
+import { diffGraph } from './graph/diff-graph.js';
+import type { Graph, TopologyDelta, TopologySnapshot } from './graph/graph.types.js';
 import {
   type ResyncReason,
   type StreamCursor,
   planBatch,
-} from './stream-cursor.js';
+} from './collector/stream-cursor.js';
 
 export type BatchResult =
   | { status: 'applied'; delta: TopologyDelta | null }

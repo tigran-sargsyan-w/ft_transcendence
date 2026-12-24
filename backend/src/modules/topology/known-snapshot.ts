@@ -1,5 +1,5 @@
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import type { TopologySnapshot } from './graph.types.js';
+import type { TopologySnapshot } from './graph/graph.types.js';
 
 // The topology of `environmentId` (the one the server follows when absent),
 // or the error a client gets when there is none. The realtime gateway and the

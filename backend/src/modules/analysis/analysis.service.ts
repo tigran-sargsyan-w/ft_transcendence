@@ -7,8 +7,8 @@ import { validationError } from '../../app.setup.js';
 import {
   toEngineTopology,
   topologyRevisionOf,
-} from '../topology/engine-topology.js';
-import type { TopologySnapshot } from '../topology/graph.types.js';
+} from '../topology/graph/engine-topology.js';
+import type { TopologySnapshot } from '../topology/graph/graph.types.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
 import {
   errorMessage,

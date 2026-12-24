@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { FLOW_LIMIT, FLOW_TTL_MS, OAuthFlowStore } from '../../src/modules/auth/oauth-flow.js';
+import { FLOW_LIMIT, FLOW_TTL_MS, OAuthFlowStore } from '../../src/modules/auth/oauth/oauth-flow.js';
 
 describe('OAuth browser-bound flow state', () => {
   afterEach(() => vi.useRealTimers());

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { HttpCollectorClient } from './collector-client.js';
+import { HttpCollectorClient } from './collector/collector-client.js';
 import { TopologyService } from './topology.service.js';
 
 @Module({

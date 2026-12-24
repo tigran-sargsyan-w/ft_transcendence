@@ -1,7 +1,7 @@
 import type {
   Graph,
   TopologyOperation,
-} from '../../src/modules/topology/graph.types.js';
+} from '../../src/modules/topology/graph/graph.types.js';
 
 const byId = (a: { id: string }, b: { id: string }) =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : 0;

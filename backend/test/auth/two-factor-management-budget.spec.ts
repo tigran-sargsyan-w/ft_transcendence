@@ -1,4 +1,4 @@
-import { TwoFactorChallengeStore, TWO_FACTOR_TTL_MS, TWO_FACTOR_MAX_ATTEMPTS } from '../../src/modules/auth/two-factor-challenges.js';
+import { TwoFactorChallengeStore, TWO_FACTOR_TTL_MS, TWO_FACTOR_MAX_ATTEMPTS } from '../../src/modules/auth/two-factor/two-factor-challenges.js';
 
 it('bounds settings operations per account across repeated setup or credential changes', () => {
   let now = 0;

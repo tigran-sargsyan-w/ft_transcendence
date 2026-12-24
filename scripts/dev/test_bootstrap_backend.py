@@ -179,6 +179,13 @@ class BackendTests(unittest.TestCase):
         with self.assertRaises(backend.BackendBootstrapError):
             backend.verify_identity(item)
 
+    def test_health_probes_use_the_compiled_two_factor_module(self):
+        module = "modules/auth/two-factor/two-factor-crypto"
+        self.assertTrue((backend.pg.ROOT / "backend/src" / (module + ".ts")).is_file())
+        compiled = f"./dist/{module}.js"
+        self.assertIn(compiled, backend.HTTP_HEALTH_PROBE)
+        self.assertIn(compiled, backend.pg.COMPOSE_FILE.read_text(encoding="utf-8"))
+
     def test_http_probe_does_not_print_body(self):
         self.assertNotIn("console.log", backend.HTTP_HEALTH_PROBE)
         self.assertIn("/api/v1/health", backend.HTTP_HEALTH_PROBE)

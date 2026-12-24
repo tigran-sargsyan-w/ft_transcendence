@@ -1,4 +1,4 @@
-import type { EngineTopology } from '../topology/graph.types.js';
+import type { EngineTopology } from '../topology/graph/graph.types.js';
 
 // What Nest sends to the Graph Engine (docs/architecture/graph-contract.md).
 export type AnalyzeRequest = {

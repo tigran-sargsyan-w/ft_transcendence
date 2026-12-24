@@ -30,7 +30,7 @@ import {
   type IncidentChange,
   IncidentsService,
 } from '../incidents/incidents.service.js';
-import type { TopologySnapshot } from '../topology/graph.types.js';
+import type { TopologySnapshot } from '../topology/graph/graph.types.js';
 import { knownSnapshot } from '../topology/known-snapshot.js';
 import {
   type TopologyChange,

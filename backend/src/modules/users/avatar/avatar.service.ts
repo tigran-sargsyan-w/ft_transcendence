@@ -5,9 +5,9 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import sharp from 'sharp';
-import { validationError } from '../../app.setup.js';
-import { PUBLIC_USER } from '../auth/auth.service.js';
-import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { validationError } from '../../../app.setup.js';
+import { PUBLIC_USER } from '../../auth/auth.service.js';
+import { PrismaService } from '../../../shared/prisma/prisma.service.js';
 
 // Bound memory use before image decoding. A decoded 4096x4096 RGBA image
 // occupies about 64 MiB; the output is capped at 1024x1024 and 2 MiB.

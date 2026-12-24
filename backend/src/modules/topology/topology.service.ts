@@ -7,8 +7,8 @@ import { type Observable, Subject } from 'rxjs';
 import {
   type CollectorClient,
   SequenceExpiredError,
-} from './collector-client.js';
-import type { TopologyDelta, TopologySnapshot } from './graph.types.js';
+} from './collector/collector-client.js';
+import type { TopologyDelta, TopologySnapshot } from './graph/graph.types.js';
 import { TopologyState } from './topology-state.js';
 
 // What the realtime gateway (T07) relays to the clients of an environment.

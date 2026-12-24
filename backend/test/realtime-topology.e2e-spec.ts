@@ -8,15 +8,15 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { RealtimeGateway } from '../src/modules/realtime/realtime.gateway.js';
-import { buildGraph } from '../src/modules/topology/build-graph.js';
-import type { CollectorClient } from '../src/modules/topology/collector-client.js';
-import type { EventBatch } from '../src/modules/topology/collector.types.js';
+import { buildGraph } from '../src/modules/topology/graph/build-graph.js';
+import type { CollectorClient } from '../src/modules/topology/collector/collector-client.js';
+import type { EventBatch } from '../src/modules/topology/collector/collector.types.js';
 import type {
   GraphEdge,
   GraphNode,
   TopologyDelta,
   TopologySnapshot,
-} from '../src/modules/topology/graph.types.js';
+} from '../src/modules/topology/graph/graph.types.js';
 import {
   type TopologyChange,
   TopologyService,
