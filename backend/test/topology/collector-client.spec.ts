@@ -9,7 +9,7 @@ import {
   HttpCollectorClient,
   SequenceExpiredError,
 } from '../../src/modules/topology/collector/collector-client.js';
-import { eventsUp, snapshotAfterUp, STREAM_ID } from './fixtures.js';
+import { api, eventsUp, snapshotAfterUp, STREAM_ID } from './fixtures.js';
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void;
 
@@ -126,6 +126,56 @@ describe('HttpCollectorClient', () => {
 
     handler = (_request, response) => reply(response, 200, { nothing: true });
     await expect(client.snapshot(signal)).rejects.toThrow('HTTP 200');
+  });
+
+  it.each([
+    ['unsupported version', { schemaVersion: 2 }],
+    ['fractional checkpoint', { sequence: 0.5 }],
+    ['negative checkpoint', { sequence: -1 }],
+    ['invalid timestamp', { capturedAt: 'yesterday' }],
+    ['missing networks', { networks: undefined }],
+    ['invalid volume', { volumes: [null] }],
+    ['invalid dependency', { containers: [{ ...api(), compose: { dependsOn: [0] } }] }],
+    ['invalid binding', { containers: [{ ...api(), ports: [null] }] }],
+    ['invalid mount', { containers: [{ ...api(), mounts: [{}] }] }],
+    ['invalid state', { containers: [{ ...api(), state: 'bad' }] }],
+  ])('refuses a snapshot with %s', async (_label, change) => {
+    handler = (_request, response) =>
+      reply(response, 200, { data: { ...snapshotAfterUp, ...change } });
+
+    await expect(new HttpCollectorClient(baseUrl).snapshot(signal))
+      .rejects.toThrow('malformed snapshot');
+  });
+
+  it.each([
+    ['zero sequence', { sequence: 0 }],
+    ['unsafe sequence', { sequence: Number.MAX_SAFE_INTEGER + 1 }],
+    ['missing container', { data: {} }],
+    ['wrong container', { data: { container: api() } }],
+    ['invalid resource', { resource: null }],
+    ['invalid payload', { data: [] }],
+  ])('rejects the whole batch when one event has %s', async (_label, change) => {
+    const events = [eventsUp[0], eventsUp[1], { ...eventsUp[2], ...change }];
+
+    handler = (_request, response) =>
+      reply(response, 200, { data: { streamId: STREAM_ID, events } });
+
+    await expect(new HttpCollectorClient(baseUrl).events(0, signal))
+      .rejects.toThrow('malformed batch');
+  });
+
+  it('accepts a vanished container and a future event type', async () => {
+    const data = {
+      streamId: STREAM_ID,
+      events: [
+        { ...eventsUp[2], type: 'container.died', data: { exitCode: 1 } },
+        { ...eventsUp[3], type: 'container.future', data: {} },
+      ],
+    };
+
+    handler = (_request, response) => reply(response, 200, { data });
+
+    expect(await new HttpCollectorClient(baseUrl).events(2, signal)).toEqual(data);
   });
 
   it('fails when the collector cannot be reached', async () => {

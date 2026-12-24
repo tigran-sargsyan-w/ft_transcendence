@@ -1,3 +1,5 @@
+import { isRecord } from '../../../shared/validation/response-guards.js';
+import { isBatch, isSnapshot } from './collector-validation.js';
 import type { CollectorSnapshot, EventBatch } from './collector.types.js';
 
 // The collector no longer holds the sequence asked for: its buffer moved on,
@@ -9,28 +11,6 @@ export interface CollectorClient {
   snapshot(signal: AbortSignal): Promise<CollectorSnapshot>;
   // A long poll: waits for news, then answers with the events after `after`.
   events(after: number, signal: AbortSignal): Promise<EventBatch>;
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-function isSnapshot(data: unknown): data is CollectorSnapshot {
-  return (
-    isObject(data) &&
-    typeof data.streamId === 'string' &&
-    typeof data.environmentId === 'string' &&
-    typeof data.capturedAt === 'string' &&
-    typeof data.sequence === 'number' &&
-    Array.isArray(data.containers)
-  );
-}
-
-function isBatch(data: unknown): data is EventBatch {
-  return (
-    isObject(data) &&
-    typeof data.streamId === 'string' &&
-    Array.isArray(data.events)
-  );
 }
 
 export class HttpCollectorClient implements CollectorClient {
@@ -79,14 +59,14 @@ export class HttpCollectorClient implements CollectorClient {
 
     if (
       response.status === 409 &&
-      isObject(body) &&
-      isObject(body.error) &&
+      isRecord(body) &&
+      isRecord(body.error) &&
       body.error.code === 'COLLECTOR_SEQUENCE_EXPIRED'
     ) {
       throw new SequenceExpiredError();
     }
 
-    if (!response.ok || !isObject(body) || body.data === undefined) {
+    if (!response.ok || !isRecord(body) || body.data === undefined) {
       throw new Error(`The collector answered HTTP ${response.status}`);
     }
 
