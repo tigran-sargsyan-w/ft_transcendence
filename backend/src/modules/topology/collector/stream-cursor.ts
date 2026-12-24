@@ -5,7 +5,11 @@ import type { CollectorEvent, EventBatch } from './collector.types.js';
 // sequence alone says nothing: it only means something within its stream.
 export type StreamCursor = { streamId: string; sequence: number };
 
-export type ResyncReason = 'no_snapshot' | 'stream_changed' | 'sequence_gap';
+export type ResyncReason =
+  | 'no_snapshot'
+  | 'stream_changed'
+  | 'environment_changed'
+  | 'sequence_gap';
 
 export type BatchPlan =
   | { action: 'apply'; events: CollectorEvent[] }

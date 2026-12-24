@@ -6,6 +6,7 @@ import type {
   CollectorSnapshot,
   EventBatch,
 } from './collector/collector.types.js';
+import { isContainer } from './collector/collector-validation.js';
 import { diffGraph } from './graph/diff-graph.js';
 import type { Graph, TopologyDelta, TopologySnapshot } from './graph/graph.types.js';
 import {
@@ -17,19 +18,6 @@ import {
 export type BatchResult =
   | { status: 'applied'; delta: TopologyDelta | null }
   | { status: 'resync'; reason: ResyncReason };
-
-// An event object is only trusted when it names its container.
-function readContainer(data: Record<string, unknown>) {
-  const { container } = data;
-
-  if (typeof container !== 'object' || container === null) {
-    return null;
-  }
-
-  return typeof (container as { id?: unknown }).id === 'string'
-    ? (container as CollectorContainer)
-    : null;
-}
 
 // The live topology of one environment, in memory, with no dependency on
 // Nest. It keeps the containers the collector reports and derives the graph
@@ -110,24 +98,32 @@ export class TopologyState {
       return { status: 'resync', reason: plan.reason };
     }
 
-    for (const event of plan.events) {
-      this.apply(event);
-    }
-
     const last = plan.events.at(-1);
 
-    if (last) {
-      this.position = { streamId: last.streamId, sequence: last.sequence };
+    if (!last) return { status: 'applied', delta: null };
 
-      if (last.occurredAt > this.updatedAt) {
-        this.updatedAt = last.occurredAt;
+    // Stage changes in a shallow copy. Events replace whole containers.
+    // The active graph and cursor must stay together if either step throws.
+    const containers = new Map(this.containers);
+
+    for (const event of plan.events) {
+      if (event.environmentId !== this.environmentId) {
+        return { status: 'resync', reason: 'environment_changed' };
       }
+
+      this.apply(containers, event);
     }
 
-    const next = buildGraph(this.environmentId, this.containers.values());
+    const next = buildGraph(this.environmentId, containers.values());
     const operations = diffGraph(this.graph, next);
 
+    this.containers = containers;
     this.graph = next;
+    this.position = { streamId: last.streamId, sequence: last.sequence };
+
+    if (last.occurredAt > this.updatedAt) {
+      this.updatedAt = last.occurredAt;
+    }
 
     if (operations.length === 0) {
       return { status: 'applied', delta: null };
@@ -148,7 +144,10 @@ export class TopologyState {
     };
   }
 
-  private apply(event: CollectorEvent) {
+  private apply(
+    containers: Map<string, CollectorContainer>,
+    event: CollectorEvent,
+  ) {
     switch (event.type) {
       case 'container.created':
       case 'container.started':
@@ -158,17 +157,17 @@ export class TopologyState {
         // The collector inspects the container after each of these events.
         // `container.died` can arrive without it (the container vanished
         // first): the last known state is kept, never read as "down".
-        const container = readContainer(event.data);
+        const { container } = event.data;
 
-        if (container) {
-          this.containers.set(container.id, container);
+        if (isContainer(container) && container.id === event.resource.id) {
+          containers.set(container.id, container);
         }
 
         break;
       }
 
       case 'container.destroyed':
-        this.containers.delete(event.resource.id);
+        containers.delete(event.resource.id);
         break;
 
       default:
