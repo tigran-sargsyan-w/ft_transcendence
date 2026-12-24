@@ -12,7 +12,6 @@ import { EMPTY } from 'rxjs';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { RESULT_KEYS } from '../src/modules/analysis/analyses.js';
 import type { AnalyzeRequest } from '../src/modules/analysis/graph-engine-client.js';
 import { buildGraph } from '../src/modules/topology/graph/build-graph.js';
 import type { TopologySnapshot } from '../src/modules/topology/graph/graph.types.js';
@@ -21,6 +20,7 @@ import {
   TopologyService,
 } from '../src/modules/topology/topology.service.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
+import { resultsFor } from './analysis/fixtures.js';
 import { ENVIRONMENT_ID, api, db, web } from './topology/fixtures.js';
 
 const email = 'analysis-e2e@example.com';
@@ -53,7 +53,8 @@ describe('POST /environments/:environmentId/analyses (e2e)', () => {
 
   // The engine, as the contract describes it: it echoes the revision it is sent.
   const answer: Handler = (_request, response) => {
-    const { topology, analyses } = received[received.length - 1].body;
+    const sent = received[received.length - 1].body;
+    const { topology } = sent;
 
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(
@@ -63,13 +64,7 @@ describe('POST /environments/:environmentId/analyses (e2e)', () => {
           environmentId: topology.environmentId,
           topologyRevision: topology.topologyRevision,
           analyzedAt: '2026-11-02T10:00:01Z',
-          // A result for each analysis that was asked for, as the engine does.
-          results: Object.fromEntries(
-            analyses.map((id) => [
-              RESULT_KEYS[id as keyof typeof RESULT_KEYS],
-              { analysis: id },
-            ]),
-          ),
+          results: resultsFor(sent),
         },
       }),
     );
@@ -175,8 +170,13 @@ describe('POST /environments/:environmentId/analyses (e2e)', () => {
         analyzedAt: '2026-11-02T10:00:01Z',
         freshness: 'current',
         results: {
-          blastRadius: { analysis: 'blast_radius' },
-          criticalNodes: { analysis: 'critical_nodes' },
+          blastRadius: {
+            seedNodeIds: ['svc:demo:db'],
+            affectedNodeIds: ['svc:demo:db'],
+            affectedEdgeIds: [],
+            depthByNodeId: { 'svc:demo:db': 0 },
+          },
+          criticalNodes: { nodes: [] },
         },
       },
     });
@@ -211,7 +211,10 @@ describe('POST /environments/:environmentId/analyses (e2e)', () => {
     expect(response.body.data.topologyRevision).toBe('epoch-a:4');
   });
 
-  it('refuses an answer of the engine without the result that was asked for', async () => {
+  it.each([
+    ['missing', {}],
+    ['malformed', { criticalNodes: { nodes: [null] } }],
+  ])('refuses a %s engine result', async (_label, results) => {
     handler = (_request, response) => {
       const { topology } = received[received.length - 1].body;
 
@@ -223,7 +226,7 @@ describe('POST /environments/:environmentId/analyses (e2e)', () => {
             environmentId: topology.environmentId,
             topologyRevision: topology.topologyRevision,
             analyzedAt: '2026-11-02T10:00:01Z',
-            results: {},
+            results,
           },
         }),
       );

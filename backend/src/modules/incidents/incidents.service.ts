@@ -20,6 +20,7 @@ import type {
 import type { UpdateIncidentDto } from './dto/update-incident.dto.js';
 import {
   changedFields,
+  historiesByIncident,
   resolvedAt,
   statusHistory,
   toTimelineEntry,
@@ -92,12 +93,7 @@ async function statusHistories(db: Db, incidentIds: string[]) {
     select: { incidentId: true, type: true, data: true, createdAt: true },
   });
 
-  return new Map(
-    incidentIds.map((id) => [
-      id,
-      statusHistory(events.filter((event) => event.incidentId === id)),
-    ]),
-  );
+  return historiesByIncident(events);
 }
 
 async function viewIncident(db: Db, id: string) {

@@ -1,4 +1,5 @@
 import { buildGraph } from '../../src/modules/topology/graph/build-graph.js';
+import * as graphDiff from '../../src/modules/topology/graph/diff-graph.js';
 import type { CollectorEvent } from '../../src/modules/topology/collector/collector.types.js';
 import type { TopologySnapshot } from '../../src/modules/topology/graph/graph.types.js';
 import {
@@ -208,6 +209,50 @@ describe('TopologyState', () => {
 
       expect(late.snapshot()!.capturedAt).toBe(snapshotAfterUp.capturedAt);
     });
+  });
+
+  it('discards staged changes if graph comparison fails', () => {
+    const state = stateAfterUp();
+    const before = state.snapshot();
+    const cursor = state.cursor;
+    const crash = batch(...eventsCrashAndRecreate.slice(0, 2));
+    const diff = vi.spyOn(graphDiff, 'diffGraph').mockImplementationOnce(() => {
+      throw new Error('comparison failed');
+    });
+
+    try {
+      expect(() => state.applyBatch(crash))
+        .toThrow('comparison failed');
+    } finally {
+      diff.mockRestore();
+    }
+
+    expect(state.snapshot()).toEqual(before);
+    expect(state.cursor).toEqual(cursor);
+    // Rebuild from the retained containers with a network-only event.
+    expect(applied(state.applyBatch(batch(eventsCrashAndRecreate[0])))).toBeNull();
+    expect(state.snapshot()!.nodes).toEqual(before!.nodes);
+    expect(applied(state.applyBatch(crash))).toMatchObject({
+      baseRevision: 1,
+      revision: 2,
+    });
+    state.applyBatch(batch(...eventsCrashAndRecreate));
+    expect(graphOf(state.snapshot()!)).toEqual(expectedAfterRecreate);
+  });
+
+  it('resyncs without applying a batch that crosses environments', () => {
+    const state = stateAfterUp();
+    const before = state.snapshot();
+    const result = state.applyBatch(batch(
+      eventsCrashAndRecreate[0],
+      eventsCrashAndRecreate[1],
+      { ...eventsCrashAndRecreate[2], environmentId: 'other' },
+    ));
+
+    expect(result).toEqual({ status: 'resync', reason: 'environment_changed' });
+    expect(state.cursor).toEqual({ streamId: STREAM_ID, sequence: 12 });
+    expect(state.snapshot()).toEqual(before);
+    expect(applied(state.applyBatch(batch(eventsCrashAndRecreate[0])))).toBeNull();
   });
 
   describe('the crash and the recreation of a container', () => {
