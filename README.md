@@ -1,5 +1,7 @@
 # Transcendence – Infrastructure Intelligence Platform (IIP)
 
+![One outage. What’s affected? A metro map shows how a database outage can affect the API and web service.](docs/assets/metro.webp)
+
 ✅ **Status**: Completed  
 🏫 **School**: 42 Lyon · Final Common Core project  
 🏅 **Score**: 125/100  
