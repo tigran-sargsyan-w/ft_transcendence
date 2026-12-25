@@ -1,44 +1,106 @@
-# ft_transcendence – Infrastructure Intelligence Platform
+# ft_transcendence
 
-✅ **Status**: Completed  
-🏫 **School**: 42 Lyon · Final Common Core project  
-🏅 **Score**: 125/100  
-👥 **Team**: 4 developers · December 2026  
-🧰 **Stack**: TypeScript · React · NestJS · Socket.IO · Python · PostgreSQL · Docker
+![Status: completed](https://img.shields.io/badge/status-completed-238636)
+![42 Lyon](https://img.shields.io/badge/42-Lyon-161b22)
+![Score: 125/100](https://img.shields.io/badge/score-125%2F100-0969da)
+[![Team: 4 developers](https://img.shields.io/badge/team-4%20developers-545d68)](#team)
+[![Unified CI on main](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/workflows/unified-ci.yml/badge.svg?branch=main&event=push)](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/workflows/unified-ci.yml)
 
-> When a database goes down, which services should you check first? IIP maps a running Docker environment, follows changes in real time and gives the team a shared room to investigate the incident.
+**Infrastructure Intelligence Platform (IIP)** maps Docker services in real time, shows which ones depend on each other and gives the team a shared room to manage incidents.
+
+> **When a database goes down, which services should you check first?**
+>
+> In the [Demo Lab](#demo-lab), a database outage can turn all three services red. The graph shows how the failure reaches each one.
 
 <p align="center">
   <a href="docs/demo/01-topology.png"><img src="docs/demo/01-topology.png" alt="The service graph shows health and dependencies across the local Docker environment." width="1000"></a>
   <br><em>The service graph shows health and dependencies across the local Docker environment.</em>
 </p>
 
-[Quick start](#instructions) · [GitHub OAuth](#github-oauth-setup) · [Run the demo](#demo-lab) · [Operator tools](#operator-tools) · [Team](#team) · [Docs index](docs/README.md) · [Original 42 submission](README_Subject.md)
+[Run the demo](#demo-lab) · [Architecture](#architecture) · [Quick start](#instructions) · [Team](#team) · [Documentation](docs/README.md) · [Original 42 submission](README_Subject.md)
 
-## 📚 Contents
+<a id="highlights"></a>
+## Engineering highlights
 
-| Explore the product | Understand the system | Run it locally |
-| --- | --- | --- |
-| [Overview](#overview) | [Architecture](#architecture) | [Getting started](#instructions) |
-| [Platform tour](#showcase) | [Technology stack](#stack) | [Demo Lab](#demo-lab) |
-| [Graph analysis](#analysis) | [Discovery and live updates](#discovery) | [Vault UI and Prisma Studio](#operator-tools) |
-| [Incident Room](#incidents) | [Security](#security) | [Monitoring](#monitoring) |
-| [Profiles and messaging](#people) | [Engineering lessons](#lessons) | [Testing and CI](#testing) |
+| Feature | What you can verify |
+| --- | --- |
+| [Live discovery](#discovery) | Recreate a container and watch the service keep its identity as Docker assigns a new container ID. |
+| [Impact analysis](#analysis) | Select `db` to find `api` one hop away and `web` two hops away. Compare that prediction with live health checks. |
+| [Incident response](#incidents) | Assign a commander, record the suspected origin and follow the team's decisions in a shared timeline. |
+| [Monitoring](#monitoring) | Compare a Docker health change with the time a Prometheus alert fires and clears in Grafana. |
+| [Security](#security) | Follow Docker reads through a restricted proxy and credentials from Vault Agents to the services that need them. |
+| [Operations](#operator-tools) | Start and stop local HTTPS access to Vault UI and Prisma Studio independently. |
+| [Testing](#testing) | [2,400+ automated tests across 26 suites](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/runs/51688415244) in a single run on `main`. |
 
-[Repository layout](#layout) · [Team and contributions](#team) · [Documentation](#documentation)
+<details>
+<summary>Contents</summary>
+
+- **Product** · [Overview](#overview) · [Platform tour](#showcase) · [Graph analysis](#analysis) · [Incident Room](#incidents) · [Profiles and messaging](#people)
+- **Engineering** · [Architecture](#architecture) · [Stack](#stack) · [Team](#team) · [Discovery](#discovery) · [Security](#security) · [Lessons](#lessons)
+- **Run locally** · [Getting started](#instructions) · [GitHub OAuth](#github-oauth-setup) · [Demo Lab](#demo-lab) · [Operator tools](#operator-tools) · [Monitoring](#monitoring)
+- **Reference** · [Testing and CI](#testing) · [Repository layout](#layout) · [Documentation](#documentation)
+
+</details>
 
 <a id="overview"></a>
 ## 📝 Overview
 
-The Demo Lab runs three small services. The web service depends on the API, and the API depends on the database. A single failure in `db` can turn all three health checks red. Three red indicators alone cannot tell an operator where to start.
+The [Demo Lab](#demo-lab) runs three disposable HTTP services on a separate network. The web service depends on the API, which depends on a mock database. All three share **one Docker Engine** with IIP. You can fail the mock database without touching the application's PostgreSQL instance.
 
-IIP brings three kinds of evidence together.
+The graph answers two different questions. **What is unhealthy right now?** The Collector reports what Docker has observed. **What could this failure affect?** The Graph Engine follows dependencies, even while downstream checks are still green. An operator decides when to open an incident and when to resolve it.
 
-- **Observed health.** The Collector reads Docker state. The dashboard and topology show which services have actually changed state.
-- **Potential impact.** The Graph Engine follows dependencies from a selected node. Starting at `db`, it finds `api` and then `web`, even before their health checks fail.
-- **Team decisions.** An operator opens an incident, records the suspected origin and assigns a commander. The team adds notes and tracks the response through resolution.
+[Trace a database failure from Docker to the Incident Room](docs/README.md#trace-a-database-failure)
 
-The graph includes the application and the disposable lab on **one Docker Engine**. The lab runs on a separate network. It gives operators a way to reproduce the failure without touching the application database.
+<a id="architecture"></a>
+## 🏗️ Architecture
+
+The browser uses one HTTPS origin. Nginx routes application traffic to NestJS and dashboard requests under `/grafana/` to Grafana. NestJS keeps the live graph in memory, sends a snapshot to the stateless Graph Engine for each analysis and stores incident history in PostgreSQL.
+
+```mermaid
+flowchart TD
+    UI["Browser · React"] <-->|HTTPS and Socket.IO| Edge["Nginx · ModSecurity"]
+    Edge <--> API["NestJS API and realtime gateway"]
+    Edge --> Grafana["Grafana"]
+    Vault["HashiCorp Vault via agents"] -.->|Secrets| API
+    Vault -.->|Secrets| Grafana
+    API -->|Prisma| DB["PostgreSQL"]
+    API -->|Snapshot| Engine["Python Graph Engine"]
+    API -->|Snapshots and events| Collector["Docker Collector"]
+    Grafana -->|Queries| Prom["Prometheus"]
+    Prom -->|Scrapes metrics| Collector
+    Collector -->|Restricted reads| Proxy["Docker socket proxy"]
+    Proxy --> Host["Local Docker Engine"]
+```
+
+The Collector reads Docker through a restricted proxy. Prometheus scrapes the Collector independently of the browser's live connection. [Vault Agents](docs/architecture/vault-secret-delivery.md) deliver credentials to the backend and Grafana.
+
+<a id="stack"></a>
+## 🧰 Technology stack
+
+| Layer | Tools | Responsibility |
+| --- | --- | --- |
+| Browser | React 19, TypeScript, Vite, Tailwind CSS, React Flow | Interactive graph, dashboard, incident rooms and user workflows |
+| Application | NestJS, Socket.IO | HTTP API, authenticated connections, event streams and topology state |
+| Discovery | TypeScript Collector, Docker Engine API | Normalized container snapshots and lifecycle events |
+| Analysis | Python, FastAPI, NetworkX | Dependency traversal, path scoring and criticality ranking |
+| Persistence | PostgreSQL, Prisma | Accounts, sessions, friendships, messages, incidents and their timelines |
+| Edge and secrets | Nginx, ModSecurity, OWASP CRS, HashiCorp Vault | HTTPS routing, request filtering and scoped secret delivery |
+| Monitoring | Prometheus, Grafana | Time series, alert rules and two provisioned dashboards |
+| Development | Docker Compose, GNU Make, Python, GitHub Actions | Provisioning, recovery, isolated regression suites and CI |
+
+<a id="team"></a>
+## 🤝 Team and contributions
+
+We completed IIP in **December 2026** as our final Common Core project at **42 Lyon**. All four developers shared product ownership, tracked work in GitHub Issues and Projects and reviewed changes through pull requests.
+
+| Developer | Role | Main contributions |
+| --- | --- | --- |
+| [**Tigran**](https://github.com/tigran-sargsyan-w) · `tsargsya` | Technical Lead, Architect and Project Manager | Cross-team integration, Docker Collector, deployment and recovery, Vault, WAF, monitoring, CI, Demo Lab, GitHub OAuth, 2FA, user features and messaging |
+| [**Nathan**](https://github.com/nagaudey) · `nagaudey` | Backend Lead | NestJS architecture, authentication and sessions, live topology, analysis gateway, incident lifecycle and user services |
+| [**Camille**](https://github.com/cafabre) · `cafabre` | Graph Engine Lead | Graph model and algorithms, analysis contracts, initial visualization and integration of analysis results |
+| [**Pierre-Antoine**](https://github.com/System71) · `prigaudi` | Frontend Lead | React architecture, design system, dashboard, topology, analysis and incident interfaces |
+
+[Responsibility matrix](docs/team/responsibility-matrix.md) · [Detailed contributions](README_Subject.md#individual-contributions)
 
 <a id="showcase"></a>
 ## 🖥️ Platform tour
@@ -190,36 +252,6 @@ make demo-seed-status
 
 </details>
 
-<a id="architecture"></a>
-## 🏗️ Architecture
-
-```mermaid
-flowchart TD
-    UI["React dashboard"] <-->|HTTPS and Socket.IO| Edge["Nginx and ModSecurity"]
-    Edge <--> API["NestJS API and realtime gateway"]
-    API -->|Sessions and incidents| DB["PostgreSQL via Prisma"]
-    API -->|Snapshot for analysis| Engine["Python Graph Engine"]
-    API -->|Snapshot and event requests| Collector["Docker Collector"]
-    Collector -->|Restricted reads| Proxy["Docker socket proxy"]
-    Proxy --> Host["Local Docker Engine"]
-```
-
-The browser connects to one HTTPS origin. Nginx routes API and Socket.IO traffic to NestJS. Nest owns the live topology in memory, calls the Graph Engine over HTTP and persists application records in PostgreSQL. Vault Agents deliver secrets to services. Prometheus collects metrics for Grafana.
-
-<a id="stack"></a>
-## 🧰 Technology stack
-
-| Layer | Tools | Responsibility |
-| --- | --- | --- |
-| Browser | React 19, TypeScript, Vite, Tailwind CSS, React Flow | Interactive graph, dashboard, incident rooms and user workflows |
-| Application | NestJS, Socket.IO | HTTP API, authenticated connections, event streams and topology state |
-| Discovery | TypeScript Collector, Docker Engine API | Normalized container snapshots and lifecycle events |
-| Analysis | Python, FastAPI, NetworkX | Dependency traversal, path scoring and criticality ranking |
-| Persistence | PostgreSQL, Prisma | Accounts, sessions, friendships, messages, incidents and their timelines |
-| Edge and secrets | Nginx, ModSecurity, OWASP CRS, HashiCorp Vault | HTTPS routing, request filtering and scoped secret delivery |
-| Monitoring | Prometheus, Grafana | Time series, alert rules and two provisioned dashboards |
-| Development | Docker Compose, GNU Make, Python, GitHub Actions | Provisioning, recovery, isolated regression suites and CI |
-
 <a id="discovery"></a>
 ## 📡 Discovery and real-time updates
 
@@ -255,11 +287,16 @@ git clone https://github.com/tigran-sargsyan-w/ft_transcendence.git
 cd ft_transcendence
 ```
 
-### GitHub OAuth setup
+<a id="github-oauth-setup"></a>
 
-**Local sign-in only.** Skip to [initialization](#initialize-the-stack) if you only need email and password. The [template](config/.env.example) leaves `GITHUB_CLIENT_ID=` empty. On a new VM, initialization creates `config/.env` from the template if needed and skips the GitHub secret prompt.
+**Choose how to sign in before initialization.** Email and password work with the default configuration. For GitHub sign-in, expand the setup guide before running `make initialize`.
 
-**Sign in with GitHub.** Complete these steps **before the first `make initialize`** on a new VM.
+<details>
+<summary>Configure GitHub OAuth (optional)</summary>
+
+**Local sign-in only.** The [template](config/.env.example) leaves `GITHUB_CLIENT_ID=` empty. On a new VM, initialization creates `config/.env` from the template if needed and skips the GitHub secret prompt.
+
+**Sign in with GitHub on a new VM**
 
 1. Prepare the ignored local configuration from the repository root. This helper preserves an existing valid file.
 
@@ -285,6 +322,8 @@ cd ft_transcendence
 4. Run `python3 -m scripts.dev.configuration` to validate the public settings. Generate a **Client Secret** for the same OAuth App and keep it private. During initialization, paste it only at the `GitHub Client Secret (input hidden):` prompt. Vault stores it. Keep it out of both dotenv files, command arguments, screenshots and Git.
 
 > **Already initialized?** Updating the template leaves your local `config/.env` and Vault record intact. Keep the existing ID if sign-in works. Enabling OAuth later, switching apps or rotating a secret requires a [reviewed deployment update](docs/architecture/github-oauth.md#existing-deployment-upgrade). Editing the ID alone can break readiness checks. Do not reset Vault or rerun initialization to switch apps.
+
+</details>
 
 ### Initialize the stack
 
@@ -318,10 +357,15 @@ Open the printed HTTPS origin in Chrome, normally `https://localhost:8443`. Regi
 
 If you configured GitHub, sign out and test GitHub sign-in from the home page. Complete any two-factor challenge and confirm you reach `/dashboard`. If your GitHub email already belongs to a local account, sign in with your password first and connect GitHub under **Profile → Sign-in methods**.
 
+<details>
+<summary>Show the readiness report</summary>
+
 <p align="center">
   <a href="docs/demo/19-health.png"><img src="docs/demo/19-health.png" alt="Readiness checks identify failing dependencies before a browser session starts." width="1000"></a>
   <br><em>Readiness checks identify failing dependencies before a browser session starts.</em>
 </p>
+
+</details>
 
 <details>
 <summary>Daily startup, reboot recovery and maintenance</summary>
@@ -362,10 +406,15 @@ make demo-status
 
 Open `/topology` and locate the three lab services. The graph also includes other workloads on this Docker Engine.
 
+<details>
+<summary>Show the healthy lab in the terminal</summary>
+
 <p align="center">
   <a href="docs/demo/22-baseline.png"><img src="docs/demo/22-baseline.png" alt="The lab starts with three healthy services in a separate Compose project." width="1000"></a>
   <br><em>The lab starts with three healthy services in a separate Compose project.</em>
 </p>
+
+</details>
 
 ### 2. Follow a database failure
 
@@ -567,7 +616,14 @@ Open `/grafana/` on the application origin with an authorized operator account. 
 <a id="testing"></a>
 ## ✅ Testing and continuous integration
 
-The same runner drives local checks and the GitHub Actions matrix. Source regression suites use isolated resources. Live checks inspect an existing deployment. CI reports the result through **Unified / quality gate** and performs no deployment.
+The same runner drives local checks and the [GitHub Actions matrix](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/workflows/unified-ci.yml). In the [verified run on `a478d02`](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/runs/51688415244), **2,457 tests passed across 26 suites**, with no failures or skips. **Unified / quality gate** combines the job reports.
+
+Source tests use isolated resources. CI does not deploy the application. Run `make test-live` separately to check the health and readiness of an existing deployment. It does not compare the running images with the checked-out commit.
+
+<p align="center">
+  <a href="docs/demo/40-ci.png"><img src="docs/demo/40-ci.png" alt="The quality gate collects the outcome of the parallel jobs." width="1000"></a>
+  <br><em>The quality gate collects the outcome of the parallel jobs.</em>
+</p>
 
 | Command | Scope |
 | --- | --- |
@@ -597,11 +653,6 @@ The same runner drives local checks and the GitHub Actions matrix. Source regres
   <br><em>The local report groups results by component.</em>
 </p>
 
-<p align="center">
-  <a href="docs/demo/40-ci.png"><img src="docs/demo/40-ci.png" alt="The quality gate collects the outcome of the parallel jobs." width="1000"></a>
-  <br><em>The quality gate collects the outcome of the parallel jobs.</em>
-</p>
-
 </details>
 
 [Test prerequisites and reports](docs/development/unified-test-runner.md) · [CI design](docs/architecture/ci-pipeline.md) · [Workflow](.github/workflows/unified-ci.yml)
@@ -619,20 +670,6 @@ The same runner drives local checks and the GitHub Actions matrix. Source regres
 | [`config/`](config/) · [`scripts/`](scripts/) · [`Makefile`](Makefile) | Public defaults, lifecycle commands and test orchestration |
 | [`demo-lab/`](demo-lab/) · [`tests/`](tests/) | Disposable workloads and validation tools |
 | [`docs/`](docs/) | Architecture, decisions, operations and team documentation |
-
-<a id="team"></a>
-## 🤝 Team and contributions
-
-All four developers shared product ownership. We tracked work in GitHub Issues and Projects, reviewed changes through pull requests and coordinated integration across the Collector, backend, Graph Engine and browser.
-
-| Developer | Role | Main contributions |
-| --- | --- | --- |
-| **Tigran** · `tsargsya` | Technical Lead, Architect and Project Manager | Architecture and integration, Collector, DevOps, security, monitoring, CI, Demo Lab, OAuth, 2FA, user features and messaging |
-| **Nathan** · `nagaudey` | Backend Lead | NestJS architecture, authentication and sessions, live topology, analysis gateway, incident lifecycle and user services |
-| **Camille** · `cafabre` | Graph Engine Lead | Graph model and algorithms, analysis contracts, initial visualization and integration of analysis results |
-| **Pierre-Antoine** · `prigaudi` | Frontend Lead | React architecture, design system, dashboard, topology, analysis and incident interfaces |
-
-[Responsibility matrix](docs/team/responsibility-matrix.md) · [Detailed contributions](README_Subject.md#individual-contributions)
 
 <a id="lessons"></a>
 ## 🧠 Engineering lessons
