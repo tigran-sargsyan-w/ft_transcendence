@@ -1,10 +1,9 @@
-# ft_transcendence
+# ft_transcendence – Infrastructure Intelligence Platform
 
-![Status: completed](https://img.shields.io/badge/status-completed-238636)
-![42 Lyon](https://img.shields.io/badge/42-Lyon-161b22)
-![Score: 125/100](https://img.shields.io/badge/score-125%2F100-0969da)
-[![Team: 4 developers](https://img.shields.io/badge/team-4%20developers-545d68)](#team)
-[![Unified CI on main](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/workflows/unified-ci.yml/badge.svg?branch=main&event=push)](https://github.com/tigran-sargsyan-w/ft_transcendence/actions/workflows/unified-ci.yml)
+✅ **Status**: Completed  
+🏫 **School**: 42 Lyon · Final Common Core project  
+🏅 **Score**: 125/100  
+👥 **Team**: 4 developers  
 
 **Infrastructure Intelligence Platform (IIP)** maps Docker services in real time, shows which ones depend on each other and gives the team a shared room to manage incidents.
 
