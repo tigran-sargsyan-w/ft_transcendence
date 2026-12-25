@@ -1,4 +1,4 @@
-# ft_transcendence – Infrastructure Intelligence Platform
+# Transcendence – Infrastructure Intelligence Platform (IIP)
 
 ✅ **Status**: Completed  
 🏫 **School**: 42 Lyon · Final Common Core project  
