@@ -2,7 +2,23 @@
 
 Each numbered PNG reserves one screenshot position in the [project README](../../README.md). Replace a file in this directory with a real PNG of the same name. The image, full-size link and caption are already in place. You can replace one file at a time.
 
-**Capture order** follows a single lab run. File numbers follow the order in the README. For the first pass, prioritize **01**, **02**, **07**, **10**, **23–25**, **29–34** and **35**.
+File numbers follow the README. The checklist below follows the order of a single lab run.
+
+## First pass
+
+These 14 screenshots appear before readers expand any sections. Capture them in this order.
+
+| Stage | Screenshots | What to keep in frame |
+| --- | --- | --- |
+| Healthy lab | **01**, **05**, **07** | The service graph, both connections of `api` and the predicted impact of losing `db` |
+| Simulated failure | **23**, **24**, **02**, **10** | The terminal result, the same graph after the failure, the active incident and its impact |
+| Recovery | **25**, **35** | All three services healthy again and the full alert lifecycle in Grafana |
+| Local tools | **29**, **30**, **32**, **33** | Each enable command followed by its browser view |
+| CI | **40** | A completed Unified CI run with its quality gate |
+
+For the first pass, you can skip the other screenshots. Still disable each gateway when finished and remove the disposable lab after recording the incident.
+
+## Before you capture
 
 - Use a dedicated demo VM and synthetic accounts. The graph can include unrelated containers on the same host. Check every frame before committing it.
 - Use a consistent theme and browser zoom. Aim for 1600 × 900 or larger for full pages. Crop terminal windows to the command and its result. A shorter crop is fine.
@@ -30,10 +46,10 @@ Use an initialized VM for daily startup. Create synthetic users with `make demo-
 Run `make demo-up` and `make demo-status`. Wait for healthy services. Keep a second terminal ready for `make demo-watch` and open Grafana before the failure.
 
 - [ ] [22-baseline.png](22-baseline.png) — Show `make demo-up` and `make demo-status` once db, api and web are all healthy. Keep the three service names aligned.
-- [ ] [01-topology.png](01-topology.png) — Open /topology with Demo Lab running. Fit the Services graph in the frame and keep the db, api and web labels legible.
-- [ ] [05-selected-node.png](05-selected-node.png) — Select the Demo Lab api node in /topology. Frame the Selected node card, Compose project and both connection lists.
+- [ ] [01-topology.png](01-topology.png) — Open /topology with Demo Lab running. Use the zoom controls in Services to keep db, api and web legible. Leave this tab at the same zoom for **24**. Use a second tab for node details and analyses.
+- [ ] [05-selected-node.png](05-selected-node.png) — Select the Demo Lab api node in /topology. Show `ft-demo-lab` in Selected node, the outgoing connection to `db` and the incoming connection from `web`.
 - [ ] [06-infrastructure.png](06-infrastructure.png) — Switch to Full infrastructure. Zoom in on a service, its network and the Docker host. Keep edge labels readable.
-- [ ] [07-blast-radius.png](07-blast-radius.png) — Under Infrastructure analyses select the lab db, then Run blast radius. Show the seed, affected api and web services and the current result.
+- [ ] [07-blast-radius.png](07-blast-radius.png) — In Infrastructure analyses, choose `svc:ft-demo-lab:db` as the analysis seed and click Run blast radius. Capture the **Current** result with `api` at depth 1 and `web` at depth 2.
 - [ ] [08-paths.png](08-paths.png) — Select the lab web node and choose Run attack paths. Capture the returned path labels and score for a current revision.
 - [ ] [09-critical.png](09-critical.png) — In Critical nodes choose Refresh. Capture the first ranked nodes with their scores and the analysis revision.
 
@@ -42,7 +58,7 @@ Run `make demo-up` and `make demo-status`. Wait for healthy services. Keep a sec
 Use `make demo-fail SERVICE=db` only in the disposable lab. Create the incident before capturing the dashboard. Allow at least a minute plus scrape and evaluation time for the alert to fire.
 
 - [ ] [23-failure-cli.png](23-failure-cli.png) — Capture `make demo-fail SERVICE=db` and a later `make demo-status` after the failure reaches api and web.
-- [ ] [24-failure-graph.png](24-failure-graph.png) — Return to /topology without reloading. Reuse the opening zoom and show the changed health of db, api and web.
+- [ ] [24-failure-graph.png](24-failure-graph.png) — Return to /topology without reloading. Match the framing of **01** and show db, api and web as degraded. The containers are still running, so the Down counter can stay at zero.
 - [ ] [26-watch.png](26-watch.png) — Start `make demo-watch` before the failure. After login capture a lab state change and analysis summary, excluding the login prompts.
 - [ ] [11-create-incident.png](11-create-incident.png) — Before submitting Create incident, show the sample title, severity and the checked db origin from ft-demo-lab.
 - [ ] [02-dashboard.png](02-dashboard.png) — Open /dashboard with a demo incident active. Include the incident counters, service health and critical nodes in one frame.
